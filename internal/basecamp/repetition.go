@@ -212,14 +212,49 @@ func byTheMonthOrTheYear(schedule repetitionSchedule, first *string, repetition 
 }
 
 // eventTimes is what the record of an event says of its first occurrence: the
-// first day of an all-day one, the two moments of a timed one.
+// first and the last day of an all-day one, the two moments of a timed one.
 type eventTimes struct {
 	allDay           bool
-	startsOn         string
+	startsOn, endsOn string
 	startsAt, endsAt time.Time
 }
 
 const secondsPerDay = 24 * 60 * 60
+
+// longestRepeatingEvent is the most days an event may stand on and still
+// repeat in Minka.
+const longestRepeatingEvent = 1000
+
+// daysOf counts the calendar days an occurrence stands on, its first and its
+// last among them, as Minka counts them. A timed one is counted in zone, and
+// where it ends at the first moment of a day, that day is not one of its own
+// unless it also starts on it.
+func daysOf(times eventTimes, zone *time.Location) int {
+	var first, last time.Time
+	if times.allDay {
+		first, _ = aDayOfAnyYear(times.startsOn)
+		last, _ = aDayOfAnyYear(times.endsOn)
+	} else {
+		first, last = dayIn(times.startsAt, zone), dayIn(times.endsAt, zone)
+		// Compared as moments, because a change of the clocks may skip midnight
+		// and let a day begin at one in the morning. A midnight that occurs twice,
+		// where the clocks go back at 24:00, is taken as the second, where Minka
+		// may take the first; that differs only for an event ending exactly then
+		// on its 1001st day.
+		beginsADay := !dayIn(times.endsAt.Add(-time.Nanosecond), zone).Equal(last)
+		if beginsADay && !last.Equal(first) {
+			last = last.AddDate(0, 0, -1)
+		}
+	}
+	return int(last.Sub(first).Hours()/24) + 1
+}
+
+// dayIn is the day a moment lies on in zone, as midnight in UTC, so that days
+// are counted without a change of the clocks between them.
+func dayIn(moment time.Time, zone *time.Location) time.Time {
+	year, month, day := moment.In(zone).Date()
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+}
 
 // eventRepetitionOf is the schedule an event that repeats at the source brings,
 // and the parts of it the bundle does not carry, each named by Basecamp's field.
@@ -232,7 +267,9 @@ const secondsPerDay = 24 * 60 * 60
 // never had would be a meeting nobody called, while one that is missing is named
 // in the report. That is why the schedule is held against the record before it
 // is written: the clock time it names has to be the record's own in the zone,
-// its first day the record's first day, and that day one of its days.
+// its first day the record's first day, and that day one of its days. An event
+// longer than Minka lets repeat loses its series under duration, the field of
+// the length.
 func eventRepetitionOf(raw json.RawMessage, times eventTimes, zoneName string) (*bundle.Repetition, []string) {
 	var schedule repetitionSchedule
 	if err := json.Unmarshal(raw, &schedule); err != nil {
@@ -254,6 +291,9 @@ func eventRepetitionOf(raw json.RawMessage, times eventTimes, zoneName string) (
 		if schedule.Duration != nil && (*schedule.Duration <= 0 || *schedule.Duration%secondsPerDay != 0) {
 			reading.lose("duration")
 		}
+		if daysOf(times, time.UTC) > longestRepeatingEvent {
+			reading.lose("duration")
+		}
 	} else {
 		if zone, known := zoneOf(zoneName); !known {
 			reading.lose("time_zone")
@@ -263,6 +303,9 @@ func eventRepetitionOf(raw json.RawMessage, times eventTimes, zoneName string) (
 			if startsOn != nil && (local.Format(dayFormat) != *startsOn || schedule.Hour == nil || schedule.Minute == nil ||
 				local.Hour() != *schedule.Hour || local.Minute() != *schedule.Minute) {
 				reading.lose("hour")
+			}
+			if daysOf(times, zone) > longestRepeatingEvent {
+				reading.lose("duration")
 			}
 		}
 		if schedule.Duration != nil && time.Duration(*schedule.Duration)*time.Second != times.endsAt.Sub(times.startsAt) {

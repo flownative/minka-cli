@@ -385,6 +385,35 @@ func TestAPartOfAScheduleNamesTenEventsAndCountsThemAll(t *testing.T) {
 	}
 }
 
+// A series of an event of 1001 days comes as one event, timed or all day, and
+// the report names its length like any other part that does not fit.
+func TestASeriesOfAnEventTooLongToRepeatIsNamedInTheReport(t *testing.T) {
+	for name, change := range map[string]func(*fakebasecamp.Entry){
+		"timed": func(e *fakebasecamp.Entry) { e.EndsAt, e.Repetition.Duration = "2029-06-28T16:30:00.000Z", nil },
+		"all day": func(e *fakebasecamp.Entry) {
+			e.AllDay, e.StartsAt, e.EndsAt = true, "2026-10-02", "2029-06-28"
+			e.Repetition.Hour, e.Repetition.Minute, e.Repetition.Duration = nil, nil, nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			account := withCalendar()
+			change(&account.Calendar().Entries[3])
+			dir, result := extractWithCalendars(t, account, calendarProject)
+			calendar := result.Calendars.Calendars[0]
+			want := basecamp.EventRepetitionNotMapped{Part: "duration", Events: 1, SourceIDs: []string{"9614"}}
+			named := slices.ContainsFunc(calendar.RepetitionNotMapped, func(one basecamp.EventRepetitionNotMapped) bool { return reflect.DeepEqual(one, want) })
+			if calendar.WithASeries != 0 || !named {
+				t.Errorf("%d with a series, not mapped %+v", calendar.WithASeries, calendar.RepetitionNotMapped)
+			}
+			for _, event := range records(t, dir, bundle.Events) {
+				if event["sourceId"] == "9614" && (event["repetition"] != nil || !reflect.DeepEqual(event["repetitionNotMapped"], []any{"duration"})) {
+					t.Errorf("the event is %v", event)
+				}
+			}
+		})
+	}
+}
+
 // Only a project with a series is asked for the list of all its comments,
 // which is long, and a single day hangs on nothing else.
 func TestAProjectWithoutASeriesIsNotAskedForEveryComment(t *testing.T) {
