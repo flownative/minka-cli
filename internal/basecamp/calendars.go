@@ -319,7 +319,7 @@ func timesOfAnEntry(found scheduleEntry) (eventTimes, entryShape, error) {
 		if found.EndsAt < found.StartsAt || startsOn.Year() < firstYear {
 			return eventTimes{}, timesMinkaRefuses, nil
 		}
-		return eventTimes{allDay: true, startsOn: found.StartsAt}, asItIs, nil
+		return eventTimes{allDay: true, startsOn: found.StartsAt, endsOn: found.EndsAt}, asItIs, nil
 	case startIsAMoment && endIsAMoment:
 		if found.AllDay {
 			return eventTimes{}, daysSaidInMoments, nil

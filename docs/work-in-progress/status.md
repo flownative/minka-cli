@@ -501,7 +501,10 @@ on Basecamp's API alone (C-104); without it no token passes through minka. With
 `--calendars` (C-096) it brings each project's calendar as
 well, its entries as events with their comments, boosts, files and followers,
 a series as one event with its schedule; without it a calendar is skipped,
-because a Minka whose import does not apply events stops at one. No request of
+because a Minka whose import does not apply events stops at one. A series of
+an event of more than 1000 days comes as one event, its part `duration` named
+(C-202, Minka's E-504); built against Minka's `EventRepetition::assertFits`
+and the fake, not live-checked. No request of
 a run reaches an address of a single day of a series or of one entry, which
 Basecamp answers by writing (C-097). With `--keep-files` (C-115) a run keeps
 every file it brings beside `--out`, so that one that fails, is stopped or is

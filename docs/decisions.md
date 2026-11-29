@@ -3018,3 +3018,14 @@ error; beside
 the editable body, and cutting the text view at the next heading cuts a body
 with headings of its own. **Implemented as:** `cli.bodyAlone`,
 `cli.writeBodyAlone`.
+
+<a id="c-202"></a>
+## C-202 — A series of an event of more than 1000 days is named `duration`, the event comes once
+
+*Applies to: `import basecamp`, `repetition` and `repetitionNotMapped` of events*
+
+An event that stands on more than 1000 days, counted as Minka counts them,
+carries no `repetition`; its schedule's part `duration` is named and counted.
+**Why:** `duration` is the field of Basecamp's schedule that says the length,
+and a bundle with such a series stops Minka's whole run.
+**Implemented as:** `basecamp.eventRepetitionOf`, `basecamp.daysOf`, see [Importing from Basecamp](stable/import.md).

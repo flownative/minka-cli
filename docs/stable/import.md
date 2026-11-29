@@ -1191,7 +1191,13 @@ and Minka applies the kinds in an order of its own.
   occurrence on a day the source never had would be shown to everybody on it. The
   parts are `time_zone` for a creator without a zone or with one that is none;
   `hour` where the clock time or the day does not hold in the zone, which is
-  also how a list that names a later day than the first is caught; `duration`;
+  also how a list that names a later day than the first is caught; `duration`
+  where it is not the record's length, and for an event of more than 1000
+  days, which Minka lets no series have (its E-504, C-202): the days are
+  counted from the first to the last, both among them, an all-day entry's from
+  `starts_at` to `ends_at`, a timed one's in the zone of the series, where a
+  day that begins at its `ends_at` is not one of its days unless it is also
+  its first;
   `start_date` where there is none, it has another shape, or an all-day entry
   starts on another day; `end_date` for one of another shape or before the
   start; `days` for several weekdays on a rhythm of every other or every n-th
@@ -1200,12 +1206,12 @@ and Minka applies the kinds in an order of its own.
   `week_instance` for -1, which is Basecamp's last week and not the last such
   weekday, for one outside 1 to 4 and for one the first day does not lie in;
   `frequency` for one nobody knows; and `recurrence_schedule` for a schedule of
-  a shape nobody expected. Three of these checks are the event's alone: that
+  a shape nobody expected. Four of these checks are the event's alone: that
   the first day falls on the schedule's days, that it lies in the
-  `week_instance`, and that a rhythm of every other or every n-th week names
-  one weekday. A to-do's schedule is held to none of them: where this section
-  calls the schedule a to-do's, the fields and their values are meant, not
-  these checks. `calendars.calendars[]` counts per calendar the events
+  `week_instance`, that a rhythm of every other or every n-th week names
+  one weekday, and a length of more than 1000 days. A to-do's schedule is
+  held to none of them: where this section calls the schedule a to-do's, the
+  fields and their values are meant, not these checks. `calendars.calendars[]` counts per calendar the events
   written and the trashed ones among them, those that repeat
   (`thatRepeat`) and those with their series (`withASeries`), names each part
   with how many events held it and the first ten of them, and counts the

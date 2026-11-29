@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -207,7 +208,7 @@ func TestTheClockTimeOfASeriesIsProvenInTheZoneOfItsDay(t *testing.T) {
 // An all-day series repeats by plain days: it carries no zone, whoever made it,
 // and its proof is the first day alone.
 func TestAnAllDaySeriesIsProvenByItsFirstDay(t *testing.T) {
-	friday := eventTimes{allDay: true, startsOn: "2026-10-02"}
+	friday := eventTimes{allDay: true, startsOn: "2026-10-02", endsOn: "2026-10-02"}
 	allDay := func(values map[string]any) json.RawMessage {
 		return sampledSeries(set(map[string]any{"hour": nil, "minute": nil, "duration": values["duration"], "start_date": values["start_date"]}))
 	}
@@ -228,6 +229,99 @@ func TestAnAllDaySeriesIsProvenByItsFirstDay(t *testing.T) {
 	} {
 		if repetition, notMapped := eventRepetitionOf(allDay(c.values), friday, ""); repetition != nil || !reflect.DeepEqual(notMapped, c.want) {
 			t.Errorf("%v: %+v, not mapped %v, want %v", c.values, repetition, notMapped, c.want)
+		}
+	}
+}
+
+// An event of more than 1000 days comes once, its length named as duration:
+// Minka refuses a series of it. The days are counted as Minka counts them,
+// from the first to the last and both among them, a timed event's in the zone
+// of its series, where the day that begins at its end is not one of its own.
+func TestAnEventTooLongToRepeatComesOnce(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inBerlin := func(day string, hour, minute int) time.Time {
+		moment, err := time.ParseInLocation("2006-01-02 15:04", fmt.Sprintf("%s %02d:%02d", day, hour, minute), berlin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return moment
+	}
+	type event struct {
+		times eventTimes
+		raw   json.RawMessage
+	}
+	timed := func(startsOn string, endsAt time.Time) event {
+		times := eventTimes{startsAt: inBerlin(startsOn, 18, 0), endsAt: endsAt}
+		return event{times, sampledSeries(set(map[string]any{"start_date": startsOn, "duration": int(endsAt.Sub(times.startsAt).Seconds())}))}
+	}
+	allDay := func(endsOn string) event {
+		return event{eventTimes{allDay: true, startsOn: "2026-10-02", endsOn: endsOn},
+			sampledSeries(set(map[string]any{"hour": nil, "minute": nil, "duration": nil}))}
+	}
+	// 2 October 2026 and 999 days are 27 June 2029, 8 January 2027 and 999
+	// days are 3 October 2029.
+	cases := []struct {
+		name    string
+		event   event
+		repeats bool
+	}{
+		{"all day, 1000 days", allDay("2029-06-27"), true},
+		{"all day, 1001 days", allDay("2029-06-28"), false},
+		{"timed, 1000 days", timed("2026-10-02", inBerlin("2029-06-27", 18, 30)), true},
+		{"timed, 1001 days", timed("2026-10-02", inBerlin("2029-06-28", 18, 30)), false},
+		{"timed, ending at midnight after 1000 days", timed("2026-10-02", inBerlin("2029-06-28", 0, 0)), true},
+		// In UTC the end still lies on the 1000th day.
+		{"timed, half an hour into the 1001st day in the zone", timed("2026-10-02", inBerlin("2029-06-28", 0, 30)), false},
+		// From winter time into summer time: at the offset of the start, the
+		// end lies on the 1000th day.
+		{"timed, 1001 days across a change of the clocks", timed("2027-01-08", inBerlin("2029-10-04", 0, 30)), false},
+		{"timed, ending at midnight across a change of the clocks", timed("2027-01-08", inBerlin("2029-10-04", 0, 0)), true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			repetition, notMapped := eventRepetitionOf(c.event.raw, c.event.times, "Europe/Berlin")
+			if c.repeats && (repetition == nil || len(notMapped) > 0) {
+				t.Errorf("the series does not come: not mapped %v", notMapped)
+			}
+			if !c.repeats && (repetition != nil || !reflect.DeepEqual(notMapped, []string{"duration"})) {
+				t.Errorf("the event comes with %+v, not mapped %v, want [duration]", repetition, notMapped)
+			}
+		})
+	}
+}
+
+// The day a timed event ends at the first moment of is not one of its days,
+// unless it starts on it, and that moment is one in the morning where the
+// clocks skip midnight.
+func TestTheDaysOfAnEventAreCountedInItsZone(t *testing.T) {
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+	santiago, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name  string
+		times eventTimes
+		zone  *time.Location
+		want  int
+	}{
+		{"an all-day event of one day", eventTimes{allDay: true, startsOn: "2026-10-02", endsOn: "2026-10-02"}, time.UTC, 1},
+		{"an event from midnight to midnight",
+			eventTimes{startsAt: time.Date(2026, 10, 2, 0, 0, 0, 0, berlin), endsAt: time.Date(2026, 10, 3, 0, 0, 0, 0, berlin)}, berlin, 1},
+		{"an event at midnight that ends when it starts",
+			eventTimes{startsAt: time.Date(2026, 10, 2, 0, 0, 0, 0, berlin), endsAt: time.Date(2026, 10, 2, 0, 0, 0, 0, berlin)}, berlin, 1},
+		{"an event a second past midnight",
+			eventTimes{startsAt: time.Date(2026, 10, 2, 9, 0, 0, 0, berlin), endsAt: time.Date(2026, 10, 3, 0, 0, 1, 0, berlin)}, berlin, 2},
+		// Santiago skips from midnight to one in the morning on 6 September 2026.
+		{"an event ending where a day begins at one in the morning",
+			eventTimes{startsAt: time.Date(2026, 9, 4, 12, 0, 0, 0, santiago), endsAt: time.Date(2026, 9, 6, 4, 0, 0, 0, time.UTC)}, santiago, 2},
+	}
+	for _, c := range cases {
+		if got := daysOf(c.times, c.zone); got != c.want {
+			t.Errorf("%s: %d days, want %d", c.name, got, c.want)
 		}
 	}
 }
