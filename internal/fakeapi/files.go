@@ -104,6 +104,11 @@ type Document struct {
 
 	// Lock is set while the document is locked, nil otherwise.
 	Lock *DocumentLock
+
+	// WrittenTogether stands for co-editing on the page that holds typing not
+	// saved into the text yet, or took a step in the last minutes. A new title
+	// without a body is then refused, and a written body ends it.
+	WrittenTogether bool
 	EntryState
 }
 
@@ -374,8 +379,10 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 		writeJSON(w, http.StatusOK, s.documentResource(tool, document, person))
 		return
 	}
-	if guarded && !expected.Equal(document.UpdatedAt) {
-		refusal := errorBody("documentChanged", `This document was written over since it was read. Nothing was written; "document" holds it as it stands.`)
+	// A title alone would leave the typing on the page to write the old text
+	// back, so it waits until nobody writes together, with or without a guard.
+	if guarded && !expected.Equal(document.UpdatedAt) || document.WrittenTogether && !writesBody {
+		refusal := errorBody("documentChanged", `This document was written over since it was read, or is being written together. Nothing was written; "document" holds it as it stands.`)
 		refusal["document"] = s.documentResource(tool, document, person)
 		writeJSON(w, http.StatusConflict, refusal)
 		return
@@ -384,12 +391,26 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 	// moment of its own for the next guard to tell apart.
 	document.versions()
 	document.Title, document.Body = newTitle, newBody
+	document.WrittenTogether = false
 	document.UpdatedAt = later(s.aWholeSecond(), document.UpdatedAt.Add(time.Second))
 	document.keepAVersion(person.ID, document.UpdatedAt)
 	if inNavigation != nil {
 		document.OutOfNavigation = !*inNavigation
 	}
 	writeJSON(w, http.StatusOK, s.documentResource(tool, document, person))
+}
+
+// CoEditDocument has a document written together on its page, as a browser
+// that types into it does.
+func (s *Server) CoEditDocument(documentID string) {
+	for _, tool := range s.FilesTools {
+		for _, document := range tool.Documents {
+			if document.ID == documentID {
+				document.WrittenTogether = true
+				return
+			}
+		}
+	}
 }
 
 func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request, person *Person) {

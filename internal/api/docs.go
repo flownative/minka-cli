@@ -264,7 +264,9 @@ func (c *Client) CreateDocument(ctx context.Context, toolID string, input Create
 
 // UpdateDocument writes over a document. A document written over since the
 // moment the input names is left as it stands and answered with 409
-// documentChanged, whose body carries it under "document".
+// documentChanged, whose body carries it under "document". So is a new title
+// without a body while the document is written together on its page, guarded
+// or not.
 func (c *Client) UpdateDocument(ctx context.Context, documentID string, input UpdateDocumentInput) (Result[Document], error) {
 	return request[Document](ctx, c, http.MethodPatch, "/documents/"+url.PathEscape(documentID), input)
 }

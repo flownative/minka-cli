@@ -67,7 +67,9 @@ references listed under "Where the rest stands".
   also be named by its short identifier, such as `MNK-1A`. A value that is
   neither is refused with exit 1 before any request. An ID may be written in
   capitals; it is sent in lowercase, the form Minka keeps it in.
-- Retry only when `retryable` is true, which only happens for reads. After a
+- Retry only when `retryable` is true: a read, or a write that is safe to send
+  again, such as a document's title Minka holds back while others write the
+  document together on its page. After a
   failed write, read the card back before trying again: the change may have
   reached the server. A 404 (`not_found`) means the thing does not exist,
   belongs to a project the token's person is not in, or its project is in the

@@ -308,6 +308,41 @@ which becomes the `data` of the error, is printed for a person, and the `hint`
 names the `--expect` to send next. An upload refuses the same way with
 `uploadChanged` and the upload under `"upload"`.
 
+## A title while the document is written together
+
+A document can be written together on its page in Minka. A `PATCH` with a
+`body` ends that co-editing, and what the others typed and Minka has not saved
+into the text yet is lost. A `PATCH` with a new title and no `body` never
+writes the text, and so Minka refuses it while the document is written
+together — the co-editing holds something unsaved, or took a step in the last
+15 minutes: 409 `documentChanged` with the document under `"document"`,
+guarded or not, and an `inNavigation` sent with it stays unwritten too. The
+title that already stands is 200, as ever, and writes the navigation. The
+navigation alone is never held back. The API does not say whether a document
+is written together.
+
+Minka sends the same code and the same message as for a stale guard, and the
+`updatedAt` may not have moved, so `docs edit` tells the two apart by what it
+sent ([C-203](../decisions.md#c-203)):
+
+- **No `--body`, and `--force` or an `--expect` the document still stands
+  at:** nothing but the co-editing can have refused it. The error says the
+  document is being written together on its page and that nothing was
+  written — the title, and the place in the navigation where it was given —,
+  is `retryable`, and the hint says to run the same command again later. It
+  advises neither a body, nor merging, nor an `--expect`: a body would end the
+  co-editing, and the same `--expect` meets the same refusal.
+- **No `--body`, and an `--expect` the document has moved past:** either
+  refusal is possible. The error names both, is not retryable, and the hint
+  says to send the title again with the new `--expect`, without `--body`;
+  refused again at that `updatedAt`, the document is being written together.
+- **A `--body`:** Minka does not hold it back, so a 409 is a document written
+  over since, with the advice to merge.
+
+`docs edit` is the only command that sends a `PATCH` to a document. The help
+of `docs edit` warns that `--body`, with `--expect` or `--force`, ends the
+co-editing on the page and loses what others typed but did not save.
+
 ## Whom a new document reaches
 
 `--audience` is required, and the CLI holds that word alone: `everybody`,
@@ -381,7 +416,7 @@ often they are named.
 | — | `docs uploads create <file> --project` naming another project than the tool's, before the file travels | 2 |
 | 415 `unsupportedMediaType` | unreachable: every write of this CLI sends JSON | — |
 | 400 `malformedBody` | unreachable: a moment `--expect` lets through is one the server reads, and a `--blob` that is no ID exits 1 | — |
-| 409 `documentChanged` | `docs edit --expect` against a document written over since | 9 |
+| 409 `documentChanged` | `docs edit --expect` against a document written over since; `docs edit --title` without `--body` while the document is written together on its page, guarded or not, after the text that stands already; retryable with `--force` or an `--expect` the document still stands at, not with an older `--expect` | 9 |
 | 409 `uploadChanged` | `docs uploads edit --expect` against an upload written over since | 9 |
 | 422 `uploadTitleMissing`, `uploadTitleTooLong`, `uploadTitleHasControlCharacters` | `docs uploads edit`; of `docs uploads create`, all but an empty title, which exits 1 before anything goes out | 9 |
 | 422 `uploadDescriptionTooLong`, `uploadDescriptionNotReadable` | `docs uploads create`, `docs uploads edit` | 9 |
@@ -593,7 +628,8 @@ nothing about either.
   release that carries #494). So the guard of `docs edit` stands over the
   title and the body alone: the navigation alone asks for neither `--expect`
   nor `--force`, and sends `--expect` where it is given. A 409 over the title
-  or body leaves the navigation as it was.
+  or body leaves the navigation as it was, also one over a title while the
+  document is written together.
 - A Minka that does not know books takes `isBook` and `inNavigation` with
   200 and writes neither, so the commands hold the answer against the
   request: a folder whose `isBook` is not what was asked, or a document

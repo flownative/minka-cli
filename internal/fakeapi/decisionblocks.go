@@ -528,4 +528,5 @@ func (s *Server) lock(tool *FilesTool, document *Document, personID string) {
 		}
 	}
 	document.Lock = lock
+	document.WrittenTogether = false
 }

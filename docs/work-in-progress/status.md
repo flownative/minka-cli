@@ -140,6 +140,12 @@ What the API does not offer — drafts above all — is named there and nowhere
 pretended. None of it has been seen live: the whole feature is checked against
 the fake, see below.
 
+A title without a body that Minka refuses while the document is written
+together on its page is told apart from a document written over, retryable and
+without advice to send a body (C-203). Minka's side is on its `main` and in no
+release yet; the CLI is built against Minka's code and tests and the fake, not
+live-checked. A released Minka writes such a title.
+
 A tool is kept in order with `delete`, `restore`, `archive`, `unarchive` and
 `move` in `docs`, `docs uploads` and `docs folders`, beside `docs folders
 create` and `edit`, `docs versions restore` and `docs list --archived`; `trash
