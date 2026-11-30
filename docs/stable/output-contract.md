@@ -102,8 +102,12 @@ output prints the result before the error. `import basecamp` ends this way
 when a file it could not fetch may still come on a later run, or when it could
 not place the failure at all (C-069).
 
-`retryable` is true only for reading requests, and for `messages create` with
-`--client-message-id`, because a second attempt then writes nothing new. A
+`retryable` is true only for reading requests, for `messages create` with
+`--client-message-id`, because a second attempt then writes nothing new, and
+for a title of `docs edit` without `--body` that Minka holds back while the
+document is written together on its page, sent with `--force` or an `--expect`
+the document still stands at: nothing was written, and the same command is
+what goes through once nobody writes together (C-203). A
 failed write may have arrived; there the `hint` advises reading the state back
 (C-012).
 

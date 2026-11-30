@@ -260,6 +260,18 @@ command's `notice` is the only warning you will ever get.
   then left as it stands: exit 9, `meta.apiCode` `documentChanged`, and `data`
   holds the document as it stands now. Merge your text into its `body` and send
   it again with its `updatedAt`.
+- **A `--body` ends the writing together on the page.** Others may be typing in
+  the document in Minka; whatever they have not saved yet is lost when a body
+  is written, with `--expect` or `--force`. Send a body only where that is
+  meant, and change a title without `--body`.
+- **A title without `--body` waits while others write together.** Minka then
+  refuses it: exit 9, `meta.apiCode` `documentChanged`, `retryable` true, the
+  error saying the document is being written together, `data` the document as
+  it stands, and neither the title nor `--in-navigation`/`--not-in-navigation`
+  written. Run the same command again later. **Never send a body to get past
+  it.** Where your `--expect` is older than the document, the error names both
+  causes: send the title again with the new `updatedAt`; refused again at that
+  `updatedAt`, it is the writing together.
 - **`--expect none` is not a value here.** It belongs to the notes of a card,
   where it means "no notes yet". On a document `expectedUpdatedAt: null` would
   mean "no expectation at all", which is the opposite, so the CLI refuses the

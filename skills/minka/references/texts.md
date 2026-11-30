@@ -163,6 +163,12 @@ To insert a block:
    body.md` (`posts edit <postId> --body - --json < body.md` for a post), then
    read the rows in `decisionBlocks` of the answer.
 
+Writing a document's body ends the writing together on its page: what others
+typed there and Minka has not saved yet is lost. Only a title, without
+`--body`, keeps it, and Minka holds that back while others write: exit 9
+`documentChanged`, `retryable`, nothing written. Run it again later, never with
+a body.
+
 A marker with an unknown attribute, no tool, single quotes or a value that is
 no ID exits 1 before anything is sent. An ID the project has not got is
 `decisionBlockInvalid`, exit 9, the message naming the attribute; nothing is
