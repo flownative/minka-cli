@@ -373,16 +373,20 @@ documentChanged). Merge your text into it and send it again with its updatedAt.
 --expect none is not a value here: it belongs to the notes of a card, where it
 means that nobody has written any.
 
-Others may be writing the document together on its page in Minka. A --body,
-with --expect or with --force, ends that co-editing: what they typed and Minka
-has not saved into the text yet is lost. A --title without --body keeps their
+Others may be writing the document together on its page in Minka. A --body
+that differs from the text that stands, with --expect or with --force, ends
+that co-editing: what they typed and Minka has not saved into the text yet is
+lost. A --title without --body, or with the text that stands, keeps their
 typing, and so Minka refuses it while somebody writes the document together or
 did in the last 15 minutes: exit 9 (meta.apiCode documentChanged), the document
-printed as it stands, neither the title nor the navigation written. With
---force or an --expect the document still stands at, the error says so and is
-retryable: run the same command again later. With an --expect the document has
-moved past, it names both causes and is not retryable: send the title again
-with the new updatedAt. Never send a body to get past it.
+printed as it stands, nothing written, the navigation neither. With --force or
+an --expect the document still stands at, the error says so and is retryable:
+run the same command again later. Where the last step on the page was never
+saved, waiting does not help: somebody has to open the document's page in
+Minka and save, or reset the co-editing there. With an --expect the document
+has moved past, it names both causes and is not retryable: send the title
+again with the new updatedAt. Never send a different text to get the title
+through.
 
 The guard reaches only as far as Minka's own clock: the moment of a document is
 kept to the whole second, so a change made in the same second as your read is
@@ -485,10 +489,10 @@ navigation, as from a Minka that does not know books, is exit 7 (api_error).`,
 				}
 				e = entryConflict(a, e, err, apiCodeDocumentChanged, "document",
 					func(d api.Document) string { return d.UpdatedAt }, renderDocument)
-				if input.Body == nil {
-					return titleRefusedWhileWrittenTogether(e, guard, input.InNavigation != nil)
+				if input.Title == nil {
+					return e
 				}
-				return e
+				return titleRefusedWhileWrittenTogether(e, guard, input.Body != nil, input.InNavigation != nil)
 			}
 
 			// A Minka without books answers 200 and writes no navigation; only
@@ -1484,14 +1488,16 @@ func commentRefusal(s *session, err error) *Error {
 	return e
 }
 
-// titleRefusedWhileWrittenTogether tells a refused write without a body from
-// one written over. Minka refuses a title without a body while the document is
-// written together on its page, with the same code and the same message as for
-// a stale expectation, and the document's moment may not have moved. Without a
-// guard, or with one the document still stands at, nothing else can have
-// refused it, and sending the same again later is the way out. Advice to merge
-// or to send a body would end the co-editing and lose what others typed.
-func titleRefusedWhileWrittenTogether(e *Error, guard *string, navigation bool) *Error {
+// titleRefusedWhileWrittenTogether tells a refused title from a document
+// written over. Minka refuses a new title, alone or with the text that stands,
+// while the document is written together on its page, with the same code and
+// the same message as for a stale expectation, and the document's moment may
+// not have moved. A different text is never held back, so without a guard, or
+// with one the document still stands at, nothing else can have refused it, and
+// sending the same again later is the way out. Where the last step on the page
+// was never saved, only the page itself or a different text ends the refusal,
+// and a different text loses what others typed.
+func titleRefusedWhileWrittenTogether(e *Error, guard *string, body, navigation bool) *Error {
 	current, ok := e.Data.(json.RawMessage)
 	if e.APICode != apiCodeDocumentChanged || !ok {
 		return e
@@ -1500,19 +1506,30 @@ func titleRefusedWhileWrittenTogether(e *Error, guard *string, navigation bool) 
 	if json.Unmarshal(current, &document) != nil {
 		return e
 	}
+	stays := "the title stays as it was"
+	switch {
+	case body && navigation:
+		stays = "the title, the body and the place in the navigation stay as they were"
+	case body:
+		stays = "the title and the body stay as they were"
+	case navigation:
+		stays = "the title and the place in the navigation stay as they were"
+	}
+	neverADifferentText := " Never send a different text to get the title through: it ends the co-editing and loses what others typed but did not save."
 	if guard != nil && !sameMoment(*guard, document.UpdatedAt) {
-		e.Message = "the document was written over since it was read, or is being written together on its page; nothing was written, the title stays as it was"
-		if navigation {
-			e.Message = "the document was written over since it was read, or is being written together on its page; nothing was written, the title and the place in the navigation stay as they were"
-		}
+		e.Message = "the document was written over since it was read, or is being written together on its page; nothing was written, " + stays
 		e.Hint = "Send the title again with --expect " + document.UpdatedAt + ", without --body. Refused again at that updatedAt, the document is being written together on its page: try again later."
+		if body {
+			e.Hint = "If the body is your own change, merge it into the document as it stands and send it again with --expect " + document.UpdatedAt + ": a different text ends the co-editing on the page and loses what others typed but did not save. If only the title is your change, send it with the text as it stands and --expect " + document.UpdatedAt + "; refused again at that updatedAt, the document is being written together on its page: try again later, and never send a different text to get the title through."
+		}
 		return e
 	}
-	e.Message = "the document is being written together on its page; nothing was written, the title stays as it was"
-	if navigation {
-		e.Message = "the document is being written together on its page; nothing was written, the title and the place in the navigation stay as they were"
+	e.Message = "the document is being written together on its page; nothing was written, " + stays
+	page := "the document's page in Minka"
+	if document.AppURL != "" {
+		page += " (" + document.AppURL + ")"
 	}
-	e.Hint = "Minka takes no title without a body while somebody writes the document together on its page, or did in the last 15 minutes. Run the same command again later."
+	e.Hint = "Minka takes no new title, alone or with the text that stands, while somebody writes the document together on its page or did in the last 15 minutes. Run the same command again later. Refused still, the last step on the page may never have been saved: somebody has to open " + page + " and save, or reset the co-editing there." + neverADifferentText
 	e.Retryable = true
 	return e
 }

@@ -145,8 +145,10 @@ or Shaun.
 *Applies to: every error*
 
 True for reading requests, for `messages create` with
-`--client-message-id`, and for a title without a body that Minka holds back
-while the document is written together ([C-203](#c-203)); false otherwise,
+`--client-message-id`, and for a title that Minka holds back while the
+document is written together, which goes through once nobody writes
+together, or once the page saves or resets a step never saved
+([C-203](#c-203)); false otherwise,
 with the hint to read the state back.
 
 **Why:** A repeated write would otherwise create a card or a comment twice.
@@ -3033,14 +3035,15 @@ and a bundle with such a series stops Minka's whole run.
 **Implemented as:** `basecamp.eventRepetitionOf`, `basecamp.daysOf`, see [Importing from Basecamp](stable/import.md).
 
 <a id="c-203"></a>
-## C-203 — A title refused while written together is sent again later, never with a body
+## C-203 — A title refused while written together is sent again later, never with another text
 
 *Applies to: `docs edit`*
 
-A 409 `documentChanged` on a request without a body, sent with `--force` or an
-`--expect` the document still stands at, says the document is being written
-together, is retryable and advises no body, merge or `--expect`. **Why:**
-Minka answers it like a stale guard, and a body would end the co-editing and
-lose what others typed. It is the third case of [C-012](#c-012).
+A 409 `documentChanged` on a title, with or without a body, sent with `--force`
+or an `--expect` the document still stands at, says the document is being
+written together, is retryable, names the page as the way past a step never
+saved, and advises no other text, merge or `--expect`. **Why:** Minka answers it
+like a stale guard and never holds a different text back, and that text would
+end the co-editing and lose what others typed. Third case of [C-012](#c-012).
 **Implemented as:** `cli.titleRefusedWhileWrittenTogether`,
 see [Docs & Files](stable/docs-and-files.md).

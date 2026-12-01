@@ -105,11 +105,27 @@ type Document struct {
 	// Lock is set while the document is locked, nil otherwise.
 	Lock *DocumentLock
 
-	// WrittenTogether stands for co-editing on the page that holds typing not
-	// saved into the text yet, or took a step in the last minutes. A new title
-	// without a body is then refused, and a written body ends it.
-	WrittenTogether bool
+	// CoEditing is set while the document has a co-editing log from its page,
+	// nil otherwise.
+	CoEditing *CoEditing
 	EntryState
+}
+
+// CoEditing is the log of a document written together on its page.
+type CoEditing struct {
+	LastStepAt time.Time
+	Unsaved    bool // the last step is not saved into the text yet
+}
+
+// coEditingKeepsOthersOut is how long a step on the page holds back a title
+// from outside it.
+const coEditingKeepsOthersOut = 15 * time.Minute
+
+// writtenTogether tells whether the co-editing still holds back a title from
+// outside the page. A step never saved holds it back however long nobody types.
+func (s *Server) writtenTogether(document *Document) bool {
+	log := document.CoEditing
+	return log != nil && (log.Unsaved || s.now.Sub(log.LastStepAt) < coEditingKeepsOthersOut)
 }
 
 // FilesUpload is a file standing on its own in a tool. The bytes are an
@@ -379,9 +395,10 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 		writeJSON(w, http.StatusOK, s.documentResource(tool, document, person))
 		return
 	}
-	// A title alone would leave the typing on the page to write the old text
-	// back, so it waits until nobody writes together, with or without a guard.
-	if guarded && !expected.Equal(document.UpdatedAt) || document.WrittenTogether && !writesBody {
+	// A title with the text that stands would leave the typing on the page to
+	// write the old title back, so it waits until nobody writes together, with
+	// or without a guard. The text is compared as the server keeps it.
+	if guarded && !expected.Equal(document.UpdatedAt) || s.writtenTogether(document) && newBody == document.Body {
 		refusal := errorBody("documentChanged", `This document was written over since it was read, or is being written together. Nothing was written; "document" holds it as it stands.`)
 		refusal["document"] = s.documentResource(tool, document, person)
 		writeJSON(w, http.StatusConflict, refusal)
@@ -391,7 +408,7 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 	// moment of its own for the next guard to tell apart.
 	document.versions()
 	document.Title, document.Body = newTitle, newBody
-	document.WrittenTogether = false
+	document.CoEditing = nil
 	document.UpdatedAt = later(s.aWholeSecond(), document.UpdatedAt.Add(time.Second))
 	document.keepAVersion(person.ID, document.UpdatedAt)
 	if inNavigation != nil {
@@ -401,12 +418,23 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 }
 
 // CoEditDocument has a document written together on its page, as a browser
-// that types into it does.
+// that types into it and saves does. Its hold ends after coEditingKeepsOthersOut.
 func (s *Server) CoEditDocument(documentID string) {
+	s.takeACoEditingStep(documentID, false)
+}
+
+// LeaveACoEditingStepUnsaved has a document written together on its page with
+// a last step that was never saved, as a browser closed while typing leaves it.
+// Its hold never ends by itself.
+func (s *Server) LeaveACoEditingStepUnsaved(documentID string) {
+	s.takeACoEditingStep(documentID, true)
+}
+
+func (s *Server) takeACoEditingStep(documentID string, unsaved bool) {
 	for _, tool := range s.FilesTools {
 		for _, document := range tool.Documents {
 			if document.ID == documentID {
-				document.WrittenTogether = true
+				document.CoEditing = &CoEditing{LastStepAt: s.now, Unsaved: unsaved}
 				return
 			}
 		}

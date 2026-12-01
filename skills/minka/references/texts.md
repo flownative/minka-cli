@@ -163,11 +163,13 @@ To insert a block:
    body.md` (`posts edit <postId> --body - --json < body.md` for a post), then
    read the rows in `decisionBlocks` of the answer.
 
-Writing a document's body ends the writing together on its page: what others
-typed there and Minka has not saved yet is lost. Only a title, without
-`--body`, keeps it, and Minka holds that back while others write: exit 9
-`documentChanged`, `retryable`, nothing written. Run it again later, never with
-a body.
+Writing a different body into a document ends the writing together on its
+page: what others typed there and Minka has not saved yet is lost. A title,
+without `--body` or with the text that stands, keeps it, and Minka holds that
+back while others write: exit 9 `documentChanged`, `retryable`, nothing
+written. Run it again later. Refused still, somebody has to open the page and
+save, or reset the co-editing there. Never send a different text to get the
+title through.
 
 A marker with an unknown attribute, no tool, single quotes or a value that is
 no ID exits 1 before anything is sent. An ID the project has not got is

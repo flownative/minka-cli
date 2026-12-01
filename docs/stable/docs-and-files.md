@@ -311,37 +311,54 @@ names the `--expect` to send next. An upload refuses the same way with
 ## A title while the document is written together
 
 A document can be written together on its page in Minka. A `PATCH` with a
-`body` ends that co-editing, and what the others typed and Minka has not saved
-into the text yet is lost. A `PATCH` with a new title and no `body` never
-writes the text, and so Minka refuses it while the document is written
-together — the co-editing holds something unsaved, or took a step in the last
-15 minutes: 409 `documentChanged` with the document under `"document"`,
-guarded or not, and an `inNavigation` sent with it stays unwritten too. The
-title that already stands is 200, as ever, and writes the navigation. The
-navigation alone is never held back. The API does not say whether a document
-is written together.
+`body` that differs from the stored one ends that co-editing, and what the
+others typed and Minka has not saved into the text yet is lost. A `body` equal,
+once cleaned, to the stored one counts as not named. A `PATCH` with a new title
+and no different `body` never writes the text, and so Minka refuses it while
+the document is written together — the co-editing holds something unsaved, or
+took a step in the last 15 minutes: 409 `documentChanged` with the document
+under `"document"`, guarded or not, and an `inNavigation` sent with it stays
+unwritten too. Where the last step on the page was never saved, waiting does
+not end it: the title is refused until somebody opens the page and saves,
+resets the co-editing there, or a different text is written. The title and the
+text that already stand are 200, as ever, and write the navigation. The
+navigation alone, and a text alone, are never held back. The API does not say
+whether a document is written together.
 
 Minka sends the same code and the same message as for a stale guard, and the
 `updatedAt` may not have moved, so `docs edit` tells the two apart by what it
-sent ([C-203](../decisions.md#c-203)):
+sent ([C-203](../decisions.md#c-203)). It does not compare the body: a
+different one is never held back.
 
-- **No `--body`, and `--force` or an `--expect` the document still stands
-  at:** nothing but the co-editing can have refused it. The error says the
-  document is being written together on its page and that nothing was
-  written — the title, and the place in the navigation where it was given —,
-  is `retryable`, and the hint says to run the same command again later. It
-  advises neither a body, nor merging, nor an `--expect`: a body would end the
-  co-editing, and the same `--expect` meets the same refusal.
-- **No `--body`, and an `--expect` the document has moved past:** either
-  refusal is possible. The error names both, is not retryable, and the hint
-  says to send the title again with the new `--expect`, without `--body`;
-  refused again at that `updatedAt`, the document is being written together.
-- **A `--body`:** Minka does not hold it back, so a 409 is a document written
-  over since, with the advice to merge.
+- **A `--title`, and `--force` or an `--expect` the document still stands
+  at:** nothing but the co-editing can have refused it, with or without
+  `--body`. The error says the document is being written together on its page
+  and that nothing was written — the title, the body where it was given, and
+  the place in the navigation where it was given —, is `retryable`, and the
+  hint says to run the same command again later. Refused still, the last step
+  on the page may never have been saved: the hint names the document's page,
+  where somebody saves or resets the co-editing. It advises neither another
+  text, nor merging, nor an `--expect`: another text would end the co-editing,
+  and the same `--expect` meets the same refusal.
+- **A `--title` without `--body`, and an `--expect` the document has moved
+  past:** either refusal is possible. The error names both, is not retryable,
+  and the hint says to send the title again with the new `--expect`, without
+  `--body`; refused again at that `updatedAt`, the document is being written
+  together.
+- **A `--title` with `--body`, and an `--expect` the document has moved
+  past:** either refusal is possible. The error names both and is not
+  retryable. The hint names the condition: if the body is the writer's own
+  change, merge it and send it again with the new `--expect`, which ends the
+  co-editing on the page and loses the others' unsaved typing. If only the
+  title is the writer's change, send it with the text as it stands and the new
+  `--expect`; refused again there, the document is being written together, and
+  no different text is sent to get the title through.
+- **A `--body` without `--title`:** Minka does not hold it back, so a 409 is a
+  document written over since, with the advice to merge.
 
 `docs edit` is the only command that sends a `PATCH` to a document. The help
-of `docs edit` warns that `--body`, with `--expect` or `--force`, ends the
-co-editing on the page and loses what others typed but did not save.
+of `docs edit` warns that a different `--body`, with `--expect` or `--force`,
+ends the co-editing on the page and loses what others typed but did not save.
 
 ## Whom a new document reaches
 
@@ -416,7 +433,7 @@ often they are named.
 | — | `docs uploads create <file> --project` naming another project than the tool's, before the file travels | 2 |
 | 415 `unsupportedMediaType` | unreachable: every write of this CLI sends JSON | — |
 | 400 `malformedBody` | unreachable: a moment `--expect` lets through is one the server reads, and a `--blob` that is no ID exits 1 | — |
-| 409 `documentChanged` | `docs edit --expect` against a document written over since; `docs edit --title` without `--body` while the document is written together on its page, guarded or not, after the text that stands already; retryable with `--force` or an `--expect` the document still stands at, not with an older `--expect` | 9 |
+| 409 `documentChanged` | `docs edit --expect` against a document written over since; `docs edit --title`, without `--body` or with the text that stands, while the document is written together on its page, guarded or not; a title and a text that both equal the stored ones are 200 instead; retryable with `--force` or an `--expect` the document still stands at, not with an older `--expect` | 9 |
 | 409 `uploadChanged` | `docs uploads edit --expect` against an upload written over since | 9 |
 | 422 `uploadTitleMissing`, `uploadTitleTooLong`, `uploadTitleHasControlCharacters` | `docs uploads edit`; of `docs uploads create`, all but an empty title, which exits 1 before anything goes out | 9 |
 | 422 `uploadDescriptionTooLong`, `uploadDescriptionNotReadable` | `docs uploads create`, `docs uploads edit` | 9 |
