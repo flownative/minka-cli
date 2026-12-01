@@ -104,10 +104,11 @@ not place the failure at all (C-069).
 
 `retryable` is true only for reading requests, for `messages create` with
 `--client-message-id`, because a second attempt then writes nothing new, and
-for a title of `docs edit` without `--body` that Minka holds back while the
-document is written together on its page, sent with `--force` or an `--expect`
-the document still stands at: nothing was written, and the same command is
-what goes through once nobody writes together (C-203). A
+for a title of `docs edit` that Minka holds back while the document is
+written together on its page, sent with `--force` or an `--expect` the
+document still stands at: nothing was written, and the same command is what
+goes through once nobody writes together, or, where the last step on the page
+was never saved, once somebody saves or resets the co-editing there (C-203). A
 failed write may have arrived; there the `hint` advises reading the state back
 (C-012).
 

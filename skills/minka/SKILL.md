@@ -69,7 +69,8 @@ references listed under "Where the rest stands".
   capitals; it is sent in lowercase, the form Minka keeps it in.
 - Retry only when `retryable` is true: a read, or a write that is safe to send
   again, such as a document's title Minka holds back while others write the
-  document together on its page. After a
+  document together on its page (never send a different text to get it
+  through). After a
   failed write, read the card back before trying again: the change may have
   reached the server. A 404 (`not_found`) means the thing does not exist,
   belongs to a project the token's person is not in, or its project is in the

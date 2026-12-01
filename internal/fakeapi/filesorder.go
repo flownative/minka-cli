@@ -414,7 +414,7 @@ func (s *Server) restoreDocumentVersion(w http.ResponseWriter, r *http.Request, 
 
 	if version.Title != document.Title || version.Body != document.Body {
 		document.Title, document.Body = version.Title, version.Body
-		document.WrittenTogether = false
+		document.CoEditing = nil
 		document.UpdatedAt = later(s.aWholeSecond(), document.UpdatedAt.Add(time.Second))
 		document.keepAVersion(person.ID, document.UpdatedAt)
 	}
