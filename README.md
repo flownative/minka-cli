@@ -19,9 +19,9 @@ Proprietary and in-house, like Minka itself, until Minka is published.
 brew install flownative/flownative/minka
 ```
 
-The repository is private for now, so Homebrew builds minka from source and
-clones it over SSH: you need read access to `flownative/minka-cli` and an SSH
-key GitHub knows. `brew upgrade` brings new versions.
+Homebrew clones the tag of the release over HTTPS and builds minka from
+source, so it needs no GitHub account and no SSH key. `brew upgrade` brings
+new versions.
 
 <details>
 <summary>Without Homebrew</summary>

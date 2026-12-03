@@ -40,10 +40,9 @@ tap and nowhere else, and a token that can set Minka's latest CLI version and
 nothing else. The environment only deploys from tags `v*`; that, not the
 workflow, is what keeps a branch with a workflow of its own from reaching the
 secrets. Somebody who may push a tag `v*` can still reach them, with a release
-from a commit whose workflow they changed: a required reviewer would close
-that, and GitHub offers one for private repositories on the Enterprise plan
-only. The tap carries other formulae as well, so who may write to this
-repository is worth that thought.
+from a commit whose workflow they changed: a required reviewer on the
+environment would close that. The tap carries other formulae as well, so who
+may write to this repository is worth that thought.
 
 ## Telling Minka the version
 
@@ -94,12 +93,11 @@ of the run runs `tap` and then `announce`.
 
 ## The formula
 
-While the repository is private the formula builds from source: its `url` is
-the Git address over SSH, pinned to the tag and its commit, with Go as a build
-dependency. A formula cannot download release files of a private repository
-without a token on every machine; over SSH, everybody who may read the
-repository can install (C-021). Once the repository is public, the template
-changes to the archives and their checksums.
+The formula builds from source: its `url` is the Git address of the
+repository over HTTPS, pinned to the tag and its commit, with Go as a build
+dependency. The repository is public, so the clone needs no GitHub account and
+no SSH key. Built from source, one formula serves every platform Homebrew runs
+on, while archives exist for three (C-021); those are for installing by hand.
 
 It is a formula, not a cask: a formula sets no quarantine attribute, and Go
 signs arm64 binaries ad hoc, so the binary runs without notarisation.
