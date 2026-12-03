@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// Response is the JSON envelope of a success, the same shape basecamp-cli
-// prints. Data is the resource exactly as the API sent it.
+// Response is the JSON envelope of a success. Data is the resource exactly
+// as the API sent it.
 type Response struct {
 	OK          bool         `json:"ok"`
 	Data        any          `json:"data,omitempty"`

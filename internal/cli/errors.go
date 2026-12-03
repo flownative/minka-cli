@@ -13,10 +13,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Error codes and exit codes. They are the ones basecamp-cli uses, so an
-// agent that knows one of the two CLIs can read the other. What basecamp-cli
-// has no class for starts at 11: it uses 5 for a rate limit and 10 for an
-// account limit, which minka never meets.
+// Error codes and exit codes. The codes up to 9 are the classes every command
+// shares; a class of one command's own starts at 11. 5 and 10 are reserved and
+// never given out.
 const (
 	CodeUsage      = "usage"
 	CodeNotFound   = "not_found"
