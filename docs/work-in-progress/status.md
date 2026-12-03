@@ -2279,9 +2279,9 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 - Install through Homebrew once and play `minka setup` through by hand on a
   terminal: the release workflow has built a version and written the formula,
   but nobody has installed from it yet, and `setup` is covered by tests only.
-- Once the repository is public: the formula installs the archives, a release
-  gains a build provenance attestation with instructions for verifying it, and
-  the macOS binaries get notarised, which waits for an Apple Developer ID.
+- A release gains a build provenance attestation with instructions for
+  verifying it, and the macOS binaries get notarised, which waits for an Apple
+  Developer ID.
 - See a tile live: one that lights up and one that goes quiet at once.
 - See two sessions live: a card of a session that ended goes dark while another
   session works on, and `work list` shows the other's card under `elsewhere`.

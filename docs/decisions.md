@@ -252,15 +252,15 @@ already knows how to upgrade. **Implemented as:**
 `.github/workflows/release.yml`, see [Releases](stable/releases.md).
 
 <a id="c-021"></a>
-## C-021 — While the repository is private, the formula builds from source
+## C-021 — The formula builds from source, cloned over HTTPS
 
 *Applies to: `Formula/minka.rb` in the tap*
 
-The formula clones the tag over SSH and builds with Go; the archives of a
+The formula clones the tag over HTTPS and builds with Go; the archives of a
 release are for installing by hand.
 
-**Why:** Release files of a private repository need a token on every machine,
-SSH access to the repository everybody who may install already has.
+**Why:** One formula serves every platform Homebrew runs on, where archives
+exist for three, and a public repository cloned over HTTPS asks for no key.
 **Implemented as:** `.github/formula/minka.rb.tpl`.
 
 <a id="c-022"></a>
