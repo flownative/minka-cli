@@ -23,7 +23,7 @@ interactive TUI, anything the API does not offer. The one exception is
 `minka import basecamp`: it reads Basecamp projects through the Basecamp CLI
 and writes an import bundle for Minka's applier.
 
-Proprietary like Minka, until Minka is published. The repository lives on
+Open source under the MIT license (`LICENSE`). The repository lives on
 GitHub at `git@github.com:flownative/minka-cli.git`. Work reaches `main`
 through a pull request from a branch of its own; GitHub Actions run the checks
 on it. Pushing, and anything that rewrites pushed history, only when the client

@@ -12,7 +12,7 @@ class Minka < Formula
       tag:      "v{{version}}",
       revision: "{{revision}}"
   version "{{version}}"
-  license :cannot_represent
+  license "MIT"
 
   depends_on "go" => :build
 

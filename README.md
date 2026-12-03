@@ -11,8 +11,6 @@ cards, chats and private conversations, from a terminal or from an AI agent.
 - **Markdown in, Markdown out.** Descriptions, comments and messages are
   written and shown as Markdown, without losing files or mentions on the way.
 
-Proprietary and in-house, like Minka itself, until Minka is published.
-
 ## Install
 
 ```bash
@@ -232,4 +230,4 @@ is indexed in [docs/README.md](docs/README.md), starting with the
 
 ## License
 
-Proprietary, like Minka itself.
+[MIT](LICENSE).
