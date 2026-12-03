@@ -10,15 +10,15 @@ Decisions about the **API** are kept by Minka itself
 what the CLI decides for itself.
 
 <a id="c-001"></a>
-## C-001 — The conventions of basecamp-cli, not its scope
+## C-001 — One pattern for commands, output and exit codes
 
 *Applies to: command names, output, exit codes*
 
-Commands are named plural group plus action, the output follows basecamp-cli.
-Not adopted: its scope and its feature areas.
+Commands are named plural group plus action, every command prints the same
+envelope, and every class of error has one exit code.
 
-**Why:** An agent that knows one of the two CLIs can read the other without
-learning it. **Implemented as:** `internal/cli`, see
+**Why:** An agent that knows one command knows how to call and read every
+other. **Implemented as:** `internal/cli`, see
 [Output](stable/output-contract.md).
 
 <a id="c-002"></a>
@@ -1190,10 +1190,8 @@ The lists of a To-dos tool and the tools themselves are `todolists …`
 (`todolists tools <projectId>` beside `todolists list <toolId>`), the groups of
 a list `todogroups …`. `todos …` is left free for the to-dos and their subtasks.
 
-**Why:** basecamp-cli names the same three things `todolists`, its groups a
-group of their own and `todos` the to-dos ([C-001](#c-001)), and a group
-`todos` holding lists, groups and to-dos alike would put three kinds of ID into
-the same position of one command tree. Minka's own addresses split the same way:
+**Why:** A group `todos` holding lists, groups and to-dos alike would put
+three kinds of ID into the same position of one command tree. Minka's own addresses split the same way:
 `todo-lists/…`, `todo-groups/…`, `todos/…`.
 **Implemented as:** `cli.newTodoListsCmd`, `cli.newTodoGroupsCmd`, see
 [To-do lists and groups](stable/todo-lists.md).
@@ -1668,7 +1666,7 @@ comment with exit 11 (`unread`) and the unread comments in `data`; the marks are
 the set of comments shown, per host, token digest and card, in
 `comments-read.json`, added to under a lock waited for at most 5 seconds that never fails a read.
 **Why:** a set and not the newest misses no comment that slipped in, and 11 is
-the first code basecamp-cli does not use (10 is its account limit). **Implemented as:**
+the first code that is not reserved. **Implemented as:**
 `cli.newCommentsCreateCmd`, `readmark`, `cli.newConfigCmd`, see
 [Comments on a card](stable/comments.md).
 
@@ -1737,9 +1735,8 @@ see [Saying what you are working on](stable/at-work.md).
 `events settings <toolId> --content eventsAndDatedItems|eventsOnly` chooses what
 a calendar shows, the value sent as typed and refused by Minka alone. The text
 views put dated items under a heading of their own, never among the events.
-**Why:** `events tools` takes a project and cannot carry a subcommand, and
-basecamp-cli changes the same choice with `schedule settings`; Minka's words
-are those `data.content` hands back, as for `--rhythm`. A dated item has a day
+**Why:** `events tools` takes a project and cannot carry a subcommand; Minka's
+words are those `data.content` hands back, as for `--rhythm`. A dated item has a day
 and no time, so mixing it in would read as an event.
 **Implemented as:** `cli.newEventsMineCmd`, `cli.newEventsSettingsCmd`,
 `cli.renderDatedItems`, see [Calendars and events](stable/calendar.md).
@@ -1947,7 +1944,7 @@ out. It asks in waits of at most 50 s, as long as Minka holds one, and
 `--timeout` ends with exit 12
 (`timeout`); a failed ask is no retry but a retryable exit, and an ask that
 comes back early and empty is followed by a growing pause.
-**Why:** a line may be printed twice but never lost, and basecamp-cli uses 10.
+**Why:** a line may be printed twice but never lost.
 **Implemented as:** `newsmark.MoveOn`, `cli.newsWait`, see
 [Waiting and coordinating](stable/waiting-and-coordinating.md).
 

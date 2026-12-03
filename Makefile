@@ -33,7 +33,7 @@ dist:
 		echo "building $$name"; \
 		mkdir -p dist/$$name; \
 		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w $(LDFLAGS)" -o dist/$$name/minka ./cmd/minka || exit 1; \
-		cp README.md dist/$$name/; \
+		cp README.md LICENSE dist/$$name/; \
 		tar -C dist -czf dist/$$name.tar.gz $$name || exit 1; \
 		rm -r dist/$$name; \
 	done

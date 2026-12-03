@@ -1,9 +1,8 @@
 # Output, errors and exit codes
 
 What the CLI prints is a contract: fields may be added, never disappear or be
-renamed. The conventions come from
-[basecamp-cli](https://github.com/basecamp/basecamp-cli), so that an agent that
-knows one of the two can read the other (C-001).
+renamed. Every command follows the same pattern, so that an agent that has
+read one can read every other (C-001).
 
 ## Three output modes
 
@@ -92,9 +91,9 @@ way).
 | 11 | `unread` | a comment not written: its card has comments the caller has not read ([Comments](comments.md)) |
 | 12 | `timeout` | a wait that ran out with nothing new ([Waiting and coordinating](waiting-and-coordinating.md)) |
 
-The codes up to 9 are those of basecamp-cli, which uses 5 for a rate limit and
-10 for an account limit as well. A class it has no code for starts at 11, clear
-of every code it uses (C-001, C-101).
+The codes up to 9 are the classes every command shares; 5 and 10 are reserved
+and never given out. A class of one command's own starts at 11 (C-001,
+C-101).
 
 Such a command fails so that a caller notices, and the result is not lost:
 the error envelope with `data` is printed with `--quiet` as well, and the text
