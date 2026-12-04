@@ -252,8 +252,10 @@ func everyWrite(e *testEnv) map[string][]string {
 // an archived project as well, and so is a reminder, which is one's own; a
 // conversation hangs on none. The own coordinator entry of a board is removed
 // in an archived project as well. A line of the bell is one's own, and one about an
-// archived project is not found at all. An upload is tested by itself, because
-// it needs a file.
+// archived project is not found at all. The mark of a console is taken in an
+// archived project as well, and an entry is refused there as a console that
+// is not opened or a claim that is missing, never as archived, which a test of
+// the fake holds. An upload is tested by itself, because it needs a file.
 var notAWriteIntoAProject = []string{
 	"auth login", "auth logout", "auth status", "profiles list", "profiles rename", "profiles remove", "profiles default", "setup", "doctor", "me", "version", "commands",
 	"skill show", "skill install", "skill status",
@@ -277,6 +279,7 @@ var notAWriteIntoAProject = []string{
 	"work start", "work stop", "work list", "heartbeat", "hooks install", "hooks status",
 	"notifications wait", "notifications count", "notifications show", "notifications mark-read",
 	"boards coordinator release", "boards coordinator show", "boards conventions show", "cards next",
+	"boards console show", "boards console write", "boards console mark-read",
 }
 
 // A command that is new has to be put into one of the two lists, so that a way

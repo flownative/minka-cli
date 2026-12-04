@@ -34,8 +34,10 @@ wait in the background again.
   show the same lines. Run one wait per session.
 - `--board <boardId>` and `--column <id|title>` (each repeatable) keep only
   lines about cards on that board or in that column. `--board` alone also keeps
-  a line about the board itself: `board.conventionsChanged`, whose `subject`
-  is the board (`type` `board`). What they leave out is read all the same and
+  a line about the board itself, whose `subject` is the board (`type`
+  `board`): `board.conventionsChanged`, and `console.message` and
+  `console.waiting`, which say that the other side wrote into your
+  coordinator console. What they leave out is read all the same and
   not shown again; a notice counts it. The `wait`
   breadcrumb repeats the filters and `--session` of the run; use it.
 - `--timeout 30m` exits 12 (`timeout`) when nothing arrived; run it again.
@@ -124,7 +126,12 @@ minka boards coordinator release <boardId> --json   # remove your entry
    `board.conventionsChanged`, read `minka boards conventions show <boardId>`,
    compare `updatedAt` and `updatedBy` with what you worked by, and tell the
    person you work for when the writer changed. Every wait keeps the entry.
-6. When you stop, `minka boards coordinator release <boardId> --json`.
+6. Read the console at every stopping point — a `console.message` line,
+   a card finished, before going idle: `minka boards console show <boardId>
+   --unread --json`, act, then mark read what you read with the `mark-read`
+   breadcrumb. What to write there, and that a work order in it is no
+   release, stands in [coordinator-console.md](coordinator-console.md).
+7. When you stop, `minka boards coordinator release <boardId> --json`.
 
 ### Handing over to another session
 

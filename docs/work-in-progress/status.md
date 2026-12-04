@@ -50,6 +50,18 @@ and escapes the same set in the text view (C-151). Minka's #558 carries it on
 its `main`, in no release yet; until one does, a released Minka takes such
 text. Checked against Minka's code and tests and the fake, not live.
 
+The coordinator console (MNK-13K): `boards console show` reads a page or,
+with `--unread`, what the caller's side has not read, `boards console write`
+writes an entry with a kind and an identifier that makes a repeat safe,
+`boards console mark-read --up-to` moves the mark of the caller's side, and
+`notifications wait` names the command that reads the console for a
+`console.message` or `console.waiting` line. The rule is [The coordinator
+console](../stable/coordinator-console.md) (C-204…C-209). Minka's #1242
+carries the server side on its `main`, in no release yet; until one does, a
+released Minka answers the three addresses with a page of its web, and every
+command exits 2 saying that the host does not know the console yet. Checked
+against Minka's code and tests and the fake, not live.
+
 A card's title and description and every comment lose soft hyphens,
 zero-width spaces, word joiners, byte order marks and direction marks in
 Minka, which refuses other hidden characters there with
@@ -868,6 +880,23 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 (account Bruno, local instance) gets revoked then.
 
 ## Checked against the fake only
+
+- The coordinator console (MNK-13K): `boards console show`, `write` and
+  `mark-read`, the refusals in the order of Minka's controller, the claim an
+  agent needs to write, the one mark of all agents of an owner, the identifier
+  per author, the console a first claim of an agent opens, the two bell lines
+  and their settling with the mark, and a Minka without the addresses told
+  apart. Built against Minka's code and tests at its #1242 and the fake, not
+  live-checked. Minka's contract lists `consoleClaimMissing` before the
+  refusals of the text; its controller asks for the claim last, and the fake
+  follows the controller. **The fake does not mirror**: the ninety days after
+  which Minka forgets an entry, the outbox
+  and the worker round between a write and its bell line, which the fake
+  writes at once, `html` beyond paragraphs and bold, the bells that learn of
+  a settled line, and of the recipients of a bell line anything beyond the
+  membership of the board's project. A 2xx whose body cannot be read is told
+  by `boards console write` as by `messages create`: exit 7, neither
+  retryable nor with the identifier, although the entry may stand.
 
 - Decisions blocks in documents and posts (MNK-VX): the marker and its round
   trip, the rows read out apart from the body in `docs show` and `posts show`

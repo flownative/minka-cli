@@ -201,7 +201,10 @@ line about anything else is left out under either, but --board alone keeps a
 line about the board itself: board.conventionsChanged, which says that the
 board's "How we work here" has a new version. Read it then with "minka
 boards conventions show" and compare its writer and time with what you
-worked by. What they leave out is
+worked by. The same holds for console.message and console.waiting, which say
+that the other side wrote into your coordinator console of the board: the
+line carries no entry, so read the console with "minka boards console show
+<boardId> --unread", which the output names. What they leave out is
 read all the same: the next wait of the session does not show it again.
 
 Without --timeout it waits as long as it takes, asking Minka every %d
@@ -528,8 +531,13 @@ func (w *newsWait) result(lines []api.Notification, raw []json.RawMessage) succe
 			{Action: "wait", Cmd: w.again, Description: "Wait for what comes next, with the same session and filters"},
 		},
 		text: func(out io.Writer) {
+			var named []string
 			for _, line := range lines {
 				fmt.Fprintln(out, newsLine(line))
+				if isAboutAConsole(line) && !slices.Contains(named, line.Subject.ID) {
+					named = append(named, line.Subject.ID)
+					fmt.Fprintf(out, "  Read it with: %s\n", consoleShowUnread(line.Subject.ID))
+				}
 			}
 		},
 	}
@@ -545,7 +553,28 @@ func (w *newsWait) result(lines []api.Notification, raw []json.RawMessage) succe
 			break
 		}
 	}
+	// A line about a console carries neither the entry nor a mark: the way to
+	// both is the console itself, named once per board.
+	var consoles []string
+	for _, line := range lines {
+		if isAboutAConsole(line) && !slices.Contains(consoles, line.Subject.ID) {
+			consoles = append(consoles, line.Subject.ID)
+			s.breadcrumbs = append(s.breadcrumbs, Breadcrumb{Action: "console", Cmd: consoleShowUnread(line.Subject.ID) + " --json", Description: "Read what your side has not read in the coordinator console of the board"})
+		}
+	}
 	return s
+}
+
+// isAboutAConsole says whether a line tells of an entry in a coordinator
+// console, whose subject is the board of the console.
+func isAboutAConsole(line api.Notification) bool {
+	return line.Occasion == api.OccasionConsoleMessage || line.Occasion == api.OccasionConsoleWaiting
+}
+
+// consoleShowUnread is the command that reads what the caller's side has not
+// read in the console of a board.
+func consoleShowUnread(board string) string {
+	return "minka boards console show " + shellWord(board) + " --unread"
 }
 
 // waitAgain is the command line of a wait with the session and the filters of
@@ -572,7 +601,7 @@ func waitAgain(sessionFlag string, boards, columns []string, timeout time.Durati
 // what happened and who did it, in Minka's words.
 func newsLine(line api.Notification) string {
 	// The summary names the board already; its ID is what the next command takes.
-	if line.Occasion == api.OccasionConventionsChanged {
+	if line.Occasion == api.OccasionConventionsChanged || isAboutAConsole(line) {
 		return oneLine(line.Summary) + " (board " + line.Subject.ID + ")"
 	}
 	about := oneLine(line.Subject.Title)

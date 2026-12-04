@@ -115,6 +115,10 @@ type Person struct {
 	PrincipalID string
 	Retired     bool // an agent that stepped down: gone from every circle, and its tokens with it
 
+	// Kind is "bot" or "feed" for an account that is neither a human nor an
+	// agent; empty for those two, which the principal tells apart.
+	Kind string
+
 	// Client says that this person works with the organization as a client and
 	// not on its team. No resource of the API carries the word, so nothing the
 	// fake answers with shows it: it decides what a client may be told about,
@@ -168,6 +172,9 @@ type Board struct {
 	// Conventions are the versions of how the team works on the board, the
 	// oldest first; the last is in force.
 	Conventions []*ConventionsVersion
+	// Consoles are the coordinator consoles of the board by their owner, a
+	// human; the first claim of one of the owner's agents opens one.
+	Consoles map[string]*Console
 	// Trashed stands for a board in the trash: the board, the archive of its
 	// cards and the next card answer 404, and neither the list of the
 	// project's boards nor anybody's cards name it. Nothing else knows it.
@@ -610,6 +617,11 @@ type Server struct {
 	// event had a meeting: the meeting has no address, and an occurrence of
 	// a span names no day.
 	KnowsNoMeetings bool
+
+	// KnowsNoConsole makes the server answer like a Minka from before the
+	// coordinator console: its three addresses are unknown, and a claim opens
+	// none.
+	KnowsNoConsole bool
 
 	// KnowsNoTodoSteps makes the server answer like a Minka from before a
 	// to-do could be the step of a card: a step carries no to-do, and a todoId
@@ -1249,6 +1261,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 	s.registerReminderRoutes(mux)
 	s.registerNotificationsRoutes(mux)
 	s.registerConventionsRoutes(mux)
+	s.registerConsoleRoutes(mux)
 	s.registerLabelRoutes(mux)
 	s.registerNextCardRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { unknownAddress(w) })
@@ -1619,6 +1632,9 @@ func (s *Server) CardsAtWork() []string {
 // kindOf says what sort of being somebody is: an account that acts for a human
 // is an agent, everybody else is a human.
 func kindOf(person *Person) string {
+	if person.Kind != "" {
+		return person.Kind
+	}
 	if person.PrincipalID != "" {
 		return "agent"
 	}

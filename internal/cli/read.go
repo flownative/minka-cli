@@ -141,12 +141,13 @@ projectArchived. Its cards are not among "cards mine".`,
 }
 
 func (a *app) newBoardsCmd() *cobra.Command {
-	return group("boards", "List and show boards, read the archive of one, coordinate one with a session of yours and read how its team works",
+	return group("boards", "List and show boards, read the archive of one, coordinate one with a session of yours, read how its team works and use its coordinator console",
 		a.newBoardsListCmd(),
 		a.newBoardsShowCmd(),
 		a.newBoardsArchiveCmd(),
 		a.newBoardsCoordinatorCmd(),
 		a.newBoardsConventionsCmd(),
+		a.newBoardsConsoleCmd(),
 	)
 }
 

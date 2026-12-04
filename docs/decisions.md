@@ -3044,3 +3044,71 @@ like a stale guard and never holds a different text back, and that text would
 end the co-editing and lose what others typed. Third case of [C-012](#c-012).
 **Implemented as:** `cli.titleRefusedWhileWrittenTogether`,
 see [Docs & Files](stable/docs-and-files.md).
+
+<a id="c-204"></a>
+## C-204 — A console is marked read up to a number that is always named
+
+*Applies to: `boards console mark-read`, the `mark-read` breadcrumb of `boards console show`*
+
+`mark-read` requires `--up-to` and has no default; `show` names the command
+with the number of the last entry it showed, never `lastSeq`. **Why:** a mark
+without a number would settle entries nobody was shown, and the other side
+would take them for read. **Implemented as:** `cli.newBoardsConsoleMarkReadCmd`,
+`cli.consolePageSuccess`, see [The coordinator console](stable/coordinator-console.md).
+
+<a id="c-205"></a>
+## C-205 — `--unread` reads on from the mark of the caller's own side, asked from Minka
+
+*Applies to: `boards console show --unread`*
+
+The CLI reads the kind of the token's person and the marks, takes the agents'
+mark for an agent and the owner's for a human, and asks for the page above it;
+it keeps no position of its own. **Why:** all agents of a person share one
+mark in Minka, so a position kept on one machine would show another agent
+what is read already. **Implemented as:** `cli.consoleSide`, `cli.markOf`.
+
+<a id="c-206"></a>
+## C-206 — Every console entry goes out with an identifier, and a failure names the command with it
+
+*Applies to: `boards console write`*
+
+An entry is sent with `clientEntryId`, a fresh UUID unless `--client-entry-id`
+gives one; a broken connection or a 5xx is retryable, and its hint names the
+same command with the identifier sent. **Why:** the entry may have been
+written before the failure, and one written twice rings the owner twice.
+**Implemented as:** `cli.newClientEntryID`, `cli.consoleWriteAgain`.
+
+<a id="c-207"></a>
+## C-207 — A wait names the command that reads the console, once per board
+
+*Applies to: `notifications wait`*
+
+For `console.message` and `console.waiting` the output carries one breadcrumb
+per board, `minka boards console show <boardId> --unread --json`, and a line
+under the first such line in the text view; the filters treat both as
+`board.conventionsChanged`. **Why:** the line carries neither the entry nor a
+mark, so only a command that asks for the mark itself leads to what is new.
+**Implemented as:** `cli.isAboutAConsole`, `cli.consoleShowUnread`, `newsWait.result`.
+
+<a id="c-208"></a>
+## C-208 — The text view indents the text of a console entry and shows its hidden characters
+
+*Applies to: `boards console show`*
+
+Only a line of the CLI starts at the margin: the text of an entry, never its
+`html`, stands indented below its line, with control and invisible format
+characters as `<U+XXXX>` and a notice. **Why:** an agent reads the console as
+its person's word, so a text may not pass for another entry or for the line
+that names a command. **Implemented as:** `cli.renderConsoleEntry`,
+`cli.visibleInATerminal`.
+
+<a id="c-209"></a>
+## C-209 — The kind of a console entry is checked here, its text by Minka alone
+
+*Applies to: `boards console write`*
+
+`--kind` outside the six kinds is exit 1 before any request, and without the
+flag no `kind` is sent; the text goes out as written, unconverted and
+unchecked. **Why:** the kinds are a closed list a typo should not cost a
+request for, while the rules of the text are Minka's and would drift apart in
+two places. **Implemented as:** `cli.newBoardsConsoleWriteCmd`, `api.ConsoleEntryKinds`.
