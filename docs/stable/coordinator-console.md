@@ -42,7 +42,8 @@ number says. Reading and marking need no claim, and both are taken in an
 archived project.
 
 The owner writes at any time. An agent writes only while it holds a live
-claim on the board.
+claim on the board. Nobody writes into the console of a board whose project
+is archived.
 
 ### The bell
 
@@ -70,13 +71,16 @@ of both is the board (`type` `board`, `id` the board, `shortId` null) and
    `""` is `free`), then `clientEntryId` (`consoleEntryDraftNotAnIdentifier`;
    null or `""` writes without one). A `kind` that is no string beside an
    empty `text` is therefore `consoleEntryMissing`. Last comes the writer:
-   an agent without a live claim gets 422 `consoleClaimMissing`.
+   in an archived project 422 `projectArchived`, then an agent without a
+   live claim gets 422 `consoleClaimMissing`.
 6. Mark: 422 `consoleReadUpToMissing` unless `upTo` is a JSON integer of at
    least zero; a string, a fraction and a missing field are refused.
 
-Nothing is written into a board of an archived project, and Minka tells that
-as a writer who may not write: `consoleClaimMissing` to an agent,
-`consoleNotOpened` to a human, never `projectArchived`.
+In an archived project the owner and an agent get `projectArchived` alike,
+whether or not the agent holds a claim, and also for a `clientEntryId` that
+arrived before: the first entry is not answered again there. Somebody
+without a console gets `consoleNotOpened` there as anywhere, and a mistake in
+the entry is told before the project is.
 
 ## `boards console show`
 
@@ -133,10 +137,11 @@ The hints: `consoleClaimMissing` names `minka boards coordinator claim
 that nothing was written: a repeat with `--client-entry-id` may meet a claim
 that lapsed after the first try arrived, so the hint names `show --unread` to
 look. `consoleNotOpened` says, on all three commands, that the console opens
-with the first claim of the board by an agent of the person. On a write both
-say that a board of an archived project answers the same; a read and a mark
-are not told so, since Minka takes both there. `consoleNotAllowed` and the
-four refusals of the text get a sentence each.
+with the first claim of the board by an agent of the person.
+`consoleNotAllowed` and the four refusals of the text get a sentence each.
+`projectArchived` on a write is exit 9 with the hint of every write into an
+archived project, which says that the project can still be read and names
+`minka projects list --archived`. It does not name the console.
 
 ## `boards console mark-read`
 

@@ -57,10 +57,10 @@ writes an entry with a kind and an identifier that makes a repeat safe,
 `notifications wait` names the command that reads the console for a
 `console.message` or `console.waiting` line. The rule is [The coordinator
 console](../stable/coordinator-console.md) (C-204…C-209). Minka's #1242
-carries the server side on its `main`, in no release yet; until one does, a
-released Minka answers the three addresses with a page of its web, and every
-command exits 2 saying that the host does not know the console yet. Checked
-against Minka's code and tests and the fake, not live.
+and #1246 carry the server side on its `main`, in no release yet; until one
+does, a released Minka answers the three addresses with a page of its web,
+and every command exits 2 saying that the host does not know the console
+yet. Checked against Minka's code and tests and the fake, not live.
 
 A card's title and description and every comment lose soft hyphens,
 zero-width spaces, word joiners, byte order marks and direction marks in
@@ -883,10 +883,11 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 
 - The coordinator console (MNK-13K): `boards console show`, `write` and
   `mark-read`, the refusals in the order of Minka's controller, the claim an
-  agent needs to write, the one mark of all agents of an owner, the identifier
+  agent needs to write, the `projectArchived` of a write into an archived
+  project, the one mark of all agents of an owner, the identifier
   per author, the console a first claim of an agent opens, the two bell lines
   and their settling with the mark, and a Minka without the addresses told
-  apart. Built against Minka's code and tests at its #1242 and the fake, not
+  apart. Built against Minka's code and tests at its #1246 and the fake, not
   live-checked. Minka's contract lists `consoleClaimMissing` before the
   refusals of the text; its controller asks for the claim last, and the fake
   follows the controller. **The fake does not mirror**: the ninety days after
