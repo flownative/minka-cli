@@ -74,7 +74,7 @@ var notificationKinds = []string{
 	"comment.written", "post.added", "checkinAnswer.added", "checkinQuestion.asked",
 	"calendarEvent.participantAdded", "calendarEvent.moved", "calendarEvent.dayMoved", "calendarEvent.dayCancelled",
 	"calendarEvent.startsSoon", "reminder.due", "person.mentioned", "person.mentionedPrivately",
-	"board.conventionsChanged", "meeting.closed",
+	"board.conventionsChanged", "meeting.closed", "console.message", "console.waiting",
 }
 
 // reactionKind is the occasion of a reaction, which the bell rolls up into one
@@ -355,6 +355,12 @@ func (s *Server) notificationResource(n *Notification, person *Person) map[strin
 			subject["url"], subject["appUrl"] = s.boardURL(board)+"/conventions", s.boardURL(board)+"/conventions"
 		}
 	}
+	// A line about a console leads to the page of its board.
+	if isAboutAConsole(n.Occasion) {
+		if board := s.visibleBoard(n.SubjectID, person); board != nil {
+			subject["url"], subject["appUrl"] = s.boardURL(board), s.boardURL(board)
+		}
+	}
 	shortID := ""
 	var card any
 	if n.CardID != "" {
@@ -615,6 +621,7 @@ func (s *Server) claimCoordinator(w http.ResponseWriter, r *http.Request, person
 	} else {
 		own.LastSeenAt = s.now
 	}
+	s.openConsoleFor(board, person)
 	writeJSON(w, http.StatusOK, s.claimResource(board, person))
 }
 

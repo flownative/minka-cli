@@ -328,6 +328,11 @@ var idsInCapitals = []idInCapitals{
 	{command: "messages create", inputs: []string{"--client-message-id"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{f.Chat.ID, "Tent is booked", "--client-message-id", up(openStepID)}
 	}},
+	{command: "boards console write", inputs: []string{"--client-entry-id"}, prepare: func(e *testEnv) {
+		e.server.OpenConsole(e.fixture.Board, e.fixture.Bruno)
+	}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
+		return []string{f.Board.ID, "Noted", "--client-entry-id", up(openStepID)}
+	}},
 	{command: "messages create", inputs: []string{"--reply-to"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{f.Chat.ID, "Me!", "--reply-to", up(f.Chat.Messages[0].ID)}
 	}},
@@ -689,12 +694,14 @@ func TestAnArgumentThatIsAnIDIsHandedOnInLowercase(t *testing.T) {
 // idInputsExcepted take no ID a person types: a sequence number, a place Minka
 // hands over as it is, or an identifier of Basecamp.
 var idInputsExcepted = map[string]string{
-	"messages list --after":      "a sequence number",
-	"messages list --before":     "a sequence number",
-	"posts list --before":        "a place Minka hands over",
-	"todos completed --before":   "a place Minka hands over",
-	"import basecamp --project":  "an ID of Basecamp",
-	"projects create --category": "a name of the organization's list",
+	"messages list --after":        "a sequence number",
+	"messages list --before":       "a sequence number",
+	"boards console show --after":  "a sequence number",
+	"boards console show --before": "a sequence number",
+	"posts list --before":          "a place Minka hands over",
+	"todos completed --before":     "a place Minka hands over",
+	"import basecamp --project":    "an ID of Basecamp",
+	"projects create --category":   "a name of the organization's list",
 }
 
 // idFlagNames are the flags that take an ID wherever they are. The tree test
@@ -705,7 +712,7 @@ var idInputsExcepted = map[string]string{
 // in a variable or on another receiver is not: todogroups move passes its flag
 // in a variable and cards move passes neighbourCard, and both are covered only
 // because --after and --before are on the list.
-var idFlagNames = []string{"after", "before", "event", "applies-to-event", "supersedes", "revokes", "assignee", "notify-when-done", "notify", "ask", "person", "list", "group", "tool", "board", "folder", "document", "upload", "blob", "category", "project", "conversation", "column", "client-message-id", "reply-to", "participant", "template", "todo"}
+var idFlagNames = []string{"after", "before", "event", "applies-to-event", "supersedes", "revokes", "assignee", "notify-when-done", "notify", "ask", "person", "list", "group", "tool", "board", "folder", "document", "upload", "blob", "category", "project", "conversation", "column", "client-message-id", "client-entry-id", "reply-to", "participant", "template", "todo"}
 
 // idPositions are the positions that take an ID among other names for a thing;
 // a position whose name ends in "Id" takes nothing else and is held by the

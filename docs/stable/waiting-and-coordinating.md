@@ -301,7 +301,9 @@ account with a live entry on the board but the writer; its `subject` is the
 board and it names no card. `notifications wait --board` keeps such a line
 about that board, `--column` leaves it out, and the text view prints the
 summary with the board's ID, with a breadcrumb to `boards conventions show`
-(C-148).
+(C-148). The lines about a coordinator console, `console.message` and
+`console.waiting`, pass the filters the same way; what the output names for
+them is in [The coordinator console](coordinator-console.md#in-a-wait).
 
 ## The skill
 

@@ -55,6 +55,13 @@ the documentation says what holds; how it came about is in git.
   account and board and what an older Minka's 409 does, the filters of `cards
   mine` — before any work on `notifications`, `boards coordinator` or `cards
   mine`.
+- [The coordinator console](stable/coordinator-console.md): Whose console a
+  token means and what opens it, a page and its marks, the mark that always
+  names its number, `--unread` and the caller's side, the identifier that
+  makes a write safe to repeat, the text view that keeps a text from passing
+  for a line of the CLI, the hint of a wait, what an older Minka answers, the
+  order of the refusals — before any work on `boards console` or on the
+  console lines of `notifications wait`.
 - [Projects](stable/projects.md): What a project carries, the edit that sends
   only what was given and needs no guard, the description that is plain text,
   the client who gets the same 404 as an outsider, the order of the refusals,

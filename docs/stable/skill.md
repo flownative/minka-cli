@@ -28,7 +28,7 @@ claim and on `board.conventionsChanged`, compared by `updatedAt` and
 Everything else stands in a reference of its own subject: the detail of cards,
 the back of a card, texts, saying what one works on, chats, files, labels, Docs &
 Files, to-dos, check-ins, posts, calendars, reminders, the Basecamp import,
-waiting and coordinating, and how to work on a board. Where a reference has
+waiting and coordinating, the coordinator console, and how to work on a board. Where a reference has
 commands of its own, they stand at its top. SKILL.md points to every
 reference, and a pointer between the files names the file it leads to and,
 where it names a section, one the file has; a test holds all of it against
