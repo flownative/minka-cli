@@ -248,18 +248,55 @@ func TestTheFakeLetsAnAgentWriteOnlyWhileItHoldsTheBoard(t *testing.T) {
 	if got, _ := consoleAnswer(t, s, f.Token, "POST", consolePath(f), `{"text":"Noted"}`); got != "201" {
 		t.Errorf("the owner without a claim: %s", got)
 	}
+}
 
-	// Nothing is written into an archived project, which the server tells as
-	// a writer who may not write; reading and marking go on.
+// Nothing is written into the console of an archived project, and the owner
+// and their agent are told so, with or without a claim and for an entry that
+// arrived before as well. A mistake in the entry is told first, and somebody
+// without a console learns of none. Reading and marking go on.
+func TestTheFakeWritesNothingIntoTheConsoleOfAnArchivedProject(t *testing.T) {
+	s, f := New(t)
+	const first = "7f1c2b9e-5d4a-4e3b-9c8d-1a2b3c4d5e6f"
+	s.Tokens["minka_pat_anke"] = f.Anke.ID
 	claimAs(t, s, f, f.AgentToken, "minka-13k")
+	if got, _ := consoleAnswer(t, s, f.AgentToken, "POST", consolePath(f), `{"text":"Before","clientEntryId":"`+first+`"}`); got != "201" {
+		t.Fatalf("before the project is archived: %s", got)
+	}
 	f.Project.Archived = true
-	for token, want := range map[string]string{f.AgentToken: "422 consoleClaimMissing", f.Token: "404 consoleNotOpened"} {
-		if got, _ := consoleAnswer(t, s, token, "POST", consolePath(f), `{"text":"Late"}`); got != want {
-			t.Errorf("into an archived project: %s, want %s", got, want)
+
+	refused := []struct{ name, token, body, want string }{
+		{"the owner", f.Token, `{"text":"After"}`, "422 projectArchived"},
+		{"the agent with a claim", f.AgentToken, `{"text":"After"}`, "422 projectArchived"},
+		{"an entry that arrived before", f.AgentToken, `{"text":"Before","clientEntryId":"` + first + `"}`, "422 projectArchived"},
+		{"a member without a console", "minka_pat_anke", `{"text":"After"}`, "404 consoleNotOpened"},
+		{"an empty text", f.Token, `{"text":""}`, "422 consoleEntryMissing"},
+		{"an unknown kind", f.AgentToken, `{"text":"After","kind":"nonsense"}`, "422 consoleEntryKindUnknown"},
+		{"an identifier that is none", f.Token, `{"text":"After","clientEntryId":"x"}`, "422 consoleEntryDraftNotAnIdentifier"},
+		{"a text that is no string", f.Token, `{"text":5}`, "400 malformedBody"},
+		{"a kind that is no string", f.AgentToken, `{"text":"After","kind":5}`, "400 malformedBody"},
+		{"an identifier that is no string", f.Token, `{"text":"After","clientEntryId":5}`, "400 malformedBody"},
+	}
+	for _, step := range refused {
+		if got, _ := consoleAnswer(t, s, step.token, "POST", consolePath(f), step.body); got != step.want {
+			t.Errorf("%s: %s, want %s", step.name, got, step.want)
 		}
 	}
-	if got, _ := consoleAnswer(t, s, f.Token, "PUT", consolePath(f)+"/read", `{"upTo":2}`); got != "200" {
-		t.Errorf("marking in an archived project: %s", got)
+	s.SetNow(time.Now().Add(CoordinatorExpiresAfter + time.Minute))
+	if got, _ := consoleAnswer(t, s, f.AgentToken, "POST", consolePath(f), `{"text":"After"}`); got != "422 projectArchived" {
+		t.Errorf("the agent without a claim: %s, want 422 projectArchived", got)
+	}
+
+	for _, token := range []string{f.Token, f.AgentToken} {
+		got, page := consoleAnswer(t, s, token, "GET", consolePath(f), "")
+		if got != "200" || !slices.Equal(seqsOf(page), []int{1}) {
+			t.Errorf("reading in an archived project: %s %v", got, page)
+		}
+		if got, _ := consoleAnswer(t, s, token, "PUT", consolePath(f)+"/read", `{"upTo":1}`); got != "200" {
+			t.Errorf("marking in an archived project: %s", got)
+		}
+	}
+	if console := f.Board.Consoles[f.Bruno.ID]; console.LastSeq != 1 || console.OwnerReadSeq != 1 || console.AgentReadSeq != 1 {
+		t.Errorf("the console of an archived project: %+v", console)
 	}
 }
 

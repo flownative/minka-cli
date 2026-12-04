@@ -226,11 +226,11 @@ func (s *Server) consoleEntries(w http.ResponseWriter, r *http.Request, person *
 // of the controller: the board, the console, the body, then field by field
 // the text (no string, missing, control characters, invisible ones, the
 // length), the kind (no string, unknown), the identifier of the client (no
-// string, no UUID), and only then whether the writer may write at all: an agent
-// only while it holds the board, and nobody into a project that is archived.
-// A writer who may not is told that the claim is missing as an agent, and
-// that no console is opened as a human. The same identifier of the same
-// author again writes nothing and answers the first entry with 200.
+// string, no UUID), and only then whether the writer may write at all: nobody
+// into a project that is archived, which is told before anything else about
+// the writer and also where the same identifier arrived before, and an agent
+// only while it holds the board. The same identifier of the same author again
+// writes nothing and answers the first entry with 200.
 func (s *Server) writeConsoleEntry(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, console := s.openConsoleOf(w, r, person)
 	if console == nil {
@@ -286,14 +286,13 @@ func (s *Server) writeConsoleEntry(w http.ResponseWriter, r *http.Request, perso
 		return
 	}
 
+	if s.refusedAsArchived(w, s.projectOf(board)) {
+		return
+	}
 	isAgent := kindOf(person) == "agent"
 	held := s.coordinatorOf(board, person)
-	if s.projectOf(board).Archived || (isAgent && held == nil) {
-		if isAgent {
-			unprocessable(w, "consoleClaimMissing", "An agent writes into the console only while it coordinates the board; claim it with PUT /boards/{boardId}/coordinator first.")
-			return
-		}
-		consoleNotOpened(w)
+	if isAgent && held == nil {
+		unprocessable(w, "consoleClaimMissing", "An agent writes into the console only while it coordinates the board; claim it with PUT /boards/{boardId}/coordinator first.")
 		return
 	}
 

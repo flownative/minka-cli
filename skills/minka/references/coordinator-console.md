@@ -115,9 +115,10 @@ minka boards console mark-read <boardId> --up-to <seq of the last entry shown> -
   board. Without one it exits 9 with `meta.apiCode` `consoleClaimMissing`;
   claim with `minka boards coordinator claim <boardId> --session <name>` and
   write again. Reading and marking read need no claim.
-- In an archived project nothing is written into the console, and Minka says
-  so in other words: `consoleClaimMissing` although your claim holds, or
-  `consoleNotOpened` to the person. Claiming again does not help there.
+- In an archived project nothing is written into the console: `write` exits 9
+  with `meta.apiCode` `projectArchived`, for the person and for an agent,
+  with or without a claim. Claiming and sending again do not help there.
+  Reading and marking read still work.
 - The CLI sends every entry with an identifier of its own. When a write fails
   with exit 6 (`network`) or exit 7 and `retryable` true, the `hint` names the
   command with `--client-entry-id <uuid>`: run exactly that. The entry is

@@ -406,13 +406,9 @@ func TestConsoleRefusalsNameTheWayOn(t *testing.T) {
 	if env.Meta["apiCode"] != "consoleNotOpened" || !strings.Contains(env.Hint, "first claim of the board by an agent of the person") || !strings.Contains(env.Hint, claim) {
 		t.Errorf("no console: %v, hint %q", env.Meta, env.Hint)
 	}
-	// Only a write may have met an archived project; a read is not told of one.
-	if strings.Contains(env.Hint, "archived") {
-		t.Errorf("a read is told of an archived project: %q", env.Hint)
-	}
 	env, r = e.runJSON("", "boards", "console", "write", board, "A word")
 	expectCode(t, r, ExitNotFound)
-	if env.Meta["apiCode"] != "consoleNotOpened" || !strings.Contains(env.Hint, "archived project") || !strings.Contains(env.Hint, claim) {
+	if env.Meta["apiCode"] != "consoleNotOpened" || !strings.Contains(env.Hint, claim) {
 		t.Errorf("a write without a console: %v, hint %q", env.Meta, env.Hint)
 	}
 
@@ -461,6 +457,56 @@ func TestConsoleRefusalsNameTheWayOn(t *testing.T) {
 		if env.Meta["apiCode"] != "consoleNotAllowed" || !strings.Contains(env.Hint, "a bot or a feed has none") {
 			t.Errorf("%v as a bot: %v, hint %q", args, env.Meta, env.Hint)
 		}
+	}
+}
+
+// In an archived project the agent that holds the board and the owner are
+// told that the project is archived, not to claim the board, also for an
+// entry that is sent again; the console is still read and marked read.
+func TestNothingIsWrittenIntoTheConsoleOfAnArchivedProject(t *testing.T) {
+	e := withAConsole(t)
+	board := e.fixture.Board.ID
+	const first = "7f1c2b9e-5d4a-4e3b-9c8d-1a2b3c4d5e6f"
+	expectCode(t, e.run("", "boards", "console", "write", board, "Before", "--client-entry-id", first, "--json"), ExitOK)
+	e.fixture.Project.Archived = true
+
+	for who, args := range map[string][]string{
+		"the agent":       {"boards", "console", "write", board, "After"},
+		"the agent again": {"boards", "console", "write", board, "Before", "--client-entry-id", first},
+		"the owner":       {"boards", "console", "write", board, "After"},
+	} {
+		token := e.fixture.AgentToken
+		if who == "the owner" {
+			token = e.fixture.Token
+		}
+		env, r := e.as(token).runJSON("", args...)
+		expectCode(t, r, ExitValidation)
+		if env.Meta["apiCode"] != "projectArchived" || env.Retryable {
+			t.Errorf("%s: %v, retryable %t", who, env.Meta, env.Retryable)
+		}
+		if !strings.Contains(env.Hint, "minka projects list --archived") || strings.Contains(env.Hint, "coordinator claim") || strings.Contains(env.Hint, "--client-entry-id") {
+			t.Errorf("%s: hint %q", who, env.Hint)
+		}
+	}
+	// An agent that holds the board no more is told of the project, not of
+	// the claim, which would not help it.
+	expectCode(t, e.as(e.fixture.AgentToken).run("", "boards", "coordinator", "release", board, "--json"), ExitOK)
+	env, r := e.runJSON("", "boards", "console", "write", board, "After")
+	expectCode(t, r, ExitValidation)
+	if env.Meta["apiCode"] != "projectArchived" || !strings.Contains(env.Hint, "minka projects list --archived") || strings.Contains(env.Hint, "coordinator claim") {
+		t.Errorf("the agent without a claim: %v, hint %q", env.Meta, env.Hint)
+	}
+	if console := e.fixture.Board.Consoles[e.fixture.Bruno.ID]; console.LastSeq != 1 {
+		t.Errorf("a refusal wrote: %+v", console)
+	}
+
+	for _, token := range []string{e.fixture.Token, e.fixture.AgentToken} {
+		env, r := e.as(token).runJSON("", "boards", "console", "show", board)
+		expectCode(t, r, ExitOK)
+		if texts := textsOf(t, env); len(texts) != 1 {
+			t.Errorf("reading in an archived project: %v", texts)
+		}
+		expectCode(t, e.as(token).run("", "boards", "console", "mark-read", board, "--up-to", "1", "--json"), ExitOK)
 	}
 }
 

@@ -304,8 +304,9 @@ succeeds, with a notice.
 
 The owner writes at any time. An agent writes only while it coordinates the
 board: without a live claim Minka refuses with exit 9 and meta.apiCode
-consoleClaimMissing. Never write a token, a password or any other credential
-into the console.
+consoleClaimMissing. Nobody writes into the console of a board whose project
+is archived: that is exit 9 with meta.apiCode projectArchived. Never write a
+token, a password or any other credential into the console.
 
 ` + consoleHelp,
 		Example: `  minka boards console write 0199... "Taking up MNK-12 next" --kind status
@@ -337,9 +338,6 @@ into the console.
 			entry, err := s.client.WriteConsoleEntry(a.ctx, board, text, kind, clientEntryID)
 			if err != nil {
 				e := consoleRefusal(s, err, board)
-				if e.APICode == apiCodeConsoleNotOpened {
-					e.Hint += " Minka answers a write into a board of an archived project the same way: nothing is written there."
-				}
 				if e.Code == CodeNetwork || e.Code == CodeAPI && e.HTTPStatus >= 500 {
 					e.Retryable = true
 					e.Hint = "The entry may or may not have been written. Send it again with the identifier it was sent with, which writes it at most once: " + consoleWriteAgain(board, args[1], kind, clientEntryID)
@@ -479,7 +477,7 @@ func consoleRefusal(s *session, err error, board string) *Error {
 		e.Hint = "Only a person and the agents that act for them have a coordinator console; a bot or a feed has none."
 		return e
 	case apiCodeConsoleClaimMissing:
-		e.Hint = "This request wrote nothing. An agent writes into the console only while it coordinates the board. Claim the board, then write again: " + claim + ". Where this was a repeat with --client-entry-id, read the console first to see whether the first try arrived: minka boards console show " + board + " --unread. Reading and marking read need no claim. Minka answers an agent's write into a board of an archived project the same way: nothing is written there."
+		e.Hint = "This request wrote nothing. An agent writes into the console only while it coordinates the board. Claim the board, then write again: " + claim + ". Where this was a repeat with --client-entry-id, read the console first to see whether the first try arrived: minka boards console show " + board + " --unread. Reading and marking read need no claim."
 		return e
 	case "consoleEntryMissing":
 		e.Hint = "Nothing was written. An entry needs a text that is more than white space."

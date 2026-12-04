@@ -51,6 +51,7 @@ func everyWrite(e *testEnv) map[string][]string {
 	f.Decisions.Decisions = append(f.Decisions.Decisions, onAgenda)
 	f.OnceEvent.MeetingOn("").PutOnAgenda(onAgenda)
 	withLabels(e)
+	e.server.OpenConsole(f.Board, f.Bruno)
 
 	return map[string][]string{
 		"projects edit":     {"projects", "edit", f.Project.ID, "--name", "Renamed"},
@@ -225,6 +226,7 @@ func everyWrite(e *testEnv) map[string][]string {
 		"events comments unreact": {"events", "comments", "unreact", f.OnceEvent.ID, eventComment, "👍"},
 
 		"boards coordinator claim": {"boards", "coordinator", "claim", f.Board.ID, "--session", "planning"},
+		"boards console write":     {"boards", "console", "write", f.Board.ID, "A word"},
 		"boards conventions set":   {"boards", "conventions", "set", f.Board.ID, "How we work"},
 
 		"labels create":        {"labels", "create", "Fresh", "--board", f.Board.ID},
@@ -253,9 +255,8 @@ func everyWrite(e *testEnv) map[string][]string {
 // conversation hangs on none. The own coordinator entry of a board is removed
 // in an archived project as well. A line of the bell is one's own, and one about an
 // archived project is not found at all. The mark of a console is taken in an
-// archived project as well, and an entry is refused there as a console that
-// is not opened or a claim that is missing, never as archived, which a test of
-// the fake holds. An upload is tested by itself, because it needs a file.
+// archived project as well. An upload is tested by itself, because it needs a
+// file.
 var notAWriteIntoAProject = []string{
 	"auth login", "auth logout", "auth status", "profiles list", "profiles rename", "profiles remove", "profiles default", "setup", "doctor", "me", "version", "commands",
 	"skill show", "skill install", "skill status",
@@ -279,7 +280,7 @@ var notAWriteIntoAProject = []string{
 	"work start", "work stop", "work list", "heartbeat", "hooks install", "hooks status",
 	"notifications wait", "notifications count", "notifications show", "notifications mark-read",
 	"boards coordinator release", "boards coordinator show", "boards conventions show", "cards next",
-	"boards console show", "boards console write", "boards console mark-read",
+	"boards console show", "boards console mark-read",
 }
 
 // A command that is new has to be put into one of the two lists, so that a way
