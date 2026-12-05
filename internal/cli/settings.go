@@ -39,6 +39,18 @@ var settings = map[string]setting{
 			return nil
 		},
 	},
+	"console.mirror": {
+		help: "Write the closing message of every turn of a Claude Code session that claimed a board as an agent into the coordinator console of that board (true or false, default true)",
+		get:  func(f *config.File) any { return f.Console.Mirrors() },
+		set: func(f *config.File, value string) error {
+			on, err := strconv.ParseBool(value)
+			if err != nil || value != strconv.FormatBool(on) {
+				return fmt.Errorf("console.mirror is true or false, not %q", value)
+			}
+			f.Console.Mirror = &on
+			return nil
+		},
+	},
 }
 
 // defaultHostSetting is the host of the default profile as a sign-in writes

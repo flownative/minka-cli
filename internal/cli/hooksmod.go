@@ -17,6 +17,7 @@ import (
 
 	"github.com/flownative/minka-cli/internal/config"
 	"github.com/flownative/minka-cli/internal/localfile"
+	"github.com/flownative/minka-cli/internal/shellword"
 	"github.com/flownative/minka-cli/mod"
 )
 
@@ -226,23 +227,11 @@ func claudeCommandLines(dir string) []string {
 	for _, args := range claudeCommands(dir) {
 		quoted := make([]string, len(args))
 		for i, arg := range args {
-			quoted[i] = shellWord(arg)
+			quoted[i] = shellword.Quote(arg)
 		}
 		lines = append(lines, "claude "+strings.Join(quoted, " "))
 	}
 	return lines
-}
-
-// shellWord is an argument as a shell reads it back unchanged: a plain word as
-// it is, anything else in single quotes.
-func shellWord(arg string) string {
-	plain := arg != "" && strings.IndexFunc(arg, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("@%+=:,./_-", r))
-	}) < 0
-	if plain {
-		return arg
-	}
-	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
 }
 
 // modStatus says what is on disk of the mod and whether the settings tell

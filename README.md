@@ -166,7 +166,10 @@ the board shows them as alive while `minka heartbeat` reports them. In Claude
 Code the mod does that from inside the process of the session, for every
 project: at the start of every turn, after every tool call and every thirty
 seconds, so a long tool call keeps its tile alight and a session that ended
-goes dark three minutes later.
+goes dark three minutes later. The same mod writes the closing message of
+every turn of a session that coordinates a board as an agent into the
+coordinator console of that board; `minka config set console.mirror false`
+switches that off on a machine.
 
 ```bash
 minka hooks install    # write the mod and install it with 'claude plugin'

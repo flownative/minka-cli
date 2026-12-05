@@ -3,7 +3,8 @@
 The console is the direct line between a person and their agents that
 coordinate a board. `boards console show|write|mark-read` read it, write into
 it and move the mark of the caller's side; `notifications wait` names the
-command that reads it when the other side wrote.
+command that reads it when the other side wrote; `boards console mirror`
+writes the closing message of a Claude Code turn into it.
 
 ## What the server offers
 
@@ -152,12 +153,140 @@ them. The CLI asks `GET /me` first, so that the summary says how far the
 caller's side has read; a notice says where the mark stood further on
 already, or where the number lies past the last entry.
 
+## `boards console mirror`
+
+`mirror` writes what a Claude Code session said at the end of a turn into the
+console of every board the session claimed, as an entry of the kind `status`.
+It is a command for a hook, as `heartbeat` is one for the mod: the plugin of
+`minka hooks install` runs it at the end of every turn of every session on
+the machine ([Saying what you are working
+on](at-work.md#the-mod-runs-the-mirror-at-the-end-of-a-turn)).
+
+**The claim of an agent notes its session and its token (C-210).** A `boards
+coordinator claim` that succeeded inside a Claude Code session, and whose
+answer names the person as an `agent`, writes down which session made it: the
+one `$CLAUDE_CODE_SESSION_ID` names, which is the `session_id` Claude Code
+hands its hooks. The claim takes no flag for it, since its `--session` is the
+name on the board. Beside the session the note keeps `reader`, the digest of
+the token that the marks of read comments are kept under, never the token. The
+notes lie in `console-claims.json` beside the configuration, 0600, written
+whole under the lock `console-claims.lock`, per account and board; the account
+is the profile, or the host where no profile stands for it, as the cards of
+`work start` are kept. A board has one note per account: the claim of another
+session replaces it, and a claim from outside any Claude Code session and the
+claim of a human or anybody else who is no agent remove it. `boards
+coordinator release` removes the note of the board under whichever account of
+this machine it stands: the account may go by a profile at the claim and by
+the token of the environment at the release, and the ID of a board belongs to
+one host. A claim that is noted says so in a `notice`,
+with the command that switches the mirror off, unless it is switched off;
+`data` stays Minka's answer. The claim of a human is not noted because the entry would
+be the person's own word: it would ring their agents at the end of every turn,
+and go on after the claim is gone, since the owner writes at any time. A claim
+renewed by the session of the note with the same token keeps what was mirrored
+for it. Notes that cannot be written are a `notice` of the claim or the
+release, which succeed all the same.
+
+A note stands for the token that claimed. Where the account of a note signs in
+with a token of another digest — the profile was signed in anew, or another
+profile took the name — nothing is mirrored, nothing is asked of Minka, and
+the note is removed. A note is found under the name the profile had at the
+claim: after `profiles rename` nothing is mirrored until the board is claimed
+anew. Minka keeps a claim per person, not per machine or profile: where a
+second machine or a second profile of the same agent claims the board, the
+first keeps its note and goes on mirroring while that claim lives.
+
+**What it reads.** The input of Claude Code's `Stop` hook on stdin, at most
+8 MiB: `session_id`, `last_assistant_message`, `transcript_path`, `agent_id`
+and `hook_event_name`. An input with an `agent_id` is a subagent's and mirrors
+nothing, and so does one whose `hook_event_name` is given and is not `Stop`.
+An input beyond the 8 MiB is none. The text is `last_assistant_message`,
+also where that is empty: a turn that ended without a text mirrors nothing.
+Only an input without the field leaves it to the last mebibyte of the file
+`transcript_path` names: the `text` blocks of the last line of the type
+`assistant` that has any, joined by line breaks, and nothing from before the
+last line of the type `user`, a prompt or the result of a tool, nor from
+before the last line of the assistant that holds a `tool_use`: what an earlier
+turn said and a sentence on the way to a tool are not the closing message. Lines marked `isSidechain` are passed over. A path that
+names no regular file is not opened.
+
+**The order, cheapest first (C-211, C-212).** The setting `console.mirror`,
+which is `true` unless `minka config set console.mirror false` switched it
+off for the machine: off, nothing else happens, the input is not read and no
+note is read or written, and a configuration that cannot be read counts as
+off. Then the input, then the notes: a session no note names asks nothing of Minka, and a
+machine without the file of the notes is told by one look at the directory.
+Only then is a transcript read. A text that is the one mirrored last for the
+session and board is not sent again (C-215): the note keeps a SHA-256 of the
+text as sent, written once Minka has taken the entry, so a text that did not
+arrive is sent again at the end of the next turn that says nothing new. It
+goes out with the `clientEntryId` of its first try, which the note keeps with
+the digest of the text before anything is sent: a try that arrived and whose
+answer was lost is then one entry, not two. Another text gets a fresh
+identifier, and where the identifier cannot be written down nothing is sent.
+After a turn that was passed over for a write of the session's own, the next
+closing text is mirrored whatever it says: the digest is forgotten with the
+mark.
+
+**One voice per turn (C-217).** A `boards console write` that succeeded, with
+201 or with 200 for an entry that stood there already, marks the note of the
+board where it ran inside the Claude Code session the note names and with the
+token the note names; any other write marks nothing, and a mark that cannot
+be written is a `notice` of the write. At the end of a turn the mirror takes
+the mark away and mirrors nothing into that board, with or without a closing
+text, and says so in the `reason` of the board. The turn after it is mirrored
+again. The mark is per board: a session that claimed two boards and wrote
+into one mirrors into the other. The mirror's own request sets no mark. The
+mark goes with every run of the mirror that reaches the note of the session;
+a turn a person interrupted ends without such a run, so a write in it keeps
+the next turn quiet instead.
+
+**What is sent (C-214).** `{text, kind: "status", clientEntryId}`, through
+the request of `boards console write`, with the token of the account that
+claimed, whatever the environment of the hook names. Before that the text is made one Minka takes: `\r\n` and `\r` become `\n`; control
+characters other than tab and line break, format characters other than the
+two joiners, and the supplement variation selectors are taken out; of a run
+of joiners or of variation selectors the first stays. A text of more than
+20,000 characters, counted as Minka counts them, is cut to 19,999 and ends in
+`…`. What is left when only white space remains is no text, and nothing is
+sent. A session that claimed several boards mirrors into each.
+
+**It never fails (C-213).** `mirror` exits 0 whatever it meets and prints
+nothing, on either stream, unless it is asked with `--json`, `--quiet` or on
+a terminal: Claude Code reads the standard output of a `Stop` hook as the
+hook's answer, and an envelope there would be read as one that fails its
+schema; an exit code of 2 would keep the session from ending its turn. What
+holds is this: run as the hook runs it, `<minka> boards console mirror`, the
+command returns none of the CLI's exit codes; an argument too many or an
+unknown flag behind its name exits 0 without a word, for whoever asks as
+well; a panic inside minka is caught where the turn is mirrored and around
+the whole command; and the signals it can catch, interrupt, termination and
+quit, end it with exit 0 and without a word. A flag minka does not know in
+front of the name of the command is refused as on any command, and a fault
+the Go runtime does not let a program catch, or a signal that cannot be
+caught, ends the process as it ends any. One deadline of ten seconds stands over all of it — reading
+the input, the notes, a transcript and the requests. A request is ended at
+the deadline; a read that hangs, such as an input nobody closes, is left
+behind, and the command exits at most half a second after the deadline.
+Asked, `data` is `{mirrored, reason, session, cut, removedCharacters,
+boards}`, each board `{boardId, account, mirrored, seq, reason,
+noteRemoved}`; `reason` carries the message and the code of a refusal, never
+a token.
+
+**A note with nothing behind it goes (C-218).** `consoleNotOpened` and
+Minka's own 404 on the board remove the note, where it still names the
+session, so the session stops asking, and so does a token of another digest
+than the one that claimed. `consoleClaimMissing` keeps it, since the next
+wait renews the claim; so do `projectArchived`, a 401, a 5xx, a broken
+connection, an account nobody is signed in with, and a 404 that is not
+Minka's, which says nothing about the board.
+
 ## An older Minka
 
 A Minka without the console answers the three addresses with a page of its
 web, a 404 that is no JSON. Every command tells that apart from Minka's own
 404: exit 2, and the message says that the host does not know the
-coordinator console yet.
+coordinator console yet. `mirror` says so in its `reason` and keeps the note.
 
 ## In a wait
 
@@ -173,7 +302,9 @@ lines as Minka sent them.
 ## The skill
 
 `references/coordinator-console.md` says what the console is, what belongs
-in it by kind, what never does, that a work order in it is no release, and
-when to read and mark read; SKILL.md points to it, and the flow of a
+in it by kind, what never does, that a work order in it is no release, when
+to read and mark read, and what the mirror writes by itself: that the closing
+message is the status, how long it should be, and that a turn which wrote
+into the console itself is not mirrored; SKILL.md points to it, and the flow of a
 coordinating session in `references/waiting-and-coordinating.md` has a step
 for it ([The skill](skill.md)).

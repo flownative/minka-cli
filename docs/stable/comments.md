@@ -109,11 +109,16 @@ at work.
 
 `minka config get <key>` and `minka config set <key> <value>` read and change
 the settings of the configuration file, for every host on the machine. Hosts
-and tokens are not among them; `auth` keeps those. So far there is one:
+and tokens are not among them; `auth` keeps those, but for `host`, which
+makes the one profile on a host the default (C-180). The others:
 
 | Key | Values | Default |
 |---|---|---|
 | `comments.requireRead` | `true`, `false` | `false` |
+| `console.mirror` | `true`, `false` | `true` |
+
+`console.mirror` belongs to [The coordinator
+console](coordinator-console.md#boards-console-mirror).
 
 ## Only cards
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"regexp"
 	"slices"
 	"strings"
@@ -87,6 +88,14 @@ type app struct {
 	// which comments it has shown.
 	markWait time.Duration
 
+	// mirrorWait bounds what the end of a turn does for a coordinator
+	// console; tests shorten it.
+	mirrorWait time.Duration
+
+	// readTranscript reads the closing message of a turn from a transcript;
+	// tests watch whether it is asked.
+	readTranscript func(path string) string
+
 	// pause waits for a while unless the context ends first; tests move a
 	// clock instead.
 	pause func(ctx context.Context, d time.Duration) error
@@ -155,6 +164,8 @@ func newApp(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, gete
 	a.now = time.Now
 	a.ownVersion = version
 	a.markWait = 5 * time.Second
+	a.mirrorWait = mirrorTimeout
+	a.readTranscript = lastAssistantText
 	a.pause = pauseFor
 	a.runClaude = a.runClaudeCommand
 	a.executable = os.Executable
@@ -184,6 +195,10 @@ func (a *app) run(args []string) int {
 	root.SetOut(a.stdout)
 	root.SetErr(a.stderr)
 
+	if cmd, _, err := root.Find(args); err == nil && cmd.Annotations[neverFails] != "" {
+		return a.runWhatNeverFails(root)
+	}
+
 	err := root.ExecuteContext(a.ctx)
 	if err == nil {
 		// A command that printed nothing still remembers what it learned.
@@ -212,6 +227,29 @@ func (a *app) run(args []string) int {
 	a.fail(cliErr)
 
 	return cliErr.ExitCode()
+}
+
+// runWhatNeverFails runs a command that something else waits for and reads
+// the exit code of, where any code but 0 would be taken for an answer: a hook
+// of Claude Code that exits 2 keeps a session from ending its turn. So a
+// mistake in what follows the name of the command and a fault of minka itself
+// exit 0 as well, and print nothing.
+//
+// The signal to quit ends the command like the others do. Left to the
+// runtime it would end the process with the very code a hook must not
+// return, and with every goroutine written out as its reason.
+func (a *app) runWhatNeverFails(root *cobra.Command) (code int) {
+	defer func() {
+		_ = recover()
+		code = ExitOK
+	}()
+	ctx, stop := signal.NotifyContext(a.ctx, syscall.SIGQUIT)
+	defer stop()
+	a.ctx = ctx
+	if err := root.ExecuteContext(a.ctx); err == nil {
+		a.settleCLIUpdate(noChannel)
+	}
+	return ExitOK
 }
 
 func (a *app) newRootCmd() *cobra.Command {

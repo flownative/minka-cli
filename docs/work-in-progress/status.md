@@ -62,6 +62,17 @@ does, a released Minka answers the three addresses with a page of its web,
 and every command exits 2 saying that the host does not know the console
 yet. Checked against Minka's code and tests and the fake, not live.
 
+The mirror of a closing message (MNK-15A): `boards coordinator claim` notes
+the Claude Code session that made it, `boards console mirror` writes the
+closing message of that session's turns into the console as `status`, and the
+mod runs it as a `Stop` hook. It is on unless `minka config set
+console.mirror false` switched it off, and a turn in which the session wrote
+into the console itself is not mirrored. The rule is [The coordinator
+console](../stable/coordinator-console.md#boards-console-mirror) and [Saying
+what you are working on](../stable/at-work.md#the-mod-runs-the-mirror-at-the-end-of-a-turn)
+(C-210…C-218). Built and checked against the fake and Claude Code's
+documentation, not live, see below.
+
 A card's title and description and every comment lose soft hyphens,
 zero-width spaces, word joiners, byte order marks and direction marks in
 Minka, which refuses other hidden characters there with
@@ -880,6 +891,31 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 (account Bruno, local instance) gets revoked then.
 
 ## Checked against the fake only
+
+- The mirror of a closing message (MNK-15A): the note of an agent's claim
+  with the digest of its token, its replacement and removal, the setting, the
+  silence and the exit 0 on every refusal, on a fault of minka and on a
+  mistake in the command line, the one deadline, the cut, the characters
+  taken out, the identifier a resend keeps, the note that goes, the mark of a
+  write of the session's own and the turn it keeps quiet, the text of
+  the turn read from the end of a transcript, and the hook as `mod.Files`
+  writes it, whose command is run through every one of `sh`, `dash`, `bash`
+  and `zsh` the machine has, with the program there, gone, not to be run and
+  a directory, and which
+  `claude plugin validate --strict` of Claude Code 2.1.337 takes beside
+  `modules`. Held against the fake, temporary stores and Claude Code's
+  documentation of hooks and mods. **Nobody has seen**: the hook firing in a
+  real session and what Claude Code hands it there, a write against a real
+  Minka, an install over an older mod and whether a running Claude Code picks
+  the new `hooks.json` up without an update of the plugin, the hook under a
+  Claude Code between 2.1.287 and 2.1.337, the shell Claude Code runs the
+  command of the hook with, and whether the hooks of a plugin run for a
+  subagent as `Stop` with an `agent_id` or as `SubagentStop`; the command
+  mirrors nothing for either. The transcript is read by the shape Claude Code
+  writes today — lines of the types `user` and `assistant` with
+  `message.content` — which no documentation fixes. A try that arrived while
+  only its answer was lost is held at the request, by the identifier a resend
+  carries; the fake has no way to write an entry and lose the answer.
 
 - The coordinator console (MNK-13K): `boards console show`, `write` and
   `mark-read`, the refusals in the order of Minka's controller, the claim an

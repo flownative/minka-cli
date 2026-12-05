@@ -256,7 +256,8 @@ func everyWrite(e *testEnv) map[string][]string {
 // in an archived project as well. A line of the bell is one's own, and one about an
 // archived project is not found at all. The mark of a console is taken in an
 // archived project as well. An upload is tested by itself, because it needs a
-// file.
+// file, and so is the mirror of a closing message, which needs the input of a
+// hook and fails for nothing.
 var notAWriteIntoAProject = []string{
 	"auth login", "auth logout", "auth status", "profiles list", "profiles rename", "profiles remove", "profiles default", "setup", "doctor", "me", "version", "commands",
 	"skill show", "skill install", "skill status",
@@ -280,7 +281,7 @@ var notAWriteIntoAProject = []string{
 	"work start", "work stop", "work list", "heartbeat", "hooks install", "hooks status",
 	"notifications wait", "notifications count", "notifications show", "notifications mark-read",
 	"boards coordinator release", "boards coordinator show", "boards conventions show", "cards next",
-	"boards console show", "boards console mark-read",
+	"boards console show", "boards console mark-read", "boards console mirror",
 }
 
 // A command that is new has to be put into one of the two lists, so that a way

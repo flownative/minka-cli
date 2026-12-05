@@ -28,6 +28,10 @@ func (a *app) newHooksInstallCmd() *cobra.Command {
 minka heartbeat at the start of every turn, after every tool call and every
 thirty seconds, for as long as that process runs. When the process ends, so do
 its beats, and the board forgets its cards three minutes after the last one.
+The same plugin runs minka boards console mirror at the end of every turn,
+which writes the closing message of a session that claimed a board as an
+agent into the console of that board, unless the setting console.mirror is
+false.
 
 minka writes the mod beside its configuration and runs 'claude plugin
 marketplace add' and 'claude plugin install' for it, for every project. Running
