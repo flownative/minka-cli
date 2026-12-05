@@ -8,6 +8,7 @@ minka boards console show <boardId> --unread --json            # what your side 
 minka boards console show <boardId> [--after <seq>] [--before <seq>] [--limit <n>] --json
 minka boards console write <boardId> <text|-> --kind <kind> --json
 minka boards console mark-read <boardId> --up-to <seq> --json  # the number show named
+minka boards console mirror --json < hook-input.json           # a hook's; by hand only to look why nothing is mirrored
 ```
 
 ## What it is
@@ -41,7 +42,7 @@ Say what the entry is with `--kind`:
 
 | Kind | Use it for |
 |------|------------|
-| `status` | What your session is doing: which card it took up, what it finished, that it goes idle. |
+| `status` | What your session is doing: which card it took up, what it finished, that it goes idle. Your closing message is mirrored as this kind, so you do not write it by hand (see below). |
 | `observation` | Something you noticed that needs no answer. |
 | `question` | An answer would help, but your work goes on without it. |
 | `waiting` | Your work stands still until the person answers. |
@@ -54,6 +55,49 @@ waits quietly until the person looks.
 
 Keep an entry short. The text is light Markdown, sent as written. Pass
 anything long or with line breaks through stdin with `-`.
+
+## Your closing message is mirrored
+
+When you coordinate a board as an agent inside Claude Code, the closing
+message of every turn of the session that claimed the board goes into the
+console by itself, as an entry of the kind `status`: what you say last in a
+turn is what the person reads there. Nothing has to be set for it. A person
+switches it off for a machine with `minka config set console.mirror false`;
+that is theirs to decide, not yours.
+
+- **The closing message is the status. Do not write a `status` by hand.**
+  It would stand in the console twice, or keep your closing message out.
+- **Keep the closing message short:** two to five lines for the person, what
+  you did and what comes next, cards named as `#MNK-xx`.
+- **When you write into the console yourself in a turn** — a question, a
+  waiting, an observation — **the closing message of that turn is not
+  mirrored.** So say in that entry what the person needs; nothing else of
+  the turn reaches the console. The next turn is mirrored again. After a
+  turn the person interrupted in which you had written, the turn after it is
+  the one kept out instead: say what matters in the console yourself then,
+  rather than rely on the mirror.
+- **Questions go in by hand.** The mirror only ever writes `status` as an
+  agent, which rings nobody: what needs an answer you write with `--kind
+  question`, what holds your work up with `--kind waiting`.
+- **A turn that has nothing for the person ends without text.** A turn that
+  only read a notification and found nothing to do says nothing at its end,
+  and then nothing is mirrored.
+- **Never put a token, a password or any other credential into a closing
+  message either.** It lands in the console like an entry you wrote.
+- It is the session that ran `minka boards coordinator claim` as an agent
+  whose turns are mirrored, by `$CLAUDE_CODE_SESSION_ID` and the token it
+  claimed with: claim the board yourself at the start of a session that takes
+  over, as you do anyway. A release ends it, and so does signing the profile
+  in with another token. The claim of a human is never mirrored, and neither
+  is a subagent's closing message.
+- A message longer than 20,000 characters is cut and ends in `…`; the same
+  message is not mirrored twice in a row, and one that did not arrive is sent
+  again at the end of the next turn as the same entry.
+- `minka boards console mirror` is the hook's command: it reads the hook's
+  input on stdin, always exits 0 and prints nothing unless asked. You do not
+  run it. To see why nothing arrives, look at the console itself, or run it
+  with `--json` on an input of your own and read `data.reason` and
+  `data.boards`.
 
 ## What does not belong in it
 

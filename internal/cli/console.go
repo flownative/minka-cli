@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/flownative/minka-cli/internal/api"
+	"github.com/flownative/minka-cli/internal/shellword"
 	"github.com/spf13/cobra"
 )
 
@@ -41,6 +42,7 @@ func (a *app) newBoardsConsoleCmd() *cobra.Command {
 		a.newBoardsConsoleShowCmd(),
 		a.newBoardsConsoleWriteCmd(),
 		a.newBoardsConsoleMarkReadCmd(),
+		a.newBoardsConsoleMirrorCmd(),
 	)
 	cmd.Long = consoleHelp
 	return cmd
@@ -304,7 +306,10 @@ succeeds, with a notice.
 
 The owner writes at any time. An agent writes only while it coordinates the
 board: without a live claim Minka refuses with exit 9 and meta.apiCode
-consoleClaimMissing. Nobody writes into the console of a board whose project
+consoleClaimMissing. Where the Claude Code session that claimed the board
+writes an entry itself, the closing message of that turn is not mirrored into
+the console as well ("minka boards console mirror"): the turn has said there
+what it had to say. Nobody writes into the console of a board whose project
 is archived: that is exit 9 with meta.apiCode projectArchived. Never write a
 token, a password or any other credential into the console.
 
@@ -347,7 +352,7 @@ token, a password or any other credential into the console.
 
 			written := entry.Value
 			summary := fmt.Sprintf("Wrote entry %d (%s) into the coordinator console", written.Seq, oneLine(written.Kind))
-			var notices []string
+			notices := a.noteTheWrite(s, board)
 			if entry.StatusCode == http.StatusOK {
 				summary = fmt.Sprintf("Entry %d was written with this --client-entry-id already", written.Seq)
 				notices = append(notices, fmt.Sprintf("nothing was written: entry %d stood in the console with this --client-entry-id already", written.Seq))
@@ -390,7 +395,7 @@ func consoleWriteAgain(board, text, kind, clientEntryID string) string {
 	if text != "-" && strings.HasPrefix(text, "-") {
 		words = append(words, "--")
 	}
-	return strings.Join(append(words, shellWord(text)), " ")
+	return strings.Join(append(words, shellword.Quote(text)), " ")
 }
 
 func (a *app) newBoardsConsoleMarkReadCmd() *cobra.Command {

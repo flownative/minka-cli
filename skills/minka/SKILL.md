@@ -266,9 +266,11 @@ not expected in practice.
   `notice` says so. `data` is `{host, profile, removed, revoked}`. Removing the
   default profile leaves no default, with a `notice`.
 - `minka config get <key> --json` and `minka config set <key> <value> --json`:
-  the settings of this machine, so far `comments.requireRead` and `host`, the
-  host of the default profile; setting it makes the one profile on that host
-  the default (exit 1 without one, exit 8 with several).
+  the settings of this machine, so far `comments.requireRead`,
+  `console.mirror`, which mirrors the closing messages of a coordinating
+  session into the coordinator console unless a person switched it off, and
+  `host`, the host of the default profile; setting it makes the one profile on
+  that host the default (exit 1 without one, exit 8 with several).
 
 ## This skill
 
@@ -351,7 +353,7 @@ they stand at its top. Read the one you need, not all of them.
 |-----|------|
 | How to work on a board: the roles of the columns, the board's conventions, taking up a card, asking a person, handing over | [references/working-on-a-board.md](references/working-on-a-board.md) |
 | Waiting for news instead of polling, a line of the bell, coordinating a board | [references/waiting-and-coordinating.md](references/waiting-and-coordinating.md) |
-| The coordinator console, the direct line between you and the person you coordinate a board for: what to write there and what not, reading it and marking it read (`boards console show`, `boards console write`, `boards console mark-read`) | [references/coordinator-console.md](references/coordinator-console.md) |
+| The coordinator console, the direct line between you and the person you coordinate a board for: what to write there and what not, reading it and marking it read, and the mirror that writes your closing messages there by itself (`boards console show`, `boards console write`, `boards console mark-read`, `boards console mirror`) | [references/coordinator-console.md](references/coordinator-console.md) |
 | Your own cards and the trash, projects, starting one, its members and its tools (`projects create`, `people add`, `people remove`, `tools …`), boards and short identifiers, columns and their commands, cards on hold, the archive of a board, people, assignments and subscribers, steps, due dates | [references/cards.md](references/cards.md) |
 | The back of a card: how to keep the working notes, their commands, the attachments | [references/working-notes.md](references/working-notes.md) |
 | Labels of a project, board or Docs & Files tool, putting them on cards, documents and uploads, scopes such as `Priority::High`, filtering Files by label | [references/labels.md](references/labels.md) |

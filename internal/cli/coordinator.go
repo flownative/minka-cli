@@ -50,7 +50,14 @@ for what roles and conventions are.
 as "planning" or "Planung März": 1 to %d characters, blanks and umlauts
 included, none of them a control or format character, as Minka takes it. It
 is sent as written, blanks around it included. $%s is never taken for it: a
-name nobody can read tells you nothing when you look the entry up.`, maxCoordinatorSession, sessionVariable),
+name nobody can read tells you nothing when you look the entry up.
+
+Inside a Claude Code session the claim of an agent also notes on this machine
+that the session of $%s made it, per account and board and with a digest of
+the token, so that "minka boards console mirror" knows whose closing messages
+belong in the console of the board, and a notice says so. A later claim of
+the board replaces the note; a claim from outside any session, the claim of
+anybody but an agent and a release remove it.`, maxCoordinatorSession, sessionVariable, sessionVariable),
 		Example: `  minka boards coordinator claim 0199... --session planning --json`,
 		Args:    requireArgs("boardId"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -75,7 +82,7 @@ name nobody can read tells you nothing when you look the entry up.`, maxCoordina
 			worksBy := namesField(claimed.Raw, "columns")
 			return a.ok(success{
 				data:    claimed.Raw,
-				notices: conventionsNotices(claim.Conventions),
+				notices: append(conventionsNotices(claim.Conventions), a.noteTheClaim(s, args[0], coordinator.Person.Kind)...),
 				summary: "You coordinate the board as " + describeCoordinator(coordinator),
 				breadcrumbs: []Breadcrumb{
 					{Action: "wait", Cmd: "minka notifications wait --board " + args[0] + " --json", Description: "Wait for news; every wait keeps the entry alive"},
@@ -103,7 +110,9 @@ func (a *app) newBoardsCoordinatorReleaseCmd() *cobra.Command {
 		Use:   "release <boardId>",
 		Short: "Stop coordinating a board",
 		Long: `Removes the entry of your account from the board, and nobody else's. A board
-you do not coordinate succeeds as well.`,
+you do not coordinate succeeds as well. The note of the Claude Code session
+that claimed the board goes with it, under whichever account of this machine
+it was noted, so nothing more is mirrored into its console.`,
 		Args: requireArgs("boardId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
@@ -115,6 +124,7 @@ you do not coordinate succeeds as well.`,
 			}
 			return a.ok(success{
 				data:    map[string]any{"boardId": args[0], "coordinator": nil},
+				notices: a.forgetTheClaim(args[0]),
 				summary: "You no longer coordinate the board",
 				breadcrumbs: []Breadcrumb{
 					{Action: "claim", Cmd: "minka boards coordinator claim " + args[0] + " --session <name>", Description: "Coordinate the board again"},

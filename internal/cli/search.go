@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/flownative/minka-cli/internal/api"
+	"github.com/flownative/minka-cli/internal/shellword"
 	"github.com/spf13/cobra"
 )
 
@@ -221,7 +222,7 @@ func searchKindsOf(cmd *cobra.Command, flags []string) ([]string, error) {
 // read as a flag. Only a term that starts with a dash, as Minka's NOT does,
 // goes last behind "--", where it is not read as a flag itself.
 func searchCommand(query api.SearchQuery, limit int, next string) string {
-	term := shellWord(query.Term)
+	term := shellword.Quote(query.Term)
 	command := "minka search " + term
 	if strings.HasPrefix(query.Term, "-") {
 		command = "minka search"

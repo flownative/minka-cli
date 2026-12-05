@@ -204,7 +204,7 @@ ends, so do its beats, and the board forgets the cards three minutes after the
 last one. Nothing else reports for a session: no process of minka's own goes
 on after a beat, and a session whose Claude Code loads no mod reports only
 what is run by hand. Claude Code loads mods from 2.1.287 on; an older one
-takes the plugin without a word and never runs it.
+takes the plugin without a word and never runs its module.
 
 Upgrading from a minka that ran a keepalive leaves two things behind for a
 while: the `keepalive-*.lock` files beside the configuration, which nothing
@@ -264,6 +264,41 @@ before it stops by itself.
   beat.
 - `--from-mod` and `--idle` are minka's own business: hidden from the help and
   from `minka commands`.
+
+## The mod runs the mirror at the end of a turn
+
+Beside the module, the `hooks/hooks.json` of the plugin holds one settings
+hook under `hooks`: at `Stop`, the command `command -v <minka> >/dev/null 2>&1
+|| exit 0; <minka> boards console mirror`, waited for, with a `timeout` of 15
+seconds (C-216). Claude Code hands it the
+session and the closing message of the turn on stdin, and what the command
+does with them is [The coordinator
+console](coordinator-console.md#boards-console-mirror); with `console.mirror`
+switched off it reads the setting and ends.
+
+- **Why a hook and not the module:** both get the session and the closing
+  text. The `Stop` hook is the long-standing one of the two, does not fire for
+  a turn a person interrupted or one an API error ended, and its command falls
+  back to the transcript where an input carries no text. The module's
+  `turn.complete` would need `e.answer` and the `stdin` of `$.process.run`, for
+  neither of which Claude Code's documentation names a version to hold the
+  gate of the install against.
+- **Why it is waited for:** a hook run with `async` is ended with a `claude -p`
+  run that ends, and the closing message of a session a watcher started would
+  be the one lost. The command ends by itself ten and a half seconds after it
+  started at the latest, inside the fifteen Claude Code gives it.
+- **The program** is the minka that installed the mod, as for the module,
+  written as one word of the shell that runs the command, in single quotes
+  where its path holds anything else than letters, digits and `@%+=:,./_-`.
+- **Where that program is gone,** or may not be run, the command runs nothing
+  and exits 0 without a word, as the module says nothing in that case: `command
+  -v` asks the shell for the program first. A minka that was removed while its
+  mod stayed is therefore no failed hook at the end of every turn of every
+  session. `minka hooks install` from the minka that is there writes the path
+  anew.
+- **Every session runs it,** subagents included where Claude Code runs the
+  hooks of a plugin for them; their input names an `agent_id`, and the command
+  mirrors nothing for it.
 
 ## Installing the mod
 

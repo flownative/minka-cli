@@ -37,7 +37,10 @@ this:
   `data.mod.state` (`current`, `stale`, `not installed`) and `data.mod.enabled`
   what became of it, and in `data.mod.reason` when Claude Code is too old.
   `--from-mod` and `--idle` of `minka heartbeat` are the mod's own business —
-  never pass them yourself. Removing the mod is `claude plugin uninstall
+  never pass them yourself. The same plugin runs `minka boards console mirror`
+  at the end of every turn, which does nothing unless the session claimed a
+  board as an agent
+  ([coordinator-console.md](coordinator-console.md)). Removing the mod is `claude plugin uninstall
   minka-heartbeat@minka-cli` and `claude plugin marketplace remove minka-cli`.
 - An earlier minka wrote a `PostToolUse` hook into `~/.claude/settings.json`
   that ran `minka heartbeat`. `minka hooks status --json` names it in

@@ -44,8 +44,9 @@ the documentation says what holds; how it came about is in git.
 - [Saying what you are working on](stable/at-work.md): Where the cards of
   `work start` are kept and why the machine shares one list, when a card is
   given up and what keeps it, what the client is, what the heartbeat does in
-  every case it can meet, what the mod in the Claude Code process does, how
-  `setup` and `hooks install` install it, and how the old hook is taken out —
+  every case it can meet, what the mod in the Claude Code process does, the
+  hook it runs at the end of a turn, how `setup` and `hooks install` install
+  it, and how the old hook is taken out —
   before any work on `work`, `heartbeat`, `hooks`, `setup` or `mod/`.
 - [Waiting and coordinating](stable/waiting-and-coordinating.md): What the
   bell's list, one line of it, its count and the own coordinator entry of a
@@ -59,8 +60,10 @@ the documentation says what holds; how it came about is in git.
   token means and what opens it, a page and its marks, the mark that always
   names its number, `--unread` and the caller's side, the identifier that
   makes a write safe to repeat, the text view that keeps a text from passing
-  for a line of the CLI, the hint of a wait, what an older Minka answers, the
-  order of the refusals — before any work on `boards console` or on the
+  for a line of the CLI, the hint of a wait, the mirror of a closing message
+  with the note a claim leaves, its setting and what it cuts and takes out,
+  what an older Minka answers, the order of the refusals — before any work on
+  `boards console`, on the note of `boards coordinator claim` or on the
   console lines of `notifications wait`.
 - [Projects](stable/projects.md): What a project carries, the edit that sends
   only what was given and needs no guard, the description that is plain text,

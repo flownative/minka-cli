@@ -30,6 +30,20 @@ type File struct {
 	Profiles       map[string]Profile `json:"profiles"`
 	ClientID       string             `json:"clientId,omitempty"`
 	Comments       CommentSettings    `json:"comments,omitzero"`
+	Console        ConsoleSettings    `json:"console,omitzero"`
+}
+
+// ConsoleSettings are the settings of the coordinator console, for every host.
+type ConsoleSettings struct {
+	// Mirror says whether the closing message of every turn of a session
+	// that coordinates a board is written into the console of that board. It
+	// is, unless somebody said no: nil is yes.
+	Mirror *bool `json:"mirror,omitempty"`
+}
+
+// Mirrors says whether closing messages are mirrored on this machine.
+func (c ConsoleSettings) Mirrors() bool {
+	return c.Mirror == nil || *c.Mirror
 }
 
 // CommentSettings are the settings of the comments on a card, for every host.

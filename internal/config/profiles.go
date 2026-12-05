@@ -168,6 +168,7 @@ type onDisk struct {
 	ClientID       string               `json:"clientId,omitempty"`
 	Hosts          map[string]HostEntry `json:"hosts"`
 	Comments       CommentSettings      `json:"comments,omitzero"`
+	Console        ConsoleSettings      `json:"console,omitzero"`
 }
 
 // onDisk writes every host of a profile with the account HostProfile names for
@@ -183,6 +184,7 @@ func (f *File) onDisk() onDisk {
 		ClientID:       f.ClientID,
 		Hosts:          map[string]HostEntry{},
 		Comments:       f.Comments,
+		Console:        f.Console,
 	}
 	for _, profile := range profiles {
 		host := profile.Host
@@ -237,6 +239,7 @@ func (stored onDisk) file() *File {
 		Profiles:       map[string]Profile{},
 		ClientID:       stored.ClientID,
 		Comments:       stored.Comments,
+		Console:        stored.Console,
 	}
 	if stored.Profiles != nil {
 		maps.Copy(file.Profiles, *stored.Profiles)

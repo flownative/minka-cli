@@ -3112,3 +3112,110 @@ flag no `kind` is sent; the text goes out as written, unconverted and
 unchecked. **Why:** the kinds are a closed list a typo should not cost a
 request for, while the rules of the text are Minka's and would drift apart in
 two places. **Implemented as:** `cli.newBoardsConsoleWriteCmd`, `api.ConsoleEntryKinds`.
+
+<a id="c-210"></a>
+## C-210 — The claim of an agent notes its Claude Code session and its token
+
+*Applies to: `boards coordinator claim`, `boards coordinator release`*
+
+An agent's claim inside a Claude Code session writes the session and a digest
+of its token into `console-claims.json`, per account and board; another
+session's claim replaces the note, and a claim outside any session, the claim
+of anybody but an agent and a release remove it. **Why:** a list of sessions
+kept by hand breaks at every handover, and a human's note would put a
+session's words into the console as that person's own.
+**Implemented as:** `claimnote`, `cli.app.noteTheClaim`, `cli.app.forgetTheClaim`.
+
+<a id="c-211"></a>
+## C-211 — The mirror is on unless `console.mirror` is switched off
+
+*Applies to: `boards console mirror`, `config`*
+
+The setting is `true` unless set to `false` and is read before the input, the
+notes or a transcript; off, and with a configuration that cannot be read,
+nothing is read or written. **Why:** the console is to hold what the
+coordinating session says without a step nobody remembers.
+**Implemented as:** `config.ConsoleSettings.Mirrors`, `cli.app.mirrorTheTurn`.
+
+<a id="c-212"></a>
+## C-212 — The end of a turn asks nothing of Minka for a session without a note
+
+*Applies to: `boards console mirror`*
+
+A session no note names sends no request, and a machine without the file of
+the notes is told by one look at the directory; a transcript is read only
+after both, and only where the input carries no closing text of its own. **Why:** every session on the machine runs the hook at the end of
+every turn, and almost none of them coordinates a board.
+**Implemented as:** `claimnote.Untouched`, `claimnote.Of`, `cli.app.mirrorTheTurn`.
+
+<a id="c-213"></a>
+## C-213 — The mirror exits 0 on everything it can catch, within one deadline, and says nothing unasked
+
+*Applies to: `boards console mirror`*
+
+A refusal, a mistake behind the command's name, a panic and the signals to
+interrupt, terminate and quit all exit 0; unasked nothing is printed; one
+deadline of ten seconds stands over the input, a transcript, the notes and the
+requests. **Why:** Claude Code reads the output of a `Stop` hook as its answer
+and an exit code of 2 as a reason not to end the turn.
+**Implemented as:** `cli.app.runWhatNeverFails`, `cli.app.mirrorWithinItsTime`.
+
+<a id="c-214"></a>
+## C-214 — A closing message is made a text Minka takes: cleaned, then cut
+
+*Applies to: `boards console mirror`*
+
+Line breaks become `\n`, what Minka refuses as a control or invisible
+character is taken out, a run of joiners or variation selectors keeps its
+first, and more than 20,000 characters are cut to end in `…`. **Why:** unlike
+`boards console write` (C-209) a hook has nobody to hand a refusal to, so one
+odd character would lose the entry without a word.
+**Implemented as:** `cli.asAConsoleEntry`, `cli.maxConsoleEntryLength`.
+
+<a id="c-215"></a>
+## C-215 — A closing text is one entry however often it is sent
+
+*Applies to: `boards console mirror`*
+
+The note keeps the digest of the text Minka took last, which is not sent
+again, and before a text goes out the identifier it goes with, which a resend
+reuses; a turn passed over for a write of the session's own forgets the
+digest. **Why:** a turn may end without a new text, and an entry may arrive
+while its answer gets lost.
+**Implemented as:** `claimnote.Send`, `claimnote.Mirrored`, `cli.app.mirrorOnto`.
+
+<a id="c-216"></a>
+## C-216 — The mod runs the mirror as a `Stop` command hook, waited for and guarded
+
+*Applies to: `mod/`, `hooks install`, `setup`*
+
+`hooks/hooks.json` holds, beside `modules`, a `Stop` hook in shell form that
+asks `command -v` for the minka and then runs its `boards console mirror`,
+with a timeout of 15 seconds, not `async`. **Why:** the hook needs nothing of
+the mods API whose version is undocumented, an `async` hook is ended with a
+`claude -p` run, and a minka that is gone must not fail every turn. The gate
+of C-108 stays. **Implemented as:** `mod.MirrorCommand`, `mod.Files`.
+
+<a id="c-217"></a>
+## C-217 — A turn that wrote into the console itself is not mirrored
+
+*Applies to: `boards console write`, `boards console mirror`*
+
+A write that succeeded inside the session and with the token of a board's note
+marks the note; the mirror at the end of the turn takes the mark away and
+mirrors nothing into that board, and the next turn is mirrored again. The
+mirror's own write marks nothing. **Why:** a question or a waiting is what the
+turn had to say to the person, and a status on top of it would bury it.
+**Implemented as:** `claimnote.Wrote`, `claimnote.TurnEnded`, `cli.app.noteTheWrite`.
+
+<a id="c-218"></a>
+## C-218 — A note with nothing behind it goes, and a lapsed claim keeps its note
+
+*Applies to: `boards console mirror`, `boards coordinator release`*
+
+`consoleNotOpened`, Minka's own 404 on the board and a token of another
+digest than the one that claimed remove the note; `consoleClaimMissing` keeps
+it. A release removes the note of its board under whichever account it stands.
+**Why:** a session should stop asking about a board or a token that is gone,
+but not about a claim the next wait renews.
+**Implemented as:** `cli.theNoteIsStale`, `cli.app.mirrorOnto`, `claimnote.ForgetBoard`.

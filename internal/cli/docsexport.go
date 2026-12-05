@@ -10,6 +10,7 @@ import (
 
 	"github.com/flownative/minka-cli/internal/config"
 	"github.com/flownative/minka-cli/internal/export"
+	"github.com/flownative/minka-cli/internal/shellword"
 	"github.com/spf13/cobra"
 )
 
@@ -198,7 +199,7 @@ func exportBreadcrumbs(folderID, toolID, out, format string, report *export.Repo
 	if toolID != "" {
 		again += " --tool " + toolID
 	}
-	again += " --out " + shellWord(out)
+	again += " --out " + shellword.Quote(out)
 	if format != export.FormatMarkdown {
 		again += " --format " + format
 	}

@@ -109,7 +109,10 @@ minka boards coordinator release <boardId> --json   # remove your entry
 
 ### The flow of a coordinating session
 
-1. `minka boards coordinator claim <boardId> --session <name> --json`.
+1. `minka boards coordinator claim <boardId> --session <name> --json`. Its
+   `notice` says that the closing message of each of your turns is mirrored
+   into the console from now on
+   ([coordinator-console.md](coordinator-console.md)).
 2. Read the columns' roles and the conventions from the claim's answer (see
    [working-on-a-board.md](working-on-a-board.md)). Remember the conventions'
    `version`, `updatedAt` and `updatedBy`.

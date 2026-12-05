@@ -15,6 +15,7 @@ import (
 	"github.com/flownative/minka-cli/internal/api"
 	"github.com/flownative/minka-cli/internal/config"
 	"github.com/flownative/minka-cli/internal/newsmark"
+	"github.com/flownative/minka-cli/internal/shellword"
 	"github.com/spf13/cobra"
 )
 
@@ -574,7 +575,7 @@ func isAboutAConsole(line api.Notification) bool {
 // consoleShowUnread is the command that reads what the caller's side has not
 // read in the console of a board.
 func consoleShowUnread(board string) string {
-	return "minka boards console show " + shellWord(board) + " --unread"
+	return "minka boards console show " + shellword.Quote(board) + " --unread"
 }
 
 // waitAgain is the command line of a wait with the session and the filters of
@@ -583,13 +584,13 @@ func consoleShowUnread(board string) string {
 func waitAgain(sessionFlag string, boards, columns []string, timeout time.Duration) string {
 	words := []string{"minka", "notifications", "wait"}
 	for _, board := range boards {
-		words = append(words, "--board", shellWord(board))
+		words = append(words, "--board", shellword.Quote(board))
 	}
 	for _, column := range columns {
-		words = append(words, "--column", shellWord(column))
+		words = append(words, "--column", shellword.Quote(column))
 	}
 	if sessionFlag != "" {
-		words = append(words, "--session", shellWord(sessionFlag))
+		words = append(words, "--session", shellword.Quote(sessionFlag))
 	}
 	if timeout > 0 {
 		words = append(words, "--timeout", timeout.String())

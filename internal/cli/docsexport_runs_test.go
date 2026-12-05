@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/flownative/minka-cli/internal/fakeapi"
+	"github.com/flownative/minka-cli/internal/shellword"
 )
 
 // A second run reads again only the pages Minka changed since, and those that
@@ -290,7 +291,7 @@ func TestAFolderInNoBookIsReadAsATree(t *testing.T) {
 	if want := []string{"/api/v1/files-folders/" + f.Folder.ID, "/api/v1/files-folders/" + f.Folder.ID + "/tree"}; !slices.Equal(paths, want) {
 		t.Fatalf("the tree was read with %q", paths)
 	}
-	if crumbFor(t, env.Breadcrumbs, "refresh") != "minka docs export "+f.Folder.ID+" --out "+shellWord(out) {
+	if crumbFor(t, env.Breadcrumbs, "refresh") != "minka docs export "+f.Folder.ID+" --out "+shellword.Quote(out) {
 		t.Fatalf("breadcrumbs %v", env.Breadcrumbs)
 	}
 
@@ -325,7 +326,7 @@ func TestAnOlderMinkaReadsABookOrWalksAFolder(t *testing.T) {
 	if data.IsBook || data.Uploads != 1 || data.Documents != 1 || !slices.Equal(filesIn(t, out), []string{".minka-export.json", "README.md", "site-plan.pdf", "what-the-tent-costs.md"}) {
 		t.Fatalf("data %+v", data)
 	}
-	if crumbFor(t, env.Breadcrumbs, "refresh") != "minka docs export "+f.Folder.ID+" --tool "+f.Files.ID+" --out "+shellWord(out) {
+	if crumbFor(t, env.Breadcrumbs, "refresh") != "minka docs export "+f.Folder.ID+" --tool "+f.Files.ID+" --out "+shellword.Quote(out) {
 		t.Fatalf("breadcrumbs %v", env.Breadcrumbs)
 	}
 
