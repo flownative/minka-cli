@@ -3190,8 +3190,8 @@ while its answer gets lost.
 *Applies to: `mod/`, `hooks install`, `setup`*
 
 `hooks/hooks.json` holds, beside `modules`, a `Stop` hook in shell form that
-asks `command -v` for the minka and then runs its `boards console mirror`,
-with a timeout of 15 seconds, not `async`. **Why:** the hook needs nothing of
+asks whether the minka is a file that may be run and then runs its `boards
+console mirror`, with a timeout of 15 seconds, not `async`. **Why:** the hook needs nothing of
 the mods API whose version is undocumented, an `async` hook is ended with a
 `claude -p` run, and a minka that is gone must not fail every turn. The gate
 of C-108 stays. **Implemented as:** `mod.MirrorCommand`, `mod.Files`.

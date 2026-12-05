@@ -899,8 +899,9 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   taken out, the identifier a resend keeps, the note that goes, the mark of a
   write of the session's own and the turn it keeps quiet, the text of
   the turn read from the end of a transcript, and the hook as `mod.Files`
-  writes it, whose command is run through `sh` with the program there and
-  gone, and which
+  writes it, whose command is run through every one of `sh`, `dash`, `bash`
+  and `zsh` the machine has, with the program there, gone, not to be run and
+  a directory, and which
   `claude plugin validate --strict` of Claude Code 2.1.337 takes beside
   `modules`. Held against the fake, temporary stores and Claude Code's
   documentation of hooks and mods. **Nobody has seen**: the hook firing in a

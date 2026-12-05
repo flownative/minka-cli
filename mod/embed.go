@@ -44,9 +44,13 @@ var mirrorLine = []byte(`"command": ` + asJSON(MirrorCommand("minka")))
 // succeeds where the program is not there: a minka that was removed while its
 // mod stayed would otherwise be a failed hook at the end of every turn of
 // every session.
+//
+// What the shell finds is asked again whether it is a file that may be run.
+// The shells differ in what they find: some name a file nobody may run, or a
+// directory, and running that is a failure with a message.
 func MirrorCommand(program string) string {
 	word := shellword.Quote(program)
-	return "command -v " + word + " >/dev/null 2>&1 || exit 0; " + word + " boards console mirror"
+	return "p=$(command -v " + word + ` 2>/dev/null) && [ -f "$p" ] && [ -x "$p" ] || exit 0; ` + word + " boards console mirror"
 }
 
 // asJSON writes a command line as a string of JSON that reads as it is

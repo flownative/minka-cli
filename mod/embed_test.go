@@ -36,7 +36,7 @@ func TestTheFilesAreTheOnesInTheRepositoryRunningTheMinkaNamed(t *testing.T) {
 			inTheRepository = bytes.Replace(inTheRepository, programLine, []byte("const minka = \"/opt/homebrew/bin/minka\"\n"), 1)
 		}
 		if name == "minka-heartbeat/hooks/hooks.json" {
-			inTheRepository = bytes.Replace(inTheRepository, mirrorLine, []byte(`"command": "command -v /opt/homebrew/bin/minka >/dev/null 2>&1 || exit 0; /opt/homebrew/bin/minka boards console mirror"`), 1)
+			inTheRepository = bytes.Replace(inTheRepository, mirrorLine, []byte(`"command": "p=$(command -v /opt/homebrew/bin/minka 2>/dev/null) && [ -f \"$p\" ] && [ -x \"$p\" ] || exit 0; /opt/homebrew/bin/minka boards console mirror"`), 1)
 		}
 		if !bytes.Equal(files[name], inTheRepository) {
 			t.Errorf("%s is not what the repository holds:\n%s", name, files[name])
@@ -101,7 +101,7 @@ func TestTheEndOfATurnRunsTheMirror(t *testing.T) {
 		t.Fatalf("%d commands run at the end of a turn", len(stop))
 	}
 	hook := stop[0]
-	if hook.Type != "command" || hook.Command != "command -v /opt/homebrew/bin/minka >/dev/null 2>&1 || exit 0; /opt/homebrew/bin/minka boards console mirror" || hook.Args != nil {
+	if hook.Type != "command" || hook.Command != `p=$(command -v /opt/homebrew/bin/minka 2>/dev/null) && [ -f "$p" ] && [ -x "$p" ] || exit 0; /opt/homebrew/bin/minka boards console mirror` || hook.Args != nil {
 		t.Errorf("the end of a turn runs %+v", hook)
 	}
 	if hook.Async || hook.Timeout < 1 || hook.Timeout > 30 {
@@ -122,7 +122,7 @@ func TestTheProgramOfTheMirrorIsWrittenAsAWordOfTheShell(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := "command -v " + word + " >/dev/null 2>&1 || exit 0; " + word + " boards console mirror"
+		want := "p=$(command -v " + word + ` 2>/dev/null) && [ -f "$p" ] && [ -x "$p" ] || exit 0; ` + word + " boards console mirror"
 		if stop := stopHooks(t, files); len(stop) != 1 || stop[0].Command != want {
 			t.Errorf("%s is run as %q, want %q", program, stop[0].Command, want)
 		}
@@ -130,58 +130,91 @@ func TestTheProgramOfTheMirrorIsWrittenAsAWordOfTheShell(t *testing.T) {
 }
 
 // The safeguard: the command of the hook runs the program it names with the
-// input of the hook, whatever its path holds, and where that program is gone
-// it runs nothing, prints nothing and succeeds: a minka that was removed is
-// not a failed hook at the end of every turn of every session.
+// input of the hook, whatever its path holds, and where that program is gone,
+// may not be run or is no file, it runs nothing, prints nothing and succeeds:
+// a minka that was removed is not a failed hook at the end of every turn of
+// every session. It holds in every shell a hook may be run with: they differ
+// in what they take for a command that is there.
 func TestTheCommandOfTheHookIsSilentWhereTheProgramIsGone(t *testing.T) {
-	shell, err := exec.LookPath("sh")
-	if err != nil {
-		t.Skip("there is no sh to run the command of a hook")
-	}
-	dir := filepath.Join(t.TempDir(), "o'brien's $(bin)")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	program := filepath.Join(dir, "minka")
-	ran := filepath.Join(dir, "ran")
-	run := func() (string, error) {
-		files, err := Files(program)
+	tried := 0
+	for _, name := range []string{"sh", "dash", "bash", "zsh"} {
+		shell, err := exec.LookPath(name)
 		if err != nil {
-			t.Fatal(err)
+			continue
 		}
-		command := exec.Command(shell, "-c", stopHooks(t, files)[0].Command)
-		command.Stdin = strings.NewReader("the input of the hook")
-		output, err := command.CombinedOutput()
-		return string(output), err
-	}
+		tried++
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "o'brien's $(bin)")
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			ran := filepath.Join(dir, "ran")
+			run := func(program, path string) (string, error) {
+				files, err := Files(program)
+				if err != nil {
+					t.Fatal(err)
+				}
+				command := exec.Command(shell, "-c", stopHooks(t, files)[0].Command)
+				command.Stdin = strings.NewReader("the input of the hook")
+				command.Env = append(os.Environ(), "PATH="+path)
+				output, err := command.CombinedOutput()
+				return string(output), err
+			}
+			script := []byte("#!/bin/sh\nprintf '%s|' \"$@\" > '" + strings.ReplaceAll(ran, "'", `'\''`) + "'\n/bin/cat >> '" + strings.ReplaceAll(ran, "'", `'\''`) + "'\n")
 
-	if output, err := run(); err != nil || output != "" {
-		t.Errorf("with the program gone the command answers %v and prints %q", err, output)
-	}
+			// By its path, and by its name where the path of the shell leads
+			// to it.
+			for how, c := range map[string]struct{ program, path string }{
+				"by its path": {filepath.Join(dir, "minka"), os.Getenv("PATH")},
+				"by its name": {"minka", dir},
+			} {
+				file := filepath.Join(dir, "minka")
+				silentWithoutRunning := func(state string) {
+					t.Helper()
+					if output, err := run(c.program, c.path); err != nil || output != "" {
+						t.Errorf("%s, %s: the command answers %v and prints %q", how, state, err, output)
+					}
+					if _, err := os.Stat(ran); err == nil {
+						t.Errorf("%s, %s: something was run", how, state)
+						_ = os.Remove(ran)
+					}
+				}
 
-	script := "#!/bin/sh\nprintf '%s|' \"$@\" > '" + strings.ReplaceAll(ran, "'", `'\''`) + "'\ncat >> '" + strings.ReplaceAll(ran, "'", `'\''`) + "'\n"
-	if err := os.WriteFile(program, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if output, err := run(); err != nil || output != "" {
-		t.Fatalf("with the program there the command answers %v and prints %q", err, output)
-	}
-	if told, err := os.ReadFile(ran); err != nil || string(told) != "boards|console|mirror|the input of the hook" {
-		t.Errorf("the program was told %q, %v", told, err)
-	}
+				silentWithoutRunning("the program gone")
 
-	// A program that is there and may not be run is as good as gone.
-	if err := os.Remove(ran); err != nil {
-		t.Fatal(err)
+				if err := os.WriteFile(file, script, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if output, err := run(c.program, c.path); err != nil || output != "" {
+					t.Fatalf("%s, the program there: the command answers %v and prints %q", how, err, output)
+				}
+				if told, err := os.ReadFile(ran); err != nil || string(told) != "boards|console|mirror|the input of the hook" {
+					t.Errorf("%s: the program was told %q, %v", how, told, err)
+				}
+				if err := os.Remove(ran); err != nil {
+					t.Fatal(err)
+				}
+
+				if err := os.Chmod(file, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				silentWithoutRunning("a file that may not be run")
+
+				if err := os.Remove(file); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(file, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				silentWithoutRunning("a directory in its place")
+				if err := os.Remove(file); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
 	}
-	if err := os.Chmod(program, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if output, err := run(); err != nil || output != "" {
-		t.Errorf("with a program that may not be run the command answers %v and prints %q", err, output)
-	}
-	if _, err := os.Stat(ran); err == nil {
-		t.Error("a program that may not be run was run")
+	if tried == 0 {
+		t.Skip("there is no shell to run the command of a hook")
 	}
 }
 

@@ -268,9 +268,9 @@ before it stops by itself.
 ## The mod runs the mirror at the end of a turn
 
 Beside the module, the `hooks/hooks.json` of the plugin holds one settings
-hook under `hooks`: at `Stop`, the command `command -v <minka> >/dev/null 2>&1
-|| exit 0; <minka> boards console mirror`, waited for, with a `timeout` of 15
-seconds (C-216). Claude Code hands it the
+hook under `hooks`: at `Stop`, the command `p=$(command -v <minka>
+2>/dev/null) && [ -f "$p" ] && [ -x "$p" ] || exit 0; <minka> boards console
+mirror`, waited for, with a `timeout` of 15 seconds (C-216). Claude Code hands it the
 session and the closing message of the turn on stdin, and what the command
 does with them is [The coordinator
 console](coordinator-console.md#boards-console-mirror); with `console.mirror`
@@ -290,9 +290,12 @@ switched off it reads the setting and ends.
 - **The program** is the minka that installed the mod, as for the module,
   written as one word of the shell that runs the command, in single quotes
   where its path holds anything else than letters, digits and `@%+=:,./_-`.
-- **Where that program is gone,** or may not be run, the command runs nothing
-  and exits 0 without a word, as the module says nothing in that case: `command
-  -v` asks the shell for the program first. A minka that was removed while its
+- **Where that program is gone,** may not be run or is no file, the command
+  runs nothing and exits 0 without a word, as the module says nothing in that
+  case: `command -v` asks the shell for the program first, and what it names
+  is asked again whether it is a file that may be run, because the shells
+  differ there — dash names a file nobody may run, which then fails with 126
+  and a message. A minka that was removed while its
   mod stayed is therefore no failed hook at the end of every turn of every
   session. `minka hooks install` from the minka that is there writes the path
   anew.

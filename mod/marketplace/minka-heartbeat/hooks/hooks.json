@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v minka >/dev/null 2>&1 || exit 0; minka boards console mirror",
+            "command": "p=$(command -v minka 2>/dev/null) && [ -f \"$p\" ] && [ -x \"$p\" ] || exit 0; minka boards console mirror",
             "timeout": 15
           }
         ]
