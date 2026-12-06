@@ -26,7 +26,7 @@ func boardsOf(t *testing.T, path, session string) []Claim {
 
 func keep(t *testing.T, path, account, board, session string) {
 	t.Helper()
-	if err := Keep(t.Context(), path, account, board, session, "token-1", moment); err != nil {
+	if err := Keep(t.Context(), path, account, board, session, "name of "+session, "token-1", moment); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -63,7 +63,7 @@ func TestWhatWasMirroredStaysWithTheSessionOfTheNote(t *testing.T) {
 	}
 
 	// The same session with another token is another claim.
-	if err := Keep(t.Context(), path, "work", "board-1", "first", "token-2", moment); err != nil {
+	if err := Keep(t.Context(), path, "work", "board-1", "first", "name of first", "token-2", moment); err != nil {
 		t.Fatal(err)
 	}
 	if got := boardsOf(t, path, "first"); len(got) != 1 || got[0].Note.Mirrored != "" || got[0].Note.Reader != "token-2" {
@@ -225,5 +225,33 @@ func TestAReleaseOfABoardLeavesOtherBoardsAndAccounts(t *testing.T) {
 	left := append(boardsOf(t, path, "first"), boardsOf(t, path, "second")...)
 	if len(left) != 1 || left[0].Account != "work" || left[0].Board != "board-2" {
 		t.Errorf("after the release the notes are %+v", left)
+	}
+}
+
+// A note names the session as it coordinates the board, a renewed claim
+// under another name keeps the newer one, and the note of a board is found
+// whichever session it names.
+func TestANoteKeepsTheNameTheSessionCoordinatesUnder(t *testing.T) {
+	path := notesAt(t)
+	if _, found, err := For(path, "work", "board-1"); found || err != nil {
+		t.Fatalf("a note where nothing was noted: %v, %v", found, err)
+	}
+	keep(t, path, "work", "board-1", "first")
+	if err := Mirrored(t.Context(), path, "work", "board-1", "first", "digest", moment); err != nil {
+		t.Fatal(err)
+	}
+	if err := Keep(t.Context(), path, "work", "board-1", "first", "renamed", "token-1", moment); err != nil {
+		t.Fatal(err)
+	}
+	note, found, err := For(path, "work", "board-1")
+	if err != nil || !found || note.Session != "first" || note.Name != "renamed" || note.Mirrored != "digest" {
+		t.Errorf("the renewed note: %+v, %v, %v", note, found, err)
+	}
+	keep(t, path, "work", "board-1", "second")
+	if note, _, _ := For(path, "work", "board-1"); note.Session != "second" || note.Name != "name of second" {
+		t.Errorf("the note of the session that took over: %+v", note)
+	}
+	if _, found, _ := For(path, "other", "board-1"); found {
+		t.Error("the note is found under another account")
 	}
 }

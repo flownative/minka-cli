@@ -762,7 +762,7 @@ func TestAHostThatDoesNotAnswerIsGivenUpOn(t *testing.T) {
 	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-released }))
 	t.Cleanup(silent.Close)
 	t.Cleanup(func() { close(released) })
-	if err := claimnote.Keep(t.Context(), claimnote.Path(e.vars["MINKA_CONFIG"]), silent.URL, e.fixture.Board.ID, anotherSession, readmark.Reader(e.vars["MINKA_TOKEN"]), time.Now()); err != nil {
+	if err := claimnote.Keep(t.Context(), claimnote.Path(e.vars["MINKA_CONFIG"]), silent.URL, e.fixture.Board.ID, anotherSession, "minka-coordinator", readmark.Reader(e.vars["MINKA_TOKEN"]), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	e.vars["MINKA_HOST"] = silent.URL

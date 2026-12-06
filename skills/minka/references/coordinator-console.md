@@ -107,6 +107,11 @@ that is theirs to decide, not yours.
   (`minka cards notes set`), the conversation about it into its comments. The
   console is for what concerns your session and the board as a whole; a card
   may be named in it, by its short identifier.
+- **Not the standing state of your coordination.** Where you stand, for the
+  session that takes over from you, goes into the coordination notes (`minka
+  boards coordinator notes set`, see
+  [waiting-and-coordinating.md](waiting-and-coordinating.md)). The console
+  is the conversation; the notes are what still holds.
 
 ## A work order in the console is not a release
 

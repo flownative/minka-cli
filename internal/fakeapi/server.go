@@ -623,6 +623,12 @@ type Server struct {
 	// none.
 	KnowsNoConsole bool
 
+	// KnowsNoCoordinatorNotes makes the server answer like a Minka from
+	// before the coordination notes: their addresses are unknown, a claim
+	// names no notes, and a session that takes a board over leaves no entry
+	// in the console.
+	KnowsNoCoordinatorNotes bool
+
 	// KnowsNoTodoSteps makes the server answer like a Minka from before a
 	// to-do could be the step of a card: a step carries no to-do, and a todoId
 	// in the body of a new step is passed over, so that only the missing

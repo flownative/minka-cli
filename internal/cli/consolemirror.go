@@ -86,8 +86,9 @@ func (a *app) claimNotesPath() (string, error) {
 const agentKind = "agent"
 
 // noteTheClaim remembers that the Claude Code session of this command claimed
-// the board, and with which token, so that the end of its turns can be told
-// from every other session's.
+// the board, under which name and with which token, so that the end of its
+// turns can be told from every other session's, and so that it can name
+// itself when it writes the coordination notes.
 //
 // Only the claim of an agent is noted. What a session says would go into the
 // console of a human as that human's own word, ring their agents at the end
@@ -96,13 +97,13 @@ const agentKind = "agent"
 // the note of the board out: whoever coordinates it now is nobody the end of a
 // turn is to be matched with. What it answers are notices: a claim stands
 // whether or not it could be noted.
-func (a *app) noteTheClaim(s *session, board, kind string) []string {
+func (a *app) noteTheClaim(s *session, board, name, kind string) []string {
 	path, err := a.claimNotesPath()
 	if err == nil {
 		ctx, cancel := context.WithTimeout(a.ctx, claimNoteWait)
 		defer cancel()
 		if session := a.claudeSession(); session != "" && kind == agentKind {
-			err = claimnote.Keep(ctx, path, s.key, board, session, s.reader, a.now())
+			err = claimnote.Keep(ctx, path, s.key, board, session, name, s.reader, a.now())
 			if err == nil && a.mirrorIsOn() {
 				return []string{mirrorNotice}
 			}

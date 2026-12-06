@@ -36,6 +36,10 @@ type Console struct {
 	LastSeq      int
 	OwnerReadSeq int
 	AgentReadSeq int // one mark for all agents of the owner
+
+	// Notes are the versions of the coordination notes that are kept, the
+	// newest first.
+	Notes []*CoordinatorNotesVersion
 }
 
 // ConsoleEntry is one entry of a console.
@@ -53,6 +57,9 @@ func (s *Server) registerConsoleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/boards/{boardId}/console", s.authenticated(s.consoleEntries))
 	mux.HandleFunc("POST /api/v1/boards/{boardId}/console", s.authenticated(s.writeConsoleEntry))
 	mux.HandleFunc("PUT /api/v1/boards/{boardId}/console/read", s.authenticated(s.markConsoleRead))
+	mux.HandleFunc("GET /api/v1/boards/{boardId}/coordinator/notes", s.authenticated(s.coordinatorNotes))
+	mux.HandleFunc("PUT /api/v1/boards/{boardId}/coordinator/notes", s.authenticated(s.writeCoordinatorNotes))
+	mux.HandleFunc("GET /api/v1/boards/{boardId}/coordinator/notes/history", s.authenticated(s.coordinatorNotesHistory))
 }
 
 // OpenConsole opens the console of a person on a board as the first claim of

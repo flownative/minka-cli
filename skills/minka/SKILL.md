@@ -352,7 +352,7 @@ they stand at its top. Read the one you need, not all of them.
 | For | Read |
 |-----|------|
 | How to work on a board: the roles of the columns, the board's conventions, taking up a card, asking a person, handing over | [references/working-on-a-board.md](references/working-on-a-board.md) |
-| Waiting for news instead of polling, a line of the bell, coordinating a board | [references/waiting-and-coordinating.md](references/waiting-and-coordinating.md) |
+| Waiting for news instead of polling, a line of the bell, coordinating a board, the coordination notes one session hands over to the next with (`boards coordinator notes show`, `boards coordinator notes set`, `boards coordinator notes history`) | [references/waiting-and-coordinating.md](references/waiting-and-coordinating.md) |
 | The coordinator console, the direct line between you and the person you coordinate a board for: what to write there and what not, reading it and marking it read, and the mirror that writes your closing messages there by itself (`boards console show`, `boards console write`, `boards console mark-read`, `boards console mirror`) | [references/coordinator-console.md](references/coordinator-console.md) |
 | Your own cards and the trash, projects, starting one, its members and its tools (`projects create`, `people add`, `people remove`, `tools …`), boards and short identifiers, columns and their commands, cards on hold, the archive of a board, people, assignments and subscribers, steps, due dates | [references/cards.md](references/cards.md) |
 | The back of a card: how to keep the working notes, their commands, the attachments | [references/working-notes.md](references/working-notes.md) |
