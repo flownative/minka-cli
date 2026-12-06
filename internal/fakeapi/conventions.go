@@ -145,5 +145,8 @@ func (s *Server) claimResource(board *Board, person *Person) any {
 	}
 	entry["columns"] = columns
 	entry["conventions"] = conventionsResource(board, s)
+	if !s.knowsNoCoordinatorNotes() {
+		entry["notes"] = s.coordinatorNotesSummary(board, person)
+	}
 	return entry
 }

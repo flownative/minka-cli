@@ -73,6 +73,17 @@ what you are working on](../stable/at-work.md#the-mod-runs-the-mirror-at-the-end
 (C-210…C-218). Built and checked against the fake and Claude Code's
 documentation, not live, see below.
 
+The coordination notes (MNK-15Z): `boards coordinator notes show`, `set` and
+`history` read and write where the coordinator of a board stands, `set` only
+against the version named with `--expect` and under the name of the session
+that holds the board, and `boards coordinator claim` names the notes a
+session left. The rule is [The coordinator
+console](../stable/coordinator-console.md#the-coordination-notes)
+(C-219…C-222). Minka carries the server side on its `main`, in no release
+yet; until one does, a released Minka answers the three addresses with a page
+of its web, and every command exits 2 saying that the host does not know the
+coordination notes yet. See below for what is checked live.
+
 A card's title and description and every comment lose soft hyphens,
 zero-width spaces, word joiners, byte order marks and direction marks in
 Minka, which refuses other hidden characters there with
@@ -934,6 +945,24 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   membership of the board's project. A 2xx whose body cannot be read is told
   by `boards console write` as by `messages create`: exit 7, neither
   retryable nor with the identifier, although the entry may stand.
+
+- The coordination notes (MNK-15Z): the three commands, the refusals of a
+  write in the order of Minka's controller and repository, the version a
+  write names, the text in force that writes nothing, the 20 versions kept,
+  the `notes` of a claim, the entry a takeover leaves in the console, and a
+  Minka without the addresses told apart. Built against Minka's code and
+  tests and the fake. Live on `minka.localbeach.net`, as the human smoke
+  account on "API-3 Abnahme": `show`, `history` and `set` answer
+  `consoleNotOpened` with the hint of the console, a claim answers `"notes":
+  null`, and `show` and `set` against the nil UUID answer Minka's `notFound`.
+  **Not checked live**: a read of notes that exist, a write, its conflict and
+  `coordinatorNotesClaimMissing`, the takeover entry — they need an agent
+  account that holds a claim, and the instance offers the CLI a human one.
+  Minka's contract names `coordinatorNotesTooLong` before the control and
+  the invisible characters; its code refuses those two first, and the fake
+  follows the code. **The fake does not mirror**: the owner's language of
+  the takeover entry, which it writes in English, and the lock that keeps
+  two writers from passing the same expectation.
 
 - Decisions blocks in documents and posts (MNK-VX): the marker and its round
   trip, the rows read out apart from the body in `docs show` and `posts show`

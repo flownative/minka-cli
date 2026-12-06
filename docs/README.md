@@ -62,9 +62,11 @@ the documentation says what holds; how it came about is in git.
   makes a write safe to repeat, the text view that keeps a text from passing
   for a line of the CLI, the hint of a wait, the mirror of a closing message
   with the note a claim leaves, its setting and what it cuts and takes out,
-  what an older Minka answers, the order of the refusals — before any work on
-  `boards console`, on the note of `boards coordinator claim` or on the
-  console lines of `notifications wait`.
+  the coordination notes, the version a write names, the session it goes by
+  and why that is never looked up, what an older Minka answers, the order of
+  the refusals — before any work on `boards console`, on `boards coordinator
+  notes`, on the note of `boards coordinator claim` or on the console lines
+  of `notifications wait`.
 - [Projects](stable/projects.md): What a project carries, the edit that sends
   only what was given and needs no guard, the description that is plain text,
   the client who gets the same 404 as an outsider, the order of the refusals,

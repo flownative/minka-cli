@@ -216,7 +216,10 @@ The claim's answer carries, beside the entry, `columns` (in board order, each
 `id`, `type`, `title`, `role`) and `conventions`; the text view lists the
 columns with their roles under "## Columns" and prints the conventions as
 `boards show` does. A Minka older than both answers the entry alone, and the
-text view then shows the entry alone.
+text view then shows the entry alone. The answer also carries `notes`, who
+wrote the coordination notes last, and the claim then names the command that
+reads them; they and the name a claim keeps for their writes are in [The
+coordinator console](coordinator-console.md#the-coordination-notes).
 
 There is no conflict to handle: a claim is never refused for another account,
 so the CLI offers no takeover of a foreign entry and shows none. A Minka that
@@ -312,7 +315,7 @@ polling, and that an agent takes only a card in a column with the role `ready`
 assigned to its own account; the flow — claim and read roles and conventions
 from its answer, take the next own card with `cards next`, wait in the
 background, take again on an assignment or a move, read the conventions again
-on `board.conventionsChanged`, hand over — is in
+on `board.conventionsChanged`, hand over with the coordination notes — is in
 `references/waiting-and-coordinating.md` beside it, which
 travels and is installed with it ([The skill](skill.md)). How an agent works
 on a board — which cards it takes, that it hands out no work, how it asks a

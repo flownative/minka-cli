@@ -587,7 +587,8 @@ func (s *Server) boardToCoordinate(r *http.Request, person *Person) *Board {
 // claimCoordinator claims, renews or relays the person's own entry on a
 // board, in the order of the controller: the board, a client, the session,
 // then the claim. Another session of the same person takes the entry over and
-// since starts anew; other people's entries are neither read nor touched, so
+// since starts anew, and the console of the person, where there is one, gets
+// a line about it; other people's entries are neither read nor touched, so
 // nothing is ever refused for them. Only then is an archived project refused,
 // where nothing can be written.
 func (s *Server) claimCoordinator(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -612,6 +613,10 @@ func (s *Server) claimCoordinator(w http.ResponseWriter, r *http.Request, person
 		return
 	}
 
+	// The entry before this claim counts whether or not it still holds: a
+	// session that claims after another one of the person lapsed takes over
+	// from it all the same.
+	before := board.Coordinators[person.ID]
 	own := s.coordinatorOf(board, person)
 	if own == nil || own.Session != *session {
 		if board.Coordinators == nil {
@@ -622,6 +627,9 @@ func (s *Server) claimCoordinator(w http.ResponseWriter, r *http.Request, person
 		own.LastSeenAt = s.now
 	}
 	s.openConsoleFor(board, person)
+	if before != nil && before.Session != *session {
+		s.noteTheTakeover(board, person, *session, before.Session)
+	}
 	writeJSON(w, http.StatusOK, s.claimResource(board, person))
 }
 

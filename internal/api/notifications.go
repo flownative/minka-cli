@@ -171,6 +171,9 @@ type CoordinatorClaim struct {
 	Coordinator
 	Columns     []ClaimedColumn `json:"columns"` // in board order
 	Conventions *Conventions    `json:"conventions"`
+	// Notes say who wrote the coordination notes last, nil before the first
+	// version, without a console and from a Minka that has no notes.
+	Notes *CoordinatorNotesSummary `json:"notes"`
 }
 
 // ClaimedColumn is a column as a claim names it, without its cards.

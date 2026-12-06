@@ -8,7 +8,9 @@
 // later claim replaces the note of an earlier one. A note names the token the
 // claim was made with, by a digest and never by the token, so that it stands
 // for that token alone whatever the account is called later. Beside the
-// session a note keeps a digest of the text mirrored last, so that a turn that
+// session a note keeps the name the session coordinates the board under, so
+// that the session can say who it is where Minka asks, and never says who
+// another session is. It keeps a digest of the text mirrored last, so that a turn that
 // ended without a new text does not mirror the previous one again, and the
 // identifier of a text on its way, so that sending it again is the same entry.
 package claimnote
@@ -36,6 +38,10 @@ type File struct {
 // Note is the session that claimed a board last, and what was mirrored for it.
 type Note struct {
 	Session string `json:"session"`
+
+	// Name is the name the session coordinates the board under, as its claim
+	// sent it; empty in a note from before names were kept.
+	Name string `json:"name,omitempty"`
 
 	// Reader names the token the claim was made with, without the token.
 	Reader  string    `json:"reader"`
@@ -112,12 +118,27 @@ func Of(path, session string) ([]Claim, error) {
 	return claims, nil
 }
 
-// Keep notes that a session claimed a board for an account with the token
-// reader names, in place of whatever was noted for the account and the board
-// before. A claim renewed by the same session with the same token keeps what
+// For is the note of an account and a board, whichever session it names, and
+// whether there is one. It takes no lock: the file is only ever replaced
+// whole.
+func For(path, account, board string) (Note, bool, error) {
+	file, err := read(path)
+	if err != nil {
+		return Note{}, false, err
+	}
+	note := file.Accounts[account][board]
+	if note == nil {
+		return Note{}, false, nil
+	}
+	return *note, true, nil
+}
+
+// Keep notes that a session claimed a board for an account under a name and
+// with the token reader names, in place of whatever was noted for the account
+// and the board before. A claim renewed by the same session with the same token keeps what
 // was mirrored for it. A file that cannot be read is written anew: what it
 // held is lost either way.
-func Keep(ctx context.Context, path, account, board, session, reader string, now time.Time) error {
+func Keep(ctx context.Context, path, account, board, session, name, reader string, now time.Time) error {
 	return change(ctx, path, true, func(file *File) bool {
 		boards := file.Accounts[account]
 		if boards == nil {
@@ -125,10 +146,10 @@ func Keep(ctx context.Context, path, account, board, session, reader string, now
 			file.Accounts[account] = boards
 		}
 		if noted := boards[board]; noted != nil && noted.Session == session && noted.Reader == reader {
-			noted.NotedAt = now.UTC()
+			noted.Name, noted.NotedAt = name, now.UTC()
 			return true
 		}
-		boards[board] = &Note{Session: session, Reader: reader, NotedAt: now.UTC()}
+		boards[board] = &Note{Session: session, Name: name, Reader: reader, NotedAt: now.UTC()}
 		return true
 	})
 }

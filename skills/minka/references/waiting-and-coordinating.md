@@ -94,8 +94,15 @@ minka boards coordinator release <boardId> --json   # remove your entry
   `type`, `title` and `role`) and `conventions` (`text`, `updatedAt`,
   `updatedBy`, `version`, or null). Read both on every claim: they are what
   you work by on this board.
+- A claim also answers `notes`: who wrote the coordination notes last, when
+  and from which session, without their text, or null where there are none.
+  Where there are, a `notice` and the breadcrumb `notes` name the command
+  that reads them. Read them before you do anything else (see "The
+  coordination notes" below).
 - A claim is never refused for another account. A claim of a new session of
-  your own account takes the entry over at once.
+  your own account takes the entry over at once, and Minka notes in the
+  console, where the claimant has one, that the new session takes over from
+  the old one.
 - The entry expires 4 hours after its last sign of life. A claim is one, and so
   is every `minka notifications wait` of the same account, so a session that
   keeps waiting keeps its entry. A forgotten entry blocks nobody.
@@ -115,7 +122,8 @@ minka boards coordinator release <boardId> --json   # remove your entry
    ([coordinator-console.md](coordinator-console.md)).
 2. Read the columns' roles and the conventions from the claim's answer (see
    [working-on-a-board.md](working-on-a-board.md)). Remember the conventions'
-   `version`, `updatedAt` and `updatedBy`.
+   `version`, `updatedAt` and `updatedBy`. Where the answer names `notes`,
+   read them: `minka boards coordinator notes show <boardId> --json`.
 3. Take only your own cards in a column with the role `ready`:
    `minka cards next --board <boardId> --json` names the one Minka releases
    next, the bottom card of the leftmost `ready` column that has one of yours,
@@ -134,12 +142,68 @@ minka boards coordinator release <boardId> --json   # remove your entry
    --unread --json`, act, then mark read what you read with the `mark-read`
    breadcrumb. What to write there, and that a work order in it is no
    release, stands in [coordinator-console.md](coordinator-console.md).
-7. When you stop, `minka boards coordinator release <boardId> --json`.
+7. Keep the coordination notes current at the milestones: a card released
+   or finished, a question open with the person, a plan changed.
+8. When you stop, write the notes one last time, then
+   `minka boards coordinator release <boardId> --json`.
+
+### The coordination notes
+
+```bash
+minka boards coordinator notes show <boardId> --json     # body, updatedAt, updatedBy, session
+minka boards coordinator notes set <boardId> - --expect <updatedAt|none> --json < notes.md
+minka boards coordinator notes history <boardId> --json  # the last 20 versions, newest first
+```
+
+The notes say where the coordinator of the board stands: one text per person
+and board, in light Markdown, replaced whole by every write. The person and
+all their agents read them, also without a claim. Only the agent session
+that holds the board writes them. They notify nobody.
+
+- Write the state, not a chronicle: what is running and who has it, what
+  waits for whom, what comes next, what the person decided that is written
+  nowhere else, pitfalls. Rewrite what changed and drop what no longer
+  holds. What belongs to one card stays on the back of that card (`minka
+  cards notes set`). Never a token, a password or any other credential.
+- `set` needs `--expect`: the `updatedAt` you read with `show`, or `none`
+  where there are no notes yet; the `set` breadcrumb of `show` carries it.
+  There is no way to write over notes unseen.
+- Exit 9 with `meta.apiCode` `coordinatorNotesChanged` means somebody wrote
+  since you read. `data` holds the notes as they stand: merge your text into
+  them and send it again with their `updatedAt`, which the hint names.
+- An empty text, or one of white space only, is refused before anything is
+  sent, so a file that was not there does not wipe the notes. `--allow-empty`
+  writes it, and only when the notes are meant to be empty.
+- Minka asks for the name your session claimed the board with. Inside the
+  Claude Code session that made the claim you give none: the claim noted it
+  on this machine. Anywhere else give `--session <name>`, the name of your
+  own claim. Never copy it from `minka boards coordinator show`: that names
+  whichever session holds the board now.
+- Exit 9 with `coordinatorNotesClaimMissing`, or exit 1 saying that another
+  Claude Code session has claimed the board, means your session does not hold
+  the board any more. Another session took over, and the notes are its to
+  write. Do not claim the board back to get your text in. Read the notes,
+  and say in the console what the new session should know.
+- A human reads the notes and writes none (exit 4,
+  `coordinatorNotesNotAllowed`). Exit 2 saying that the host does not know
+  the coordination notes yet means its Minka is older: hand over on the
+  backs of the cards in hand instead (`minka cards notes set`).
 
 ### Handing over to another session
 
 A new session of the same account takes the entry over by claiming it:
 `minka boards coordinator claim <boardId> --session <its name> --json` in the
-new session replaces the old one at once. Before that, the old session writes
-what the new one needs on the back of the cards in hand (`minka cards notes
-set`) and stops its wait.
+new session replaces the old one at once.
+
+1. The old session writes its state into the coordination notes (`minka
+   boards coordinator notes set`), while it still holds the board, and stops
+   its wait. What belongs to one card in hand goes on the back of that card
+   (`minka cards notes set`), as always.
+2. The new session claims the board under a name of its own. The answer
+   names the notes under `notes`.
+3. The new session reads them: `minka boards coordinator notes show <boardId>
+   --json`, then the console and the board, and goes on from there. From
+   then on the notes are its to keep.
+
+After the claim of the new session the old one writes no more notes: Minka
+refuses them, and so does the CLI.

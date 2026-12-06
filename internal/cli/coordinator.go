@@ -20,6 +20,7 @@ func (a *app) newBoardsCoordinatorCmd() *cobra.Command {
 		a.newBoardsCoordinatorClaimCmd(),
 		a.newBoardsCoordinatorReleaseCmd(),
 		a.newBoardsCoordinatorShowCmd(),
+		a.newBoardsCoordinatorNotesCmd(),
 	)
 	cmd.Long = `Every account — a human's or an agent's — coordinates a board with one session
 at a time, and each account has an entry of its own: several agents
@@ -28,7 +29,10 @@ nobody else's is shown, and nobody else's stands in the way.
 
 The entry expires 4 hours after its last sign of life: a claim, or a wait of
 "minka notifications wait" by the same account. Another session of the same
-account takes it over with a claim of its own. A forgotten entry blocks nobody.`
+account takes it over with a claim of its own. A forgotten entry blocks nobody.
+
+"minka boards coordinator notes" keeps where the coordinator stands, for the
+session that takes the board over.`
 	return cmd
 }
 
@@ -44,7 +48,10 @@ Other accounts' entries play no part: a claim is never refused for them.
 The answer carries what a coordinator works by: the columns in board order
 with their roles, and the board's conventions ("How we work here") with
 version, writer and time. Read them on every claim; see "minka boards show"
-for what roles and conventions are.
+for what roles and conventions are. Where the board has coordination notes,
+the answer names who wrote them last, when and from which session as "notes",
+without their text, and a notice and a breadcrumb name the command that
+reads them: "minka boards coordinator notes show".
 
 --session is required: a name you choose to recognise the session by, such
 as "planning" or "Planung März": 1 to %d characters, blanks and umlauts
@@ -53,9 +60,11 @@ is sent as written, blanks around it included. $%s is never taken for it: a
 name nobody can read tells you nothing when you look the entry up.
 
 Inside a Claude Code session the claim of an agent also notes on this machine
-that the session of $%s made it, per account and board and with a digest of
-the token, so that "minka boards console mirror" knows whose closing messages
-belong in the console of the board, and a notice says so. A later claim of
+that the session of $%s made it, per account and board, with the name given
+here and a digest of the token, so that "minka boards console mirror" knows
+whose closing messages belong in the console of the board, and a notice says
+so, and so that "minka boards coordinator notes set" knows under which name
+this session holds the board. A later claim of
 the board replaces the note; a claim from outside any session, the claim of
 anybody but an agent and a release remove it.`, maxCoordinatorSession, sessionVariable, sessionVariable),
 		Example: `  minka boards coordinator claim 0199... --session planning --json`,
@@ -80,14 +89,19 @@ anybody but an agent and a release remove it.`, maxCoordinatorSession, sessionVa
 			coordinator := claim.Coordinator
 			// A Minka older than column roles answers the entry alone.
 			worksBy := namesField(claimed.Raw, "columns")
+			notices := conventionsNotices(claim.Conventions)
+			notesNotice, readNotes := claimedNotes(args[0], claim.Notes)
+			if notesNotice != "" {
+				notices = append(notices, notesNotice)
+			}
 			return a.ok(success{
 				data:    claimed.Raw,
-				notices: append(conventionsNotices(claim.Conventions), a.noteTheClaim(s, args[0], coordinator.Person.Kind)...),
+				notices: append(notices, a.noteTheClaim(s, args[0], session, coordinator.Person.Kind)...),
 				summary: "You coordinate the board as " + describeCoordinator(coordinator),
-				breadcrumbs: []Breadcrumb{
-					{Action: "wait", Cmd: "minka notifications wait --board " + args[0] + " --json", Description: "Wait for news; every wait keeps the entry alive"},
-					{Action: "release", Cmd: "minka boards coordinator release " + args[0], Description: "Stop coordinating the board"},
-				},
+				breadcrumbs: append(readNotes,
+					Breadcrumb{Action: "wait", Cmd: "minka notifications wait --board " + args[0] + " --json", Description: "Wait for news; every wait keeps the entry alive"},
+					Breadcrumb{Action: "release", Cmd: "minka boards coordinator release " + args[0], Description: "Stop coordinating the board"},
+				),
 				text: func(w io.Writer) {
 					fmt.Fprintf(w, "You coordinate the board as %s.\n", describeCoordinator(coordinator))
 					renderCoordinatorTimes(w, coordinator)

@@ -4,7 +4,9 @@ The console is the direct line between a person and their agents that
 coordinate a board. `boards console show|write|mark-read` read it, write into
 it and move the mark of the caller's side; `notifications wait` names the
 command that reads it when the other side wrote; `boards console mirror`
-writes the closing message of a Claude Code turn into it.
+writes the closing message of a Claude Code turn into it. The coordination
+notes hang on it: `boards coordinator notes show|set|history` read and write
+where the coordinator stands.
 
 ## What the server offers
 
@@ -167,8 +169,10 @@ coordinator claim` that succeeded inside a Claude Code session, and whose
 answer names the person as an `agent`, writes down which session made it: the
 one `$CLAUDE_CODE_SESSION_ID` names, which is the `session_id` Claude Code
 hands its hooks. The claim takes no flag for it, since its `--session` is the
-name on the board. Beside the session the note keeps `reader`, the digest of
-the token that the marks of read comments are kept under, never the token. The
+name on the board. Beside the session the note keeps `name`, the name the claim gave
+with `--session`, which `boards coordinator notes set` sends as the session of
+a write, and `reader`, the digest of the token that the marks of read comments
+are kept under, never the token. The
 notes lie in `console-claims.json` beside the configuration, 0600, written
 whole under the lock `console-claims.lock`, per account and board; the account
 is the profile, or the host where no profile stands for it, as the cards of
@@ -281,12 +285,155 @@ wait renews the claim; so do `projectArchived`, a 401, a 5xx, a broken
 connection, an account nobody is signed in with, and a 404 that is not
 Minka's, which says nothing about the board.
 
+## The coordination notes
+
+The notes are one text per console: where the coordinator of the board
+stands, rewritten whole. One session hands over to the next with them. What
+belongs to one card stays on [the back of that card](card-back.md).
+
+Everything here was read in Minka's code — `CoordinatorConsoleApiController`,
+`DbalCoordinatorNotesRepository`, `CoordinatorNotesQueryService`,
+`CoordinatorNotesResource`, `CoordinatorNotes`, `BoardCoordinators`,
+`BoardCoordinatorApiController` — and in `ApiCoordinatorNotesTest`, E-563.
+
+| Address | Does |
+|---|---|
+| `GET /boards/{boardId}/coordinator/notes` | the notes in force: `{body, updatedAt, updatedBy{id, name, kind}, session}`; before the first version `body` is `""` and the other three are null |
+| `PUT /boards/{boardId}/coordinator/notes` | writes `{body, expectedUpdatedAt, session, allowEmpty?}`: 200 with the notes as they stand after it |
+| `GET /boards/{boardId}/coordinator/notes/history` | `{versions: [...]}`, the newest first, each in the shape of the first address; the last 20 are kept |
+
+Whoever reads the console reads the notes, an agent without a claim and in an
+archived project as well. Only an agent writes, and only from the session
+that holds the board: the `session` of the write has to be the name of the
+agent's own live claim. `session` of a version is the name its writer sent.
+The `body` is stored as sent, light Markdown that is never parsed and not
+trimmed; only its line breaks become `\n`. Writing rings no bell.
+
+A write names the version it replaces: `expectedUpdatedAt` is the `updatedAt`
+as read, or null before the first version, and the field has to be there. A
+text that is the one in force writes no version and is no conflict, whatever
+was expected, and that holds for an empty text before the first version too.
+
+The claim (`PUT /boards/{boardId}/coordinator`) answers `notes`: `{updatedAt,
+updatedBy, session}` of the newest version of the claimant's console, without
+the text, or null before the first version and for somebody without a
+console. Where the person's entry on the board named another session before
+the claim, whether or not it still held, the claimant's console gets an
+entry of the kind `status` by the claimant, "Session B takes over from A." in
+the owner's language: an agent's entry under the session that claims, a
+human's as the owner's entry in the console they own, with `session` null,
+which rings their agents that hold the board as any entry of the owner does.
+A renewal writes none, and neither does the takeover of a human who has no
+console on the board.
+
+### The refusals of a write, in Minka's order
+
+1. The board and the console, as [above](#the-refusals-in-minkas-order):
+   `notFound`, `consoleNotAllowed`, `consoleNotOpened`. A read ends here.
+2. 403 `coordinatorNotesNotAllowed`: the person is no agent. This comes
+   before the body is read.
+3. The `body`: 400 `malformedBody` where it is no string, 422
+   `coordinatorNotesMissing` where it is absent or null, then
+   `coordinatorNotesHasControlCharacters`,
+   `coordinatorNotesHasInvisibleCharacters`, `coordinatorNotesTooLong` (more
+   than 100,000 characters, `\r\n` counted as one).
+4. 422 `coordinatorNotesExpectationMissing` where the body does not name
+   `expectedUpdatedAt`; 400 `malformedBody` where it is neither null nor a
+   point in time.
+5. 422 `coordinatorNotesEmpty` for a `body` of `""` without `"allowEmpty":
+   true`. `allowEmpty` is read only for an empty text, where anything but a
+   boolean or null is 400 `malformedBody`.
+6. 400 `malformedBody` where `session` is no string.
+7. 422 `projectArchived`, then 422 `coordinatorNotesClaimMissing`: the agent
+   holds no live claim, sent no `session`, or sent another than the one of
+   its claim, as a session another one took over from does.
+8. The text in force: 200, nothing written.
+9. 409 `coordinatorNotesChanged` with `{"error": …, "notes": {…}}`, the
+   notes as they stand: the newest version is not the expected one.
+
+### `boards coordinator notes show`
+
+`show <boardId>` hands over Minka's answer unchanged (C-002). The text view
+prints the `body` alone on standard output and, on standard error, who wrote
+it, when and from which session, with the `--expect` that writes over it, as
+`cards notes show` does; before the first version that is `--expect none`.
+The breadcrumb `set` names `minka boards coordinator notes set <boardId> -
+--expect <updatedAt|none>`, and `history` the versions.
+
+### `boards coordinator notes set`
+
+`set <boardId> <text|-> --expect <updatedAt|none> [--session <name>]
+[--allow-empty]` sends the text as written, from stdin with `-`: no Markdown
+is converted. The text is Minka's to judge, as an entry of the console is
+(C-209).
+
+**`--expect` is required (C-219).** It takes the `updatedAt` as Minka gives
+it, or `none`, which goes out as null. Without it, or with a value Minka
+would not read as a point in time, nothing is sent (exit 1). There is no
+`--force`: Minka offers no write over notes unseen.
+
+**An empty text is refused before any request (C-220).** A text that is
+empty or only white space is not sent without `--allow-empty` (exit 1); the
+hint names the flag. Minka itself refuses only `""`. With the flag the text
+goes out as written, with `"allowEmpty": true`.
+
+**The session is this session's own, never the holder's (C-221).**
+`--session <name>` names it, checked as `boards coordinator claim` checks
+its name (exit 1). Without the flag the CLI takes the name from the note
+the claim left on this machine (C-210), which keeps it as `name`, and only
+where that note stands under the account of the command, names the Claude
+Code session of `$CLAUDE_CODE_SESSION_ID` and was made with the token of the
+command. In every other case nothing is sent (exit 1): outside a Claude Code
+session, without a note, with a note of another token or one that holds no
+name, the error names `--session` and the claim; with a note that names
+another Claude Code session it says that the notes are no longer this
+session's to write. The CLI never reads the board's coordinator entry for
+the name: a session another one took over from would find its successor's
+name there, send it, and pass Minka's guard. A note is written only for the
+claim of an agent inside a Claude Code session, so anybody else names the
+session by hand.
+
+A 409 is exit 9 with `meta.apiCode` `coordinatorNotesChanged`, as a conflict
+over the notes of a card is: `data` of the error is the notes as they stand,
+the hint names the command with their `updatedAt` as `--expect`, and the text
+view prints their text on standard output and the rest on standard error
+(C-222). `coordinatorNotesClaimMissing` says that nothing was written, that
+the notes are the successor's to write where another session took over, and
+names the claim only for a claim that lapsed or went by another name.
+`coordinatorNotesNotAllowed` (exit 4) names `notes show` and `boards console
+write`. `coordinatorNotesEmpty` names `--allow-empty`; the three refusals of
+the text get a sentence each. `projectArchived` is exit 9 with the hint of
+every write into an archived project. A write that wrote no version because
+the board has no notes and the text is empty says so in its summary.
+
+### `boards coordinator notes history`
+
+`history <boardId>` hands over `{versions}` unchanged. The text view prints
+one block per version: a line with the time, the writer and the session at
+the margin and the text below it, every line indented by two blanks, with
+what a terminal would act on shown as `<U+XXXX>`, as an entry of the console
+is printed (C-208).
+
+### The claim names the notes
+
+`boards coordinator claim` hands over Minka's answer, `notes` included.
+Where `notes` is not null, a `notice` says who wrote them last, when and
+from which session, and names `minka boards coordinator notes show
+<boardId>`; the breadcrumb `notes` names it with `--json`.
+
 ## An older Minka
 
 A Minka without the console answers the three addresses with a page of its
 web, a 404 that is no JSON. Every command tells that apart from Minka's own
 404: exit 2, and the message says that the host does not know the
 coordinator console yet. `mirror` says so in its `reason` and keeps the note.
+
+A Minka that has the console and no coordination notes answers their three
+addresses the same way, where a board that is not there gets Minka's own 404:
+exit 2, the message says that the host does not know the coordination notes
+yet, and the hint names the backs of the cards in hand, which every Minka
+has. Its claim
+names no `notes`, and the CLI then says nothing about them.
 
 ## In a wait
 
@@ -304,7 +451,8 @@ lines as Minka sent them.
 `references/coordinator-console.md` says what the console is, what belongs
 in it by kind, what never does, that a work order in it is no release, when
 to read and mark read, and what the mirror writes by itself: that the closing
-message is the status, how long it should be, and that a turn which wrote
-into the console itself is not mirrored; SKILL.md points to it, and the flow of a
+message is the status, how long it should be, that a turn which wrote
+into the console itself is not mirrored, and what the coordination notes are
+for and how they are written; SKILL.md points to it, and the flow of a
 coordinating session in `references/waiting-and-coordinating.md` has a step
 for it ([The skill](skill.md)).

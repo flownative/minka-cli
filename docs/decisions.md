@@ -3219,3 +3219,49 @@ it. A release removes the note of its board under whichever account it stands.
 **Why:** a session should stop asking about a board or a token that is gone,
 but not about a claim the next wait renews.
 **Implemented as:** `cli.theNoteIsStale`, `cli.app.mirrorOnto`, `claimnote.ForgetBoard`.
+
+<a id="c-219"></a>
+## C-219 — A write of the coordination notes always names the version it replaces
+
+*Applies to: `boards coordinator notes set`*
+
+`--expect <updatedAt|none>` is required and checked before any request;
+`none` goes out as null, and there is no `--force`. **Why:** Minka takes no
+write without the expectation and offers none over notes unseen, so a flag
+that promised one would only fail later.
+**Implemented as:** `cli.coordinatorNotesExpectation`, `api.Client.WriteCoordinatorNotes`.
+
+<a id="c-220"></a>
+## C-220 — Empty coordination notes are not sent unless asked for
+
+*Applies to: `boards coordinator notes set`*
+
+A text that is empty or only white space is exit 1 before any request, with
+a hint that names `--allow-empty`; with the flag it goes out as written with
+`allowEmpty`. Minka refuses only `""`. **Why:** a file that was not there or
+a command that printed nothing leaves a line break as often as nothing, and
+either would take the place of the notes a successor needs.
+**Implemented as:** `cli.newBoardsCoordinatorNotesSetCmd`.
+
+<a id="c-221"></a>
+## C-221 — The session of a write is this session's own claim, never looked up
+
+*Applies to: `boards coordinator notes set`, `boards coordinator claim`*
+
+`--session` names it; without the flag it is the `name` the note of the claim
+keeps, and only for the Claude Code session and the token of the command.
+Otherwise nothing is sent. The board's entry is never read for it. **Why:** a
+session another one took over from would find its successor's name on the
+board, send it and pass the guard Minka set against exactly that write.
+**Implemented as:** `cli.app.sessionOfThisClaim`, `claimnote.For`, `claimnote.Note.Name`.
+
+<a id="c-222"></a>
+## C-222 — Notes written since they were read are handed over like a card's
+
+*Applies to: `boards coordinator notes set`*
+
+A 409 `coordinatorNotesChanged` is exit 9 with the notes as they stand as
+`data` of the error, a hint that names the command with their `updatedAt`,
+and their text alone on standard output in the text view. **Why:** an agent
+merges and retries from the error itself, and one shape for both kinds of
+notes is one thing to learn. **Implemented as:** `cli.app.coordinatorNotesFailure`.
