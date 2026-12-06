@@ -955,9 +955,18 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   account on "API-3 Abnahme": `show`, `history` and `set` answer
   `consoleNotOpened` with the hint of the console, a claim answers `"notes":
   null`, and `show` and `set` against the nil UUID answer Minka's `notFound`.
-  **Not checked live**: a read of notes that exist, a write, its conflict and
-  `coordinatorNotesClaimMissing`, the takeover entry — they need an agent
-  account that holds a claim, and the instance offers the CLI a human one.
+  As an agent of Robert's on "Test-Board" of the local project "Minka":
+  before the first claim `show` and `set` answer `consoleNotOpened`; after
+  it `show` gives the empty notes, a first write with `--expect none` and
+  the session of the claim's note is taken, `none` over notes that stand is
+  `coordinatorNotesChanged` with exit 9 and the notes as they stand, the
+  text in force with a stale time writes no version, a text from stdin is
+  kept with its line break, another session and a session after a release
+  get `coordinatorNotesClaimMissing`, a takeover answers the `notes` of the
+  claim and leaves one `status` entry in the owner's language, a renewal
+  none, and empty notes are written with `--allow-empty`. **Not checked
+  live**: `coordinatorNotesNotAllowed`, which needs a human who has a
+  console on the board, and the takeover entry of such a human.
   Minka's contract names `coordinatorNotesTooLong` before the control and
   the invisible characters; its code refuses those two first, and the fake
   follows the code. **The fake does not mirror**: the owner's language of
