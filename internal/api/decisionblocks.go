@@ -11,7 +11,7 @@ type DecisionBlock struct {
 	StatusID    *string                 `json:"statusId"`
 	DecidedInID *string                 `json:"decidedInId"` // the event the decisions were taken in
 	AppliesToID *string                 `json:"appliesToId"` // the event or card they apply to
-	Tool        *DecisionsToolReference `json:"tool"`        // nil where the reader sees no such tool in the project
+	Tool        *DecisionsToolReference `json:"tool"`        // nil where the reader sees no such tool in the area
 	Summary     string                  `json:"summary"`     // the tool and every filter by name, in English
 	// Frozen says the rows are the copies made when the document was
 	// locked; each may then say what changed since in Today.

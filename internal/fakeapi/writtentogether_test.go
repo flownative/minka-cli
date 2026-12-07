@@ -11,7 +11,7 @@ import (
 // navigation sent with it stays unwritten. The refusal comes after the title,
 // the archive and the lock, and after the text that stands already.
 func TestATitleWaitsWhileTheDocumentIsWrittenTogether(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	document := f.DocumentInFolder
 	path := "/api/v1/documents/" + document.ID
@@ -68,7 +68,7 @@ func TestATitleWaitsWhileTheDocumentIsWrittenTogether(t *testing.T) {
 // A restored version writes its text past the co-editing and ends it. One that
 // says what the document says writes nothing and leaves it standing.
 func TestARestoredVersionEndsTheCoEditingOnlyWhereItWrites(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	document := f.DocumentInFolder
 	path := "/api/v1/documents/" + document.ID
 	if got, _ := answerTo(t, s, f.Token, http.MethodPatch, path, `{"title":"Second"}`); got != "200" {
@@ -88,7 +88,7 @@ func TestARestoredVersionEndsTheCoEditingOnlyWhereItWrites(t *testing.T) {
 
 // A lock writes past the co-editing on the page and ends it.
 func TestALockEndsTheCoEditing(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.CoEditDocument(f.DocumentInFolder.ID)
 	s.LockDocument(f.DocumentInFolder.ID)
 	if f.DocumentInFolder.CoEditing != nil {
@@ -100,7 +100,7 @@ func TestALockEndsTheCoEditing(t *testing.T) {
 // new title it waits while the document is written together, guarded or not,
 // and ends nothing. A different body is not held back and ends it.
 func TestATitleWithTheTextThatStandsWaitsWhileWrittenTogether(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	document := f.DocumentInFolder
 	path := "/api/v1/documents/" + document.ID
@@ -140,7 +140,7 @@ func TestATitleWithTheTextThatStandsWaitsWhileWrittenTogether(t *testing.T) {
 // A step on the page holds a title back for a while. One never saved holds it
 // back however long nobody types, until a different text ends the co-editing.
 func TestAStepNeverSavedHoldsTheTitleBackUntilTheTextChanges(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	document := f.DocumentInFolder
 	path := "/api/v1/documents/" + document.ID

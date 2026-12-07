@@ -164,7 +164,7 @@ func TestAClaimShowsTheRolesAndTheConventions(t *testing.T) {
 func TestAWaitForTheBoardKeepsTheLineAboutItsConventions(t *testing.T) {
 	e := newAgentEnv(t)
 	e.aLineArrivesInTheWait(&fakeapi.Notification{
-		PersonID: e.fixture.Agent.ID, Occasion: "board.conventionsChanged", ActorID: e.fixture.Bruno.ID, ProjectID: e.fixture.Project.ID,
+		PersonID: e.fixture.Agent.ID, Occasion: "board.conventionsChanged", ActorID: e.fixture.Bruno.ID, AreaID: e.fixture.Area.ID,
 		SubjectType: "board", SubjectID: e.fixture.Board.ID, SubjectTitle: e.fixture.Board.Title,
 		Summary: "“How we work here” changed on " + e.fixture.Board.Title,
 	})
@@ -176,7 +176,7 @@ func TestAWaitForTheBoardKeepsTheLineAboutItsConventions(t *testing.T) {
 	}
 
 	e.aLineArrivesInTheWait(&fakeapi.Notification{
-		PersonID: e.fixture.Agent.ID, Occasion: "board.conventionsChanged", ProjectID: e.fixture.Project.ID,
+		PersonID: e.fixture.Agent.ID, Occasion: "board.conventionsChanged", AreaID: e.fixture.Area.ID,
 		SubjectType: "board", SubjectID: e.fixture.Board.ID, SubjectTitle: e.fixture.Board.Title, Summary: "changed again",
 	}, e.aMoveFor(e.fixture.Agent, e.fixture.CardInDoing))
 	env, r := e.runWaitJSON(nil, "--board", e.fixture.Board.ID, "--column", "Doing")
@@ -186,7 +186,7 @@ func TestAWaitForTheBoardKeepsTheLineAboutItsConventions(t *testing.T) {
 	}
 
 	e.aLineArrivesInTheWait(&fakeapi.Notification{
-		PersonID: e.fixture.Agent.ID, Occasion: "board.conventionsChanged", ProjectID: e.fixture.Project.ID,
+		PersonID: e.fixture.Agent.ID, Occasion: "board.conventionsChanged", AreaID: e.fixture.Area.ID,
 		SubjectType: "board", SubjectID: e.fixture.Board.ID, SubjectTitle: e.fixture.Board.Title, Summary: "and again",
 	})
 	env, r = e.runWaitJSON(nil, "--board", e.fixture.Board.ID)

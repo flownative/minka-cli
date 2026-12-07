@@ -44,14 +44,14 @@ var decisionNames = []string{"decisionId", "--supersedes", "--revokes"}
 // decisionRoles are the roles a status goes by, as Minka spells them.
 var decisionRoles = []string{"draft", "proposed", "deferred", "holds", "done", "superseded", "revoked", "rejected"}
 
-const decisionNotFoundHint = "There is no such decision, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you: a client never meets a draft."
+const decisionNotFoundHint = "There is no such decision, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you: a client never meets a draft."
 
-const decisionsToolNotFoundHint = "There is no such Decisions tool, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. The tools of a project: minka decisions tools <projectId>"
+const decisionsToolNotFoundHint = "There is no such Decisions tool, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. The tools of an area: minka decisions tools <areaId>"
 
 const decisionStatusHelp = `A status is named by its ID or by its role, in any case: draft, proposed,
 deferred, holds, done, superseded, revoked or rejected. A status the team added has no
 role and is named by its ID; "decisions statuses <toolId>" lists them all. A
-client of the project is never offered draft.`
+client of the area is never offered draft.`
 
 const decisionBodyHelp = `The body is what more is written down beside the sentence and the reason:
 Markdown by default, sent as HTML the way a description is, - to read it from
@@ -66,9 +66,9 @@ decision in force to done, and --review-on the day Minka reminds those who
 follow it to look at it again, each YYYY-MM-DD.
 
 --decided-by names one of who decided and can be given more than once, in the
-order they are to stand: an ID or "me" names a member of the project, and
+order they are to stand: an ID or "me" names a member of the area, and
 anything else is a name given freely, such as "Board", which is linked to
-nobody. --event is the ID of an event of the project's calendars the decision
+nobody. --event is the ID of an event of the area's calendars the decision
 was taken in; without --decided-on the decision takes its day, unless it
 repeats. --votes is one line such as "5 : 1".
 
@@ -83,7 +83,7 @@ any case and also under a former prefix of its tool; a short identifier is
 looked up first, and the command goes on with the ID.`
 
 const decisionAudienceHelp = `--audience says whom the decision reaches once it is proposed or in force:
-"everybody" in the project, which Minka takes where --audience is not given,
+"everybody" in the area, which Minka takes where --audience is not given,
 "chosen" with one --notify per person, who then follow it, or "nobody". It
 takes effect only where the decision comes into a status of role proposed or
 holds: a new decision proposed or in force, or a change that moves it there
@@ -94,8 +94,8 @@ refuses names under any other audience with notifyIdsWithoutChosenAudience
 and "chosen" without a name with notifyIdsMissing; this command sends what it
 is given and leaves the rule to Minka.
 ` + personHelp + ` A name or an e-mail address
-is looked up among the members of the project. Somebody chosen who is a client
-of the project, or an agent working for one, has to be shown the decision, or
+is looked up among the members of the area. Somebody chosen who is a client
+of the area, or an agent working for one, has to be shown the decision, or
 Minka refuses with personCannotSeeIt.`
 
 const decisionEarlierHelp = `The earlier decision moves into the status of role superseded or revoked
@@ -128,12 +128,12 @@ func (a *app) newDecisionsCmd() *cobra.Command {
 
 func (a *app) newDecisionsToolsCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "tools <projectId>",
-		Short: "List the Decisions tools of a project",
-		Long: `Lists the Decisions tools of a project that are in use, in the order of the
-project page. A tool no longer in use is not listed and is still read and
+		Use:   "tools <areaId>",
+		Short: "List the Decisions tools of an area",
+		Long: `Lists the Decisions tools of an area that are in use, in the order of the
+area page. A tool no longer in use is not listed and is still read and
 written at its own ID. Its decisions are read with "decisions list <toolId>".`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -231,7 +231,7 @@ Every status is listed unless --status names one. The flag --holds is short
 for "--status holds", the decisions in force. ` + decisionStatusHelp + `
 
 --label narrows to the decisions that carry a label, by its ID or its name; a
-name is looked up among the labels of the project.
+name is looked up among the labels of the area.
 
 --applies-to-card and --applies-to-event narrow to the decisions that apply
 to that card or event.
@@ -334,7 +334,7 @@ set its status and when, an agent or Minka marked as such, and gives the
 decision's short address, or its page where it has none.
 
 A decision in the archive is shown as well and says so: it is read, and not
-changed. A client of the project meets only a decision shown to clients, and
+changed. A client of the area meets only a decision shown to clients, and
 never a draft.
 
 ` + decisionNameHelp,
@@ -401,7 +401,7 @@ func (f *decisionFlags) register(cmd *cobra.Command, editing, earlier bool) {
 		flags.StringVar(&f.revokes, "revokes", "", "Earlier decision this one lifts: its ID or short identifier")
 	}
 	if !editing {
-		flags.BoolVar(&f.visibleToClients, "visible-to-clients", false, "Show the decision to the clients of the project")
+		flags.BoolVar(&f.visibleToClients, "visible-to-clients", false, "Show the decision to the clients of the area")
 		return
 	}
 	flags.BoolVar(&f.noReason, "no-reason", false, "Take the reason off")
@@ -465,13 +465,13 @@ func checkDecisionAudience(cmd *cobra.Command, audience string) error {
 
 // audienceInput puts the audience and the people to tell into a write where
 // their flags are given; a name is looked up among the members of the
-// project, which is read only then.
-func (a *app) audienceInput(cmd *cobra.Command, s *session, input api.DecisionInput, audience string, notify []string, project func() (string, error)) error {
+// area, which is read only then.
+func (a *app) audienceInput(cmd *cobra.Command, s *session, input api.DecisionInput, audience string, notify []string, area func() (string, error)) error {
 	if cmd.Flags().Changed("audience") {
 		input["audience"] = audience
 	}
 	if cmd.Flags().Changed("notify") {
-		ids, err := a.peopleOfATool(s, project, notify)
+		ids, err := a.peopleOfATool(s, area, notify)
 		if err != nil {
 			return err
 		}
@@ -483,8 +483,8 @@ func (a *app) audienceInput(cmd *cobra.Command, s *session, input api.DecisionIn
 // input is the request the flags make: a field for every flag given, null
 // for every one cleared. The body is converted here, "me", the people to tell
 // and the short identifier of a card or an earlier decision are looked up;
-// project names the project whose members are told.
-func (f *decisionFlags) input(cmd *cobra.Command, a *app, s *session, project func() (string, error)) (api.DecisionInput, []string, error) {
+// area names the area whose members are told.
+func (f *decisionFlags) input(cmd *cobra.Command, a *app, s *session, area func() (string, error)) (api.DecisionInput, []string, error) {
 	input := api.DecisionInput{}
 	var notices []string
 	changed := cmd.Flags().Changed
@@ -546,7 +546,7 @@ func (f *decisionFlags) input(cmd *cobra.Command, a *app, s *session, project fu
 	if f.visibleToClients {
 		input["visibleToClients"] = true
 	}
-	if err := a.audienceInput(cmd, s, input, f.audience, f.notify, project); err != nil {
+	if err := a.audienceInput(cmd, s, input, f.audience, f.notify, area); err != nil {
 		return nil, nil, err
 	}
 	return input, notices, nil
@@ -626,14 +626,14 @@ func (a *app) newDecisionsCreateCmd() *cobra.Command {
 or its short identifier. ` + decisionEarlierHelp + ` decisions supersede and
 decisions revoke do the same with the earlier decision named first.
 
---visible-to-clients shows the decision to the clients of the project, where
-the project works with them; what a client writes down is shown to clients
+--visible-to-clients shows the decision to the clients of the area, where
+the area works with them; what a client writes down is shown to clients
 anyway.
 
---label puts a label of the project on the decision and can be given more than
-once: its ID or its name, looked up among the labels of the project the way
+--label puts a label of the area on the decision and can be given more than
+once: its ID or its name, looked up among the labels of the area the way
 Minka compares names, case and spacing aside. Each is looked up before anything
-is written: one the project does not have exits 2 (not_found), and two of one
+is written: one the area does not have exits 2 (not_found), and two of one
 scope, such as "Priority::High" and "Priority::Low", exit 9 (validation), since
 a decision takes one label of each scope. One decision is written down first
 and takes its labels right after, one request each; should one of those fail,
@@ -719,12 +719,12 @@ is the list of the decisions written.
 			if err != nil {
 				return err
 			}
-			project := s.projectOfADecisionsTool(a.ctx, toolID)
-			input, notices, err := f.input(cmd, a, s, project)
+			area := s.areaOfADecisionsTool(a.ctx, toolID)
+			input, notices, err := f.input(cmd, a, s, area)
 			if err != nil {
 				return err
 			}
-			labelled, err := a.labelsForNewDecisions(s, project, labels)
+			labelled, err := a.labelsForNewDecisions(s, area, labels)
 			if err != nil {
 				return err
 			}
@@ -738,7 +738,7 @@ is the list of the decisions written.
 	f.register(cmd, false, true)
 	cmd.Flags().StringVar(&toolID, "tool", "", "ID of the Decisions tool the decision goes into")
 	cmd.Flags().StringVar(&titlesFrom, "titles-from", "", "File with one sentence per line, each sent as typed, - for stdin")
-	cmd.Flags().StringArrayVar(&labels, "label", nil, "Label of the project to put on: its ID or its name (repeatable)")
+	cmd.Flags().StringArrayVar(&labels, "label", nil, "Label of the area to put on: its ID or its name (repeatable)")
 	cmd.Flags().StringVar(&from, "from", "", "File with a JSON list of decisions to write, - for stdin")
 	return cmd
 }
@@ -799,10 +799,10 @@ func (a *app) decisionTitlesGiven(cmd *cobra.Command, titles []string, titlesFro
 	return given, nil
 }
 
-// projectOfADecisionsTool is the project of the tool, read once and only
+// areaOfADecisionsTool is the area of the tool, read once and only
 // when asked for.
-func (s *session) projectOfADecisionsTool(ctx context.Context, toolID string) func() (string, error) {
-	var projectID string
+func (s *session) areaOfADecisionsTool(ctx context.Context, toolID string) func() (string, error) {
+	var areaID string
 	var refusal error
 	read := false
 	return func() (string, error) {
@@ -812,26 +812,26 @@ func (s *session) projectOfADecisionsTool(ctx context.Context, toolID string) fu
 			if err != nil {
 				refusal = toolRefusal(s, err, decisionsToolNotFoundHint)
 			} else {
-				projectID = tool.Value.ProjectID
+				areaID = tool.Value.AreaID
 			}
 		}
-		return projectID, refusal
+		return areaID, refusal
 	}
 }
 
-// labelsForNewDecisions are the labels of the project named, each once. An
-// ID and a name alike are looked up among the project's labels before
+// labelsForNewDecisions are the labels of the area named, each once. An
+// ID and a name alike are looked up among the area's labels before
 // anything is written, so that no decision is written down without the
 // labels it was given: a single one takes them only after it is written.
-func (a *app) labelsForNewDecisions(s *session, project func() (string, error), values []string) ([]api.Label, error) {
+func (a *app) labelsForNewDecisions(s *session, area func() (string, error), values []string) ([]api.Label, error) {
 	if len(values) == 0 {
 		return nil, nil
 	}
-	projectID, err := project()
+	areaID, err := area()
 	if err != nil {
 		return nil, err
 	}
-	listed, err := s.client.Labels(a.ctx, api.LabelPlace{Kind: "projects", ID: projectID})
+	listed, err := s.client.Labels(a.ctx, api.LabelPlace{Kind: "areas", ID: areaID})
 	if err != nil {
 		return nil, labelRefusal(s, err)
 	}
@@ -846,8 +846,8 @@ func (a *app) labelsForNewDecisions(s *session, project func() (string, error), 
 		})
 		if index < 0 {
 			return nil, &Error{Code: CodeNotFound,
-				Message: fmt.Sprintf("project %s has no label %q", projectID, value),
-				Hint:    "A decision takes the labels of its project. List them with: minka labels list --project " + projectID}
+				Message: fmt.Sprintf("area %s has no label %q", areaID, value),
+				Hint:    "A decision takes the labels of its area. List them with: minka labels list --area " + areaID}
 		}
 		label := listed.Value[index]
 		if slices.ContainsFunc(chosen, func(other api.Label) bool { return other.ID == label.ID }) {
@@ -1204,7 +1204,7 @@ it stands in now, and a notice says so where it did not move.
 			if err != nil {
 				return err
 			}
-			input, notices, err := f.input(cmd, a, s, func() (string, error) { return earlier.Value.ProjectID, nil })
+			input, notices, err := f.input(cmd, a, s, func() (string, error) { return earlier.Value.AreaID, nil })
 			if err != nil {
 				return err
 			}
@@ -1324,7 +1324,7 @@ know.`,
 			if err != nil {
 				return err
 			}
-			input, notices, err := f.input(cmd, a, s, projectOf(current))
+			input, notices, err := f.input(cmd, a, s, areaOf(current))
 			if err != nil {
 				return err
 			}
@@ -1333,7 +1333,7 @@ know.`,
 				if err != nil {
 					return err
 				}
-				dropped, err := a.guardOverFiles(s, current.Value.ProjectID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.BodySource, current.Value.Body), body, dropAttachments,
+				dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.BodySource, current.Value.Body), body, dropAttachments,
 					"the decision has %s, and the new body would drop them",
 					"Change the bodySource from decisions show --json and send it back with --body-format html, or give --drop-attachments.")
 				if err != nil {
@@ -1390,7 +1390,7 @@ Minka answers with exit 9 (validation) and meta.apiCode decisionArchived.
 				return err
 			}
 			input := api.DecisionInput{"status": statusValue(args[1])}
-			if err := a.audienceInput(cmd, s, input, audience, notify, projectOf(current)); err != nil {
+			if err := a.audienceInput(cmd, s, input, audience, notify, areaOf(current)); err != nil {
 				return err
 			}
 			decision, err := s.client.UpdateDecision(a.ctx, args[0], input)
@@ -1442,14 +1442,14 @@ func (s *session) decisionOnce(ctx context.Context, value *string) (func() (api.
 	}, nil
 }
 
-// projectOf is the project of the decision a read gives.
-func projectOf(decision func() (api.Result[api.Decision], error)) func() (string, error) {
+// areaOf is the area of the decision a read gives.
+func areaOf(decision func() (api.Result[api.Decision], error)) func() (string, error) {
 	return func() (string, error) {
 		read, err := decision()
 		if err != nil {
 			return "", err
 		}
-		return read.Value.ProjectID, nil
+		return read.Value.AreaID, nil
 	}
 }
 
@@ -1469,7 +1469,7 @@ func (s *session) readDecision(ctx context.Context, value string) (api.Result[ap
 		e := decisionRefusal(s, err)
 		if e.Code == CodeNotFound {
 			e.Message = "no decision you can see goes by " + identifier
-			e.Hint = "It does not exist, its tool has not numbered it yet, it is in the trash or in a project you are not a member of, or you are a client of the project and it is not shown to you: a client never meets a draft. The ID of a decision always works; minka decisions list <toolId> gives both."
+			e.Hint = "It does not exist, its tool has not numbered it yet, it is in the trash or in an area you are not a member of, or you are a client of the area and it is not shown to you: a client never meets a draft. The ID of a decision always works; minka decisions list <toolId> gives both."
 		}
 		return decision, e
 	}
@@ -1500,7 +1500,7 @@ func (a *app) newDecisionsDeleteCmd() *cobra.Command {
 		Aliases: []string{"trash"},
 		Short:   "Move a decision to the trash",
 		Long: `Moves a decision to the trash, from the list or from the archive. A client of
-the project removes only a decision of their own; another exits 2
+the area removes only a decision of their own; another exits 2
 (not_found).
 
 A decision in the trash reads like one that never existed: showing, changing
@@ -1543,7 +1543,7 @@ func (a *app) decisionLabelsTarget() itemLabelsTarget {
 }
 
 // labelOfADecisionsTool is the ID of a label named for a list: an ID as it
-// is, a name looked up among the labels of the tool's project, which the
+// is, a name looked up among the labels of the tool's area, which the
 // filter of the list does not read.
 func (a *app) labelOfADecisionsTool(s *session, toolID, value string) (string, error) {
 	if id, isID := asID(value); isID {
@@ -1553,7 +1553,7 @@ func (a *app) labelOfADecisionsTool(s *session, toolID, value string) (string, e
 	if err != nil {
 		return "", toolRefusal(s, err, decisionsToolNotFoundHint)
 	}
-	labels, err := s.client.Labels(a.ctx, api.LabelPlace{Kind: "projects", ID: tool.Value.ProjectID})
+	labels, err := s.client.Labels(a.ctx, api.LabelPlace{Kind: "areas", ID: tool.Value.AreaID})
 	if err != nil {
 		return "", labelRefusal(s, err)
 	}
@@ -1563,12 +1563,12 @@ func (a *app) labelOfADecisionsTool(s *session, toolID, value string) (string, e
 		}
 	}
 	return "", &Error{Code: CodeNotFound,
-		Message: fmt.Sprintf("project %s has no label %q", tool.Value.ProjectID, value),
-		Hint:    "A decision takes the labels of its project. List them with: minka labels list --project " + tool.Value.ProjectID}
+		Message: fmt.Sprintf("area %s has no label %q", tool.Value.AreaID, value),
+		Hint:    "A decision takes the labels of its area. List them with: minka labels list --area " + tool.Value.AreaID}
 }
 
 func (a *app) newDecisionsVersionsCmd() *cobra.Command {
-	const notFound = "There is no such decision or version, the decision belongs to a project you are not a member of, or you are a client of the project: the versions are the team's alone, also of a decision shown to clients."
+	const notFound = "There is no such decision or version, the decision belongs to an area you are not a member of, or you are a client of the area: the versions are the team's alone, also of a decision shown to clients."
 	list := &cobra.Command{
 		Use:   "list <decisionId>",
 		Short: "List the versions of a decision, oldest first",
@@ -1577,7 +1577,7 @@ when. The newest is current, which is what decisions show gives. A version
 keeps the sentence, the reason, the body, the day, who decided, the event and
 the votes; a change of the status or of the earlier decision makes none.
 
-The versions are the team's alone: a client of the project gets exit 2
+The versions are the team's alone: a client of the area gets exit 2
 (not_found), even for a decision shown to clients.`,
 		Args: requireArgs("decisionId"),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -1834,7 +1834,7 @@ not there, or that you are not shown, exits 2 (not_found).`,
 }
 
 // decisionComments are the comments under a decision. Only the archive of
-// its project closes a decision to them.
+// its area closes a decision to them.
 var decisionComments = commentedKind{
 	parent: "decisions", noun: "decision", aNoun: "a decision", arg: "decisionId", kind: api.CommentedDecision,
 	read: func(a *app, s *session, id string) (commentedItem, error) {
@@ -1842,7 +1842,7 @@ var decisionComments = commentedKind{
 		if err != nil {
 			return commentedItem{}, err
 		}
-		return commentedItem{projectID: decision.Value.ProjectID, closed: closedIf(false), comments: decision.Value.Comments}, nil
+		return commentedItem{areaID: decision.Value.AreaID, closed: closedIf(false), comments: decision.Value.Comments}, nil
 	},
 	refusal: func(s *session, err error, _ string) *Error { return decisionRefusal(s, err) },
 	resolve: func(a *app, s *session, id *string) error { return s.resolveDecision(a.ctx, id) },
@@ -1888,11 +1888,11 @@ func decisionRefusal(s *session, err error) *Error {
 	case apiCodeDecisionEarlierUnknown:
 		e.Hint = "The earlier decision is one of the same tool you see, out of the archive and the trash, and none that comes after this one. The decisions of the tool: minka decisions list <toolId>"
 	case apiCodeDecisionEventUnknown:
-		e.Hint = "The event a decision was taken in is one of its project's calendars that you see. The events: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
+		e.Hint = "The event a decision was taken in is one of its area's calendars that you see. The events: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
 	case apiCodeDecisionAppliesToUnknown:
-		e.Hint = "A decision applies to an event of its project or a card you see, out of the trash."
+		e.Hint = "A decision applies to an event of its area or a card you see, out of the trash."
 	case apiCodeDecisionLabelUnknown:
-		e.Hint = "A label is named by its ID or by the name of a label of the project. The labels: minka labels list --project <projectId>"
+		e.Hint = "A label is named by its ID or by the name of a label of the area. The labels: minka labels list --area <areaId>"
 	case apiCodeDecisionArchived:
 		e.Hint = "The decision lies in the archive of its tool. It can be read; it comes back out of the archive in Minka on the web only."
 	case apiCodeDecisionTitleMissing:
@@ -1902,17 +1902,17 @@ func decisionRefusal(s *session, err error) *Error {
 	case apiCodeDecisionsTooMany:
 		e.Hint = "At most 100 decisions are written down at once. Split the sentences and write each part down on its own."
 	case apiCodeLabelsShareAScope:
-		e.Hint = "A decision takes one label of each scope, the part before \"::\": give only one of them. The labels: minka labels list --project <projectId>"
+		e.Hint = "A decision takes one label of each scope, the part before \"::\": give only one of them. The labels: minka labels list --area <areaId>"
 	case apiCodeLabelUnknown:
-		e.Hint = "A decision takes the labels of its project. The labels: minka labels list --project <projectId>"
-	case apiCodePersonNotAProjectMember:
-		e.Hint = "Somebody named with --decided-by or --notify is not a member of the project. The members: minka people list <projectId>. Anybody else who decided is named by a name given freely, which is no ID, and is told nothing."
+		e.Hint = "A decision takes the labels of its area. The labels: minka labels list --area <areaId>"
+	case apiCodePersonNotAnAreaMember:
+		e.Hint = "Somebody named with --decided-by or --notify is not a member of the area. The members: minka people list <areaId>. Anybody else who decided is named by a name given freely, which is no ID, and is told nothing."
 	case apiCodeNotifyIDsMissing, apiCodeNotifyIDsWithoutChosenAudience:
 		e.Hint, _ = audienceHint(e.APICode)
 	case apiCodeDecisionAudienceUnknown:
 		e.Hint = "A decision reaches everybody, chosen with one --notify per person, or nobody."
 	case apiCodePersonCannotSeeIt:
-		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --notify is a client of the project, or an agent working for one, and the decision is not shown to clients. Name somebody else, or write a new decision down with --visible-to-clients."
+		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --notify is a client of the area, or an agent working for one, and the decision is not shown to clients. Name somebody else, or write a new decision down with --visible-to-clients."
 	case apiCodeEntryAddressMalformed:
 		e.Hint = `An entry is the address of a page of this Minka, a "#" card name such as #MNK-1A, or, in the history, a web address with --description.`
 	case apiCodeEntryTargetUnknown:
@@ -2005,7 +2005,7 @@ func renderDecision(w io.Writer, d api.Decision) {
 	if d.ShortID != nil {
 		fmt.Fprintf(w, "Short ID: %s\n", *d.ShortID)
 	}
-	fmt.Fprintf(w, "Decision: %s\nTool: %s (%s)\nProject: %s\n", d.ID, d.Tool.Title, d.ToolID, d.ProjectID)
+	fmt.Fprintf(w, "Decision: %s\nTool: %s (%s)\nArea: %s\n", d.ID, d.Tool.Title, d.ToolID, d.AreaID)
 	status := d.Status.Name
 	if d.Status.Role != nil && *d.Status.Role != "" {
 		status += " (" + *d.Status.Role + ")"

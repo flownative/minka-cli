@@ -16,7 +16,9 @@ Text on a terminal, JSON otherwise.
 
 `data` is the resource of the API, passed through raw — not assembled anew. A
 field the API gains reaches every client this way, without the CLI knowing it
-(C-002).
+(C-002). The one thing the CLI adds is the name of the area: where a Minka
+names it as `projectId` or `project` alone, `areaId` and `area` stand in
+front of them ([Areas](areas.md), C-225).
 
 The text view prints what holds of the thing it shows, which is not always the
 same set of lines: where a line would name a place something does not have, it
@@ -63,7 +65,10 @@ line and the field off; `doctor` reports the state either way.
 
 `{ok: false, error, code, retryable, hint, meta: {apiCode, httpStatus,
 reference}, data, notice}`. `meta.apiCode` is the case code of Minka
-(`cardTitleTooLong`), `code` the class, `hint` the next step. `meta` is there
+(`cardTitleTooLong`), `code` the class, `hint` the next step. A code that
+names an area is given in that spelling on every Minka, `areaArchived` also
+where the server said `projectArchived` ([Areas](areas.md), C-226).
+`meta` is there
 when a server answered, and where the CLI refuses beforehand what Minka would
 refuse, with Minka's code and `httpStatus` 0 (`cardNotesTooLong`,
 `labelsShareAScope`). `meta.reference` is there when Minka answered a server
@@ -142,13 +147,13 @@ a text given as an argument goes as typed (C-152).
 
 Where one address names two different things, a flag names the circle instead
 of putting two kinds of ID in the same position: `uploads create <file>
---project <id> | --conversation <id>` (C-010).
+--area <id> | --conversation <id>` (C-010).
 
 What the API offers under the same ID gets no second set of commands: the ID
 of a private conversation goes to `messages …` and `chats mark-read` (C-009).
 
 A thing read by its ID alone is shown by `show` in its own group (`chats show
 <chatId>`). A tool has no group of its own: one tool is `<group> tool
-<toolId>`, beside `<group> tools <projectId>` for the tools of a project
+<toolId>`, beside `<group> tools <areaId>` for the tools of an area
 (`todolists tool`, `posts tool`, `docs tool`, `checkins tool`, `events tool`,
 C-120).

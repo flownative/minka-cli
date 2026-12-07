@@ -14,10 +14,10 @@ import (
 
 // settingUp and listingTools say what a host cannot do whose Minka answers a
 // 404 that is no answer of its API: it has no address for it, whatever the
-// project.
+// area.
 const (
-	settingUp    = "set up projects, their members and their tools"
-	listingTools = "list the tools of a project"
+	settingUp    = "set up areas, their members and their tools"
+	listingTools = "list the tools of an area"
 )
 
 func olderMinkaHint(cannot string) string {
@@ -25,35 +25,35 @@ func olderMinkaHint(cannot string) string {
 }
 
 const (
-	peopleAddNotFoundHint    = "The project does not exist, you are not a member, or you work with it as a client: only its team adds people. Your projects: minka projects list"
-	peopleRemoveNotFoundHint = "The project does not exist or you are not a member, the person is not in it, or you work with it as a client and named somebody else: a client can only take themselves out. Its people: minka people list <projectId>"
-	toolsListNotFoundHint    = "The project does not exist or you are not a member of it. Your projects: minka projects list"
-	toolNotFoundHint         = "The project does not exist, you are not a member, or you work with it as a client: only its team changes its tools. Or the tool is not among those the project lists: it is in the trash or out of use. Its tools: minka tools list <projectId>"
+	peopleAddNotFoundHint    = "The area does not exist, you are not a member, or you work with it as a client: only its team adds people. Your areas: minka areas list"
+	peopleRemoveNotFoundHint = "The area does not exist or you are not a member, the person is not in it, or you work with it as a client and named somebody else: a client can only take themselves out. Its people: minka people list <areaId>"
+	toolsListNotFoundHint    = "The area does not exist or you are not a member of it. Your areas: minka areas list"
+	toolNotFoundHint         = "The area does not exist, you are not a member, or you work with it as a client: only its team changes its tools. Or the tool is not among those the area lists: it is in the trash or out of use. Its tools: minka tools list <areaId>"
 )
 
-// setupHints say what to do about a refusal of setting up a project, where
-// the code alone does not. A <projectId> in one is replaced by the project the
+// setupHints say what to do about a refusal of setting up an area, where
+// the code alone does not. An <areaId> in one is replaced by the area the
 // command was given.
 var setupHints = map[string]string{
-	"organizationTeamOnly":          "Only somebody on the team of the organization starts a project, and an agent only when the person it acts for could join it.",
-	"projectCategoryUnknown":        "The list of categories is kept on the web. Those your projects are filed under: minka projects list",
-	"personNotAnOrganizationMember": "Only somebody who belongs to the organization joins one of its projects; people are invited on the web.",
-	"principalNotAProjectMember":    "An agent joins only a project the person it acts for is in. Add that person first.",
-	"agentRetired":                  "The agent has left service and joins no project.",
-	"projectWithoutClientAccess":    "A client joins only a project that works with clients, which is set on the web.",
-	"lastProjectMember":             "A project keeps at least one human on its team. Add somebody else first: minka people add <projectId> <personId>",
-	"toolPlaceUnknown":              "The neighbour has to be another tool the project lists. Its tools: minka tools list <projectId>",
+	"organizationTeamOnly":          "Only somebody on the team of the organization starts an area, and an agent only when the person it acts for could join it.",
+	"areaCategoryUnknown":           "The list of categories is kept on the web. Those your areas are filed under: minka areas list",
+	"personNotAnOrganizationMember": "Only somebody who belongs to the organization joins one of its areas; people are invited on the web.",
+	"principalNotAnAreaMember":      "An agent joins only an area the person it acts for is in. Add that person first.",
+	"agentRetired":                  "The agent has left service and joins no area.",
+	"areaWithoutClientAccess":       "A client joins only an area that works with clients, which is set on the web.",
+	"lastAreaMember":                "An area keeps at least one human on its team. Add somebody else first: minka people add <areaId> <personId>",
+	"toolPlaceUnknown":              "The neighbour has to be another tool the area lists. Its tools: minka tools list <areaId>",
 }
 
 // setupRefusal tells Minka's own 404, which carries its JSON body, from the
 // page of a host whose Minka does not know the address at all, and adds the
 // hint a refusal needs.
-func setupRefusal(s *session, err error, projectID, notFoundHint, cannot string) *Error {
+func setupRefusal(s *session, err error, areaID, notFoundHint, cannot string) *Error {
 	e := s.fail(err)
 	if hint, ok := setupHints[e.APICode]; ok {
 		e.Hint = hint
-		if projectID != "" {
-			e.Hint = strings.ReplaceAll(hint, "<projectId>", projectID)
+		if areaID != "" {
+			e.Hint = strings.ReplaceAll(hint, "<areaId>", areaID)
 		}
 	}
 	if e.Code != CodeNotFound {
@@ -69,38 +69,38 @@ func setupRefusal(s *session, err error, projectID, notFoundHint, cannot string)
 	return e
 }
 
-func (a *app) newProjectsCreateCmd() *cobra.Command {
+func (a *app) newAreasCreateCmd() *cobra.Command {
 	var name, description, category string
 
 	cmd := &cobra.Command{
 		Use:   "create",
-		Short: "Start a project",
-		Long: `Starts a project as the web does. You are its first member; an agent starts
-it together with the person it acts for, who joins as well. The project has no
+		Short: "Start an area",
+		Long: `Starts an area as the web does. You are its first member; an agent starts
+it together with the person it acts for, who joins as well. The area has no
 tools yet: add them with "minka tools add".
 
 --name is required: one line of at most 200 characters. The description is
 plain text of at most 2000 characters, - reads it from stdin. --category files
-the project under a category of the organization's list, named in any case;
-a name the list does not hold exits 9 with meta.apiCode projectCategoryUnknown
-and no project is started. The other refusals are projectNameMissing,
-projectNameTooLong, projectNameHasControlCharacters and
-projectDescriptionTooLong.
+the area under a category of the organization's list, named in any case;
+a name the list does not hold exits 9 with meta.apiCode areaCategoryUnknown
+and no area is started. The other refusals are areaNameMissing,
+areaNameTooLong, areaNameHasControlCharacters and
+areaDescriptionTooLong.
 
-Only somebody on the team of the organization starts a project: a client of
+Only somebody on the team of the organization starts an area: a client of
 the organization, and an agent acting for one, get exit 4 with
 organizationTeamOnly. A host whose Minka is older than this address exits 2,
-and the hint says that the host cannot set up projects yet.
+and the hint says that the host cannot set up areas yet.
 
-The answer is the project as "projects list" gives it.`,
-		Example: `  minka projects create --name "Summer party 2027"
-  minka projects create --name "Website" --category Customers --description - < about.txt`,
+The answer is the area as "areas list" gives it.`,
+		Example: `  minka areas create --name "Summer party 2027"
+  minka areas create --name "Website" --category Customers --description - < about.txt`,
 		Args: requireArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !cmd.Flags().Changed("name") {
-				return usageErrorf(cmd, "give the project a name with --name")
+				return usageErrorf(cmd, "give the area a name with --name")
 			}
-			input := api.CreateProjectInput{Name: name}
+			input := api.CreateAreaInput{Name: name}
 			if cmd.Flags().Changed("description") {
 				text, err := a.readValue("the description", description)
 				if err != nil {
@@ -116,23 +116,23 @@ The answer is the project as "projects list" gives it.`,
 			if err != nil {
 				return err
 			}
-			project, err := s.client.CreateProject(a.ctx, input)
+			area, err := s.client.CreateArea(a.ctx, input)
 			if err != nil {
 				return setupRefusal(s, err, "", olderMinkaHint(settingUp), settingUp)
 			}
 
-			summary := "Started project " + project.Value.Name
+			summary := "Started area " + area.Value.Name
 			return a.ok(success{
-				data:    project.Raw,
+				data:    area.Raw,
 				summary: summary,
 				breadcrumbs: []Breadcrumb{
-					{Action: "tools", Cmd: "minka tools add " + project.Value.ID + " --type board --title <title>", Description: "Add a tool to the project"},
-					{Action: "people", Cmd: "minka people add " + project.Value.ID + " <personId>", Description: "Add somebody to the project"},
+					{Action: "tools", Cmd: "minka tools add " + area.Value.ID + " --type board --title <title>", Description: "Add a tool to the area"},
+					{Action: "people", Cmd: "minka people add " + area.Value.ID + " <personId>", Description: "Add somebody to the area"},
 				},
 				text: func(w io.Writer) {
-					fmt.Fprintf(w, "%s.\nID:  %s\nURL: %s\n", summary, project.Value.ID, project.Value.AppURL)
-					if project.Value.Category != nil {
-						fmt.Fprintf(w, "Category: %s\n", *project.Value.Category)
+					fmt.Fprintf(w, "%s.\nID:  %s\nURL: %s\n", summary, area.Value.ID, area.Value.AppURL)
+					if area.Value.Category != nil {
+						fmt.Fprintf(w, "Category: %s\n", *area.Value.Category)
 					}
 				},
 			})
@@ -140,51 +140,51 @@ The answer is the project as "projects list" gives it.`,
 	}
 
 	flags := cmd.Flags()
-	flags.StringVar(&name, "name", "", "Name of the project (required)")
+	flags.StringVar(&name, "name", "", "Name of the area (required)")
 	flags.StringVar(&description, "description", "", "Description in plain text, - to read it from stdin")
-	flags.StringVar(&category, "category", "", "Name of the organization's category to file the project under")
+	flags.StringVar(&category, "category", "", "Name of the organization's category to file the area under")
 
 	return cmd
 }
 
 func (a *app) newPeopleAddCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "add <projectId> <personId>",
-		Short: "Add somebody of the organization to a project",
-		Long: `Adds a person of the organization to a project, by their ID. Somebody who is
-in the project already is no refusal: the command succeeds and says so. The
+		Use:   "add <areaId> <personId>",
+		Short: "Add somebody of the organization to an area",
+		Long: `Adds a person of the organization to an area, by their ID. Somebody who is
+in the area already is no refusal: the command succeeds and says so. The
 answer is the member as "people list" gives them.
 
 Minka refuses, with exit 9 and meta.apiCode: personNotAnOrganizationMember for
-somebody outside the organization or an ID of nobody, principalNotAProjectMember
-for an agent whose human is not in the project, agentRetired for an agent that
-left service, projectWithoutClientAccess for a client of the organization and a
-project that does not work with clients, and projectArchived for an archived
-project.
+somebody outside the organization or an ID of nobody, principalNotAnAreaMember
+for an agent whose human is not in the area, agentRetired for an agent that
+left service, areaWithoutClientAccess for a client of the organization and an
+area that does not work with clients, and areaArchived for an archived
+area.
 
-Only the project's team adds people: a client of the project gets exit 2 like
+Only the area's team adds people: a client of the area gets exit 2 like
 somebody who is not in it.`,
 		Example: `  minka people add 0199... 0198...`,
-		Args:    requireArgs("projectId", "personId"),
+		Args:    requireArgs("areaId", "personId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
 				return err
 			}
-			member, err := s.client.AddProjectMember(a.ctx, args[0], args[1])
+			member, err := s.client.AddAreaMember(a.ctx, args[0], args[1])
 			if err != nil {
 				return setupRefusal(s, err, args[0], peopleAddNotFoundHint, settingUp)
 			}
 
-			summary := fmt.Sprintf("Added %s to the project", member.Value.Name)
+			summary := fmt.Sprintf("Added %s to the area", member.Value.Name)
 			if member.StatusCode == http.StatusOK {
-				summary = fmt.Sprintf("%s was in the project already", member.Value.Name)
+				summary = fmt.Sprintf("%s was in the area already", member.Value.Name)
 			}
 			return a.ok(success{
 				data:    member.Raw,
 				summary: summary,
 				breadcrumbs: []Breadcrumb{
-					{Action: "people", Cmd: "minka people list " + args[0], Description: "List the people of the project"},
+					{Action: "people", Cmd: "minka people list " + args[0], Description: "List the people of the area"},
 				},
 				text: func(w io.Writer) { fmt.Fprintf(w, "%s.\n", summary) },
 			})
@@ -194,21 +194,21 @@ somebody who is not in it.`,
 
 func (a *app) newPeopleRemoveCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "remove <projectId> <person>",
-		Short: "Take somebody out of a project, or leave it",
-		Long: `Takes a person out of a project; "me" leaves it. The agents acting for the
+		Use:   "remove <areaId> <person>",
+		Short: "Take somebody out of an area, or leave it",
+		Long: `Takes a person out of an area; "me" leaves it. The agents acting for the
 person go with them: taking out an agent's human takes out the agent too.
 
-Anybody may leave a project, an archived one and one they are a client of
+Anybody may leave an area, an archived one and one they are a client of
 included. Taking out somebody else is the team's, and is refused in an
-archived project with exit 9 and meta.apiCode projectArchived. The last human
-on the team stays: exit 9 with lastProjectMember. Somebody who is not in the
-project is exit 2.
+archived area with exit 9 and meta.apiCode areaArchived. The last human
+on the team stays: exit 9 with lastAreaMember. Somebody who is not in the
+area is exit 2.
 
-` + personHelp + ` The person is looked up among the people of the project.`,
+` + personHelp + ` The person is looked up among the people of the area.`,
 		Example: `  minka people remove 0199... anke@example.com
   minka people remove 0199... me`,
-		Args: requireArgs("projectId", "person"),
+		Args: requireArgs("areaId", "person"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -222,7 +222,7 @@ project is exit 2.
 			if err != nil {
 				return err
 			}
-			if err := s.client.RemoveProjectMember(a.ctx, args[0], person.ID); err != nil {
+			if err := s.client.RemoveAreaMember(a.ctx, args[0], person.ID); err != nil {
 				return setupRefusal(s, err, args[0], peopleRemoveNotFoundHint, settingUp)
 			}
 
@@ -230,15 +230,15 @@ project is exit 2.
 			if name == "" {
 				name = person.ID
 			}
-			summary := fmt.Sprintf("Took %s out of the project", name)
+			summary := fmt.Sprintf("Took %s out of the area", name)
 			if strings.EqualFold(strings.TrimSpace(args[1]), "me") {
-				summary = "Left the project"
+				summary = "Left the area"
 			}
 			return a.ok(success{
-				data:    map[string]any{"projectId": args[0], "personId": person.ID},
+				data:    map[string]any{"areaId": args[0], "personId": person.ID},
 				summary: summary,
 				breadcrumbs: []Breadcrumb{
-					{Action: "projects", Cmd: "minka projects list", Description: "List your projects"},
+					{Action: "areas", Cmd: "minka areas list", Description: "List your areas"},
 				},
 				text: func(w io.Writer) { fmt.Fprintf(w, "%s.\n", summary) },
 			})
@@ -247,7 +247,7 @@ project is exit 2.
 }
 
 func (a *app) newToolsCmd() *cobra.Command {
-	return group("tools", "List the tools of a project of every type, add, rename, move and trash them",
+	return group("tools", "List the tools of an area of every type, add, rename, move and trash them",
 		a.newToolsListCmd(),
 		a.newToolsAddCmd(),
 		a.newToolsRenameCmd(),
@@ -256,28 +256,28 @@ func (a *app) newToolsCmd() *cobra.Command {
 	)
 }
 
-func toolBreadcrumbs(projectID string) []Breadcrumb {
+func toolBreadcrumbs(areaID string) []Breadcrumb {
 	return []Breadcrumb{
-		{Action: "tools", Cmd: "minka tools list " + projectID, Description: "List the tools of the project"},
+		{Action: "tools", Cmd: "minka tools list " + areaID, Description: "List the tools of the area"},
 	}
 }
 
 func (a *app) newToolsListCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "list <projectId>",
-		Short: "List every tool of a project in the order of its page",
-		Long: `Lists the tools of a project of every type, in the order of the project page:
+		Use:   "list <areaId>",
+		Short: "List every tool of an area in the order of its page",
+		Long: `Lists the tools of an area of every type, in the order of the area page:
 each with its position from 1, its type, ID and title. The types are board,
 chat, posts, todos, checkins, files, forwards, calendar and decisions. A
 tool out of use or in the trash is not listed, and a client sees only the
 tools shown to clients; the positions count the tools listed.`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
 				return err
 			}
-			tools, err := s.client.ProjectTools(a.ctx, args[0])
+			tools, err := s.client.AreaTools(a.ctx, args[0])
 			if err != nil {
 				return setupRefusal(s, err, args[0], toolsListNotFoundHint, listingTools)
 			}
@@ -285,7 +285,7 @@ tools shown to clients; the positions count the tools listed.`,
 				data:    tools.Raw,
 				summary: plural(len(tools.Value), "tool", "tools"),
 				breadcrumbs: []Breadcrumb{
-					{Action: "add", Cmd: "minka tools add " + args[0] + " --type <type> --title <title>", Description: "Add a tool to the project"},
+					{Action: "add", Cmd: "minka tools add " + args[0] + " --type <type> --title <title>", Description: "Add a tool to the area"},
 				},
 				text: func(w io.Writer) {
 					if len(tools.Value) == 0 {
@@ -307,9 +307,9 @@ tools shown to clients; the positions count the tools listed.`,
 func (a *app) newToolsAddCmd() *cobra.Command {
 	var toolType, title string
 	cmd := &cobra.Command{
-		Use:   "add <projectId>",
-		Short: "Add a tool to a project",
-		Long: `Adds a tool at the end of the project page, filled as on the web: a board with
+		Use:   "add <areaId>",
+		Short: "Add a tool to an area",
+		Long: `Adds a tool at the end of the area page, filled as on the web: a board with
 its system columns, Posts with the default kinds. --type and --title are
 required.
 
@@ -319,13 +319,13 @@ case. It refuses any other with exit 9 and meta.apiCode toolTypeUnknown, and
 its message names the types it takes. A forwards tool cannot be added: only
 an import brings one. A title is one line of at most 200 characters:
 toolTitleMissing, toolTitleTooLong and toolTitleHasControlCharacters are its
-refusals. An archived project takes no tool: exit 9 with projectArchived.
+refusals. An archived area takes no tool: exit 9 with areaArchived.
 
-Only the project's team adds tools: a client of the project gets exit 2 like
+Only the area's team adds tools: a client of the area gets exit 2 like
 somebody who is not in it. The answer is the tool as "tools list" gives it.`,
 		Example: `  minka tools add 0199... --type board --title "Development"
   minka tools add 0199... --type files --title "Docs & Files"`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !cmd.Flags().Changed("type") || !cmd.Flags().Changed("title") {
 				return usageErrorf(cmd, "give the tool a --type and a --title")
@@ -334,7 +334,7 @@ somebody who is not in it. The answer is the tool as "tools list" gives it.`,
 			if err != nil {
 				return err
 			}
-			tool, err := s.client.AddProjectTool(a.ctx, args[0], api.AddProjectToolInput{Type: toolType, Title: title})
+			tool, err := s.client.AddAreaTool(a.ctx, args[0], api.AddAreaToolInput{Type: toolType, Title: title})
 			if err != nil {
 				return setupRefusal(s, err, args[0], toolNotFoundHint, settingUp)
 			}
@@ -349,14 +349,14 @@ somebody who is not in it. The answer is the tool as "tools list" gives it.`,
 func (a *app) newToolsRenameCmd() *cobra.Command {
 	var title string
 	cmd := &cobra.Command{
-		Use:   "rename <projectId> <toolId>",
+		Use:   "rename <areaId> <toolId>",
 		Short: "Rename a tool of any type",
 		Long: `Gives a tool of any type, forwards included, a new title; --title is required.
 The refusals are those of "tools add": toolTitleMissing, toolTitleTooLong,
-toolTitleHasControlCharacters and projectArchived. Only the project's team
+toolTitleHasControlCharacters and areaArchived. Only the area's team
 renames tools. The answer is the tool as "tools list" gives it.`,
 		Example: `  minka tools rename 0199... 0198... --title "Releases"`,
-		Args:    requireArgs("projectId", "toolId"),
+		Args:    requireArgs("areaId", "toolId"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !cmd.Flags().Changed("title") {
 				return usageErrorf(cmd, "give the new title with --title")
@@ -365,7 +365,7 @@ renames tools. The answer is the tool as "tools list" gives it.`,
 			if err != nil {
 				return err
 			}
-			tool, err := s.client.RenameProjectTool(a.ctx, args[0], args[1], title)
+			tool, err := s.client.RenameAreaTool(a.ctx, args[0], args[1], title)
 			if err != nil {
 				return setupRefusal(s, err, args[0], toolNotFoundHint, settingUp)
 			}
@@ -379,25 +379,25 @@ renames tools. The answer is the tool as "tools list" gives it.`,
 func (a *app) newToolsMoveCmd() *cobra.Command {
 	var after, before string
 	cmd := &cobra.Command{
-		Use:   "move <projectId> <toolId>",
-		Short: "Move a tool to another place on the project page",
-		Long: `Puts a tool elsewhere on the project page: --after right behind the tool
+		Use:   "move <areaId> <toolId>",
+		Short: "Move a tool to another place on the area page",
+		Long: `Puts a tool elsewhere on the area page: --after right behind the tool
 named, --before right in front of it, and with neither of the two in front of
 all. The two flags exclude each other. The neighbour has to be another tool
-the project lists: one of another project exits 9 with meta.apiCode
+the area lists: one of another area exits 9 with meta.apiCode
 toolPlaceUnknown, the tool itself exits 1 before anything is written. An
-archived project is exit 9 with projectArchived. Only the project's team
+archived area is exit 9 with areaArchived. Only the area's team
 moves tools.
 
 The answer is the moved tool with its new position.`,
 		Example: `  minka tools move 0199... 0198... --after 0197...
   minka tools move 0199... 0198...`,
-		Args: requireArgs("projectId", "toolId"),
+		Args: requireArgs("areaId", "toolId"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if after != "" && before != "" {
 				return usageErrorf(cmd, "give --after or --before, not both")
 			}
-			var input api.MoveProjectToolInput
+			var input api.MoveAreaToolInput
 			for _, neighbour := range []struct {
 				flag, value string
 				id          *string
@@ -410,7 +410,7 @@ The answer is the moved tool with its new position.`,
 					return err
 				}
 				if id == args[1] {
-					return usageErrorf(cmd, "%s names the tool that is to move; name another tool of the project", neighbour.flag)
+					return usageErrorf(cmd, "%s names the tool that is to move; name another tool of the area", neighbour.flag)
 				}
 				*neighbour.id = id
 			}
@@ -418,7 +418,7 @@ The answer is the moved tool with its new position.`,
 			if err != nil {
 				return err
 			}
-			tool, err := s.client.MoveProjectTool(a.ctx, args[0], args[1], input)
+			tool, err := s.client.MoveAreaTool(a.ctx, args[0], args[1], input)
 			if err != nil {
 				return setupRefusal(s, err, args[0], toolNotFoundHint, settingUp)
 			}
@@ -432,30 +432,30 @@ The answer is the moved tool with its new position.`,
 
 func (a *app) newToolsTrashCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "trash <projectId> <toolId>",
-		Short: "Move a tool to the trash of its project",
-		Long: `Moves a tool of any type to the trash of its project, with everything it holds.
-"minka trash list <projectId>" shows it there as kind tool. It cannot be
+		Use:   "trash <areaId> <toolId>",
+		Short: "Move a tool to the trash of its area",
+		Long: `Moves a tool of any type to the trash of its area, with everything it holds.
+"minka trash list <areaId>" shows it there as kind tool. It cannot be
 brought back through the API: that is done in Minka on the web. A second
-trash of the same tool is exit 2, an archived project exit 9 with
-projectArchived. Only the project's team trashes tools.`,
+trash of the same tool is exit 2, an archived area exit 9 with
+areaArchived. Only the area's team trashes tools.`,
 		Example: `  minka tools trash 0199... 0198...`,
-		Args:    requireArgs("projectId", "toolId"),
+		Args:    requireArgs("areaId", "toolId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
 				return err
 			}
-			if err := s.client.TrashProjectTool(a.ctx, args[0], args[1]); err != nil {
+			if err := s.client.TrashAreaTool(a.ctx, args[0], args[1]); err != nil {
 				return setupRefusal(s, err, args[0], toolNotFoundHint, settingUp)
 			}
 			summary := "Moved tool " + args[1] + " to the trash"
 			return a.ok(success{
-				data:    map[string]any{"projectId": args[0], "toolId": args[1]},
+				data:    map[string]any{"areaId": args[0], "toolId": args[1]},
 				summary: summary,
 				breadcrumbs: []Breadcrumb{
-					{Action: "trash", Cmd: "minka trash list " + args[0], Description: "List the trash of the project"},
-					{Action: "tools", Cmd: "minka tools list " + args[0], Description: "List the tools of the project"},
+					{Action: "trash", Cmd: "minka trash list " + args[0], Description: "List the trash of the area"},
+					{Action: "tools", Cmd: "minka tools list " + args[0], Description: "List the tools of the area"},
 				},
 				text: func(w io.Writer) { fmt.Fprintf(w, "%s.\nIt comes back only on the web.\n", summary) },
 			})
@@ -463,11 +463,11 @@ projectArchived. Only the project's team trashes tools.`,
 	}
 }
 
-func (a *app) answerWithTool(tool api.Result[api.ProjectTool], summary string) error {
+func (a *app) answerWithTool(tool api.Result[api.AreaTool], summary string) error {
 	return a.ok(success{
 		data:        tool.Raw,
 		summary:     summary,
-		breadcrumbs: toolBreadcrumbs(tool.Value.ProjectID),
+		breadcrumbs: toolBreadcrumbs(tool.Value.AreaID),
 		text: func(w io.Writer) {
 			fmt.Fprintf(w, "%s.\nID:  %s\nURL: %s\n", summary, tool.Value.ID, tool.Value.AppURL)
 		},

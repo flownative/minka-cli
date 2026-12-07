@@ -13,20 +13,20 @@ import (
 
 const aMention = `<action-text-attachment sgid="x" content-type="application/vnd.minka.person" content="@Anke"></action-text-attachment>`
 
-func TestThePostsToolsInUseAndTheKindsOfAProjectAreListed(t *testing.T) {
+func TestThePostsToolsInUseAndTheKindsOfAnAreaAreListed(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
-	env := runOK(t, e, "posts", "tools", f.Project.ID)
+	env := runOK(t, e, "posts", "tools", f.Area.ID)
 	tools := listOfObjects(t, env.Data)
 	if len(tools) != 1 || tools[0]["id"] != f.Posts.ID {
 		t.Fatalf("tools %v: a tool no longer in use is listed, or the one in use is missing", tools)
 	}
 
-	env = runOK(t, e, "posts", "categories", f.Project.ID)
+	env = runOK(t, e, "posts", "categories", f.Area.ID)
 	kinds := listOfObjects(t, env.Data)
 	if len(kinds) != 2 || kinds[0]["id"] != f.Announcement.ID || kinds[1]["id"] != f.Heartbeat.ID {
-		t.Fatalf("kinds %v, want the two of the project in their order", kinds)
+		t.Fatalf("kinds %v, want the two of the area in their order", kinds)
 	}
 	// Minka keeps the deprecated `emoji` beside the name, always empty, and the
 	// data hands it on as it came.
@@ -35,8 +35,8 @@ func TestThePostsToolsInUseAndTheKindsOfAProjectAreListed(t *testing.T) {
 	}
 
 	for _, args := range [][]string{
-		{"posts", "tools", f.OtherProject.ID},
-		{"posts", "categories", f.OtherProject.ID},
+		{"posts", "tools", f.OtherArea.ID},
+		{"posts", "categories", f.OtherArea.ID},
 		{"posts", "list", f.OtherPosts.ID},
 	} {
 		_, r := e.runJSON("", args...)
@@ -50,7 +50,7 @@ func TestAKindOfPostIsShownByItsNameAlone(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
-	text := e.run("", "posts", "categories", f.Project.ID, "--styled")
+	text := e.run("", "posts", "categories", f.Area.ID, "--styled")
 	expectCode(t, text, ExitOK)
 	for _, want := range []string{f.Announcement.ID + "  📢 Announcement\n", f.Heartbeat.ID + "  ❤️ Heartbeat\n"} {
 		if !strings.Contains(text.stdout, want) {
@@ -231,7 +231,7 @@ func TestAPostIsSentOutWithMarkdownAsMarkupAndTellsWhomItsAudienceNames(t *testi
 	}
 	post := decode(t, env.Data)
 	written := postWithID(f.Posts, post["id"].(string))
-	if !slices.Equal(written.SubscriberIDs, f.Project.MemberIDs) {
+	if !slices.Equal(written.SubscriberIDs, f.Area.MemberIDs) {
 		t.Fatalf("told %v, want every member", written.SubscriberIDs)
 	}
 
@@ -293,22 +293,22 @@ func TestTheRefusalsOfANewPostComeInMinkasOrder(t *testing.T) {
 		"everybody naming somebody": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "everybody", "--notify", "me"}
 		}, true, apiCodeNotifyIDsWithoutChosenAudience, ExitValidation},
-		"the project before the kind": {func(f *fakeapi.Fixture) []string {
+		"the area before the kind": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "nobody", "--category", unknown}
-		}, true, apiCodeProjectArchived, ExitValidation},
-		"a kind of another project": {func(f *fakeapi.Fixture) []string {
+		}, true, apiCodeAreaArchived, ExitValidation},
+		"a kind of another area": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "nobody", "--category", f.OtherCategory.ID}
 		}, false, apiCodePostCategoryUnknown, ExitValidation},
-		"the project before the people": {func(f *fakeapi.Fixture) []string {
+		"the area before the people": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "chosen", "--notify", f.Stranger.ID}
-		}, true, apiCodeProjectArchived, ExitValidation},
+		}, true, apiCodeAreaArchived, ExitValidation},
 		"a stranger": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "chosen", "--notify", f.Stranger.ID}
-		}, false, apiCodePersonNotAProjectMember, ExitValidation},
+		}, false, apiCodePersonNotAnAreaMember, ExitValidation},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newTestEnv(t)
-			e.fixture.Project.Archived = one.archived
+			e.fixture.Area.Archived = one.archived
 			before := len(e.fixture.Posts.Posts)
 			env, r := e.runJSON("", one.args(e.fixture)...)
 			expectCode(t, r, one.exit)
@@ -332,7 +332,7 @@ func TestAClientIsNeverToldAboutANewPost(t *testing.T) {
 	f := e.fixture
 	agent := &fakeapi.Person{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e503", Name: "Claude (Nele)", Email: "claude-nele@agents.invalid", PrincipalID: f.Client.ID}
 	e.server.People[agent.ID] = agent
-	f.Project.MemberIDs = append(f.Project.MemberIDs, agent.ID)
+	f.Area.MemberIDs = append(f.Area.MemberIDs, agent.ID)
 	before := len(f.Posts.Posts)
 
 	for _, who := range []string{f.Client.ID, agent.ID} {
@@ -355,8 +355,8 @@ func TestAClientIsNeverToldAboutANewPost(t *testing.T) {
 	// Of one person, membership is answered first, and of a list, the first
 	// name that is refused decides.
 	for want, names := range map[string][]string{
-		apiCodePersonNotAProjectMember: {f.ForeignClient.ID},
-		apiCodePersonCannotSeeIt:       {f.Client.ID, f.Stranger.ID},
+		apiCodePersonNotAnAreaMember: {f.ForeignClient.ID},
+		apiCodePersonCannotSeeIt:     {f.Client.ID, f.Stranger.ID},
 	} {
 		args := newPost(e, "--audience", "chosen")
 		for _, name := range names {
@@ -370,7 +370,7 @@ func TestAClientIsNeverToldAboutANewPost(t *testing.T) {
 	}
 	env, r := e.runJSON("", newPost(e, "--audience", "chosen", "--notify", f.Stranger.ID, "--notify", f.Client.ID)...)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodePersonNotAProjectMember {
+	if env.Meta["apiCode"] != apiCodePersonNotAnAreaMember {
 		t.Errorf("apiCode %v for the stranger named first", env.Meta["apiCode"])
 	}
 
@@ -379,7 +379,7 @@ func TestAClientIsNeverToldAboutANewPost(t *testing.T) {
 }
 
 // A member named twice is told once, and the repetition goes out as given.
-// Somebody outside the project is refused however often they are named.
+// Somebody outside the area is refused however often they are named.
 func TestSomebodyNamedTwiceOnAPostIsToldOnce(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
@@ -395,7 +395,7 @@ func TestSomebodyNamedTwiceOnAPostIsToldOnce(t *testing.T) {
 
 	env, r := e.runJSON("", newPost(e, "--audience", "chosen", "--notify", f.Anke.ID, "--notify", f.Anke.ID, "--notify", f.Stranger.ID)...)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodePersonNotAProjectMember || strings.Contains(env.Hint, "twice") {
+	if env.Meta["apiCode"] != apiCodePersonNotAnAreaMember || strings.Contains(env.Hint, "twice") {
 		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 	}
 }
@@ -427,7 +427,7 @@ func TestAnEditSendsOnlyWhatIsGivenAndTakesAKindOff(t *testing.T) {
 }
 
 // Of an edit Minka reads the post first, then the request, and then asks why
-// the write found nothing: the project, the post, the kind.
+// the write found nothing: the area, the post, the kind.
 func TestTheRefusalsOfAnEditComeInMinkasOrder(t *testing.T) {
 	unknown := "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"
 	for name, one := range map[string]struct {
@@ -448,9 +448,9 @@ func TestTheRefusalsOfAnEditComeInMinkasOrder(t *testing.T) {
 		"a body emptied": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "edit", f.Post.ID, "--body", ""}
 		}, true, apiCodePostBodyMissing, ExitValidation},
-		"the project before the kind": {func(f *fakeapi.Fixture) []string {
+		"the area before the kind": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "edit", f.Post.ID, "--category", unknown}
-		}, true, apiCodeProjectArchived, ExitValidation},
+		}, true, apiCodeAreaArchived, ExitValidation},
 		"the post before the kind": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "edit", f.ArchivedPost.ID, "--category", unknown}
 		}, false, apiCodePostArchived, ExitValidation},
@@ -460,7 +460,7 @@ func TestTheRefusalsOfAnEditComeInMinkasOrder(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newTestEnv(t)
-			e.fixture.Project.Archived = one.archived
+			e.fixture.Area.Archived = one.archived
 			env, r := e.runJSON("", one.args(e.fixture)...)
 			expectCode(t, r, one.exit)
 			if one.code != "" && env.Meta["apiCode"] != one.code {
@@ -530,12 +530,12 @@ func TestAPinnedPostStandsOnTopAndPinningTwiceKeepsItsPlace(t *testing.T) {
 		}
 	}
 
-	// A pinned post of an archived project is refused as the project, not
+	// A pinned post of an archived area is refused as the area, not
 	// answered as a pin that changed nothing.
-	f.Project.Archived = true
+	f.Area.Archived = true
 	env, r := e.runJSON("", "posts", "pin", f.PinnedPost.ID)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodeProjectArchived {
+	if env.Meta["apiCode"] != apiCodeAreaArchived {
 		t.Fatalf("apiCode %v", env.Meta["apiCode"])
 	}
 }
@@ -580,7 +580,7 @@ func TestAPostGoesIntoTheArchiveAndComesBackPinnedWhereItWasPinned(t *testing.T)
 }
 
 // The trash is not the archive: archiving a post there names the trash, even
-// in an archived project, and bringing one back from the archive does not find
+// in an archived area, and bringing one back from the archive does not find
 // it at all.
 func TestAPostInTheTrashIsNamedAsSuchOnlyWhenItIsArchived(t *testing.T) {
 	e := newTestEnv(t)
@@ -591,13 +591,13 @@ func TestAPostInTheTrashIsNamedAsSuchOnlyWhenItIsArchived(t *testing.T) {
 	if env.Meta["apiCode"] != apiCodePostInTrash || !strings.Contains(env.Hint, "web") {
 		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 	}
-	f.Project.Archived = true
+	f.Area.Archived = true
 	env, r = e.runJSON("", "posts", "archive", f.TrashedPost.ID)
 	expectCode(t, r, ExitValidation)
 	if env.Meta["apiCode"] != apiCodePostInTrash {
-		t.Fatalf("apiCode %v, want the trash before the project", env.Meta["apiCode"])
+		t.Fatalf("apiCode %v, want the trash before the area", env.Meta["apiCode"])
 	}
-	f.Project.Archived = false
+	f.Area.Archived = false
 
 	_, r = e.runJSON("", "posts", "unarchive", f.TrashedPost.ID)
 	expectCode(t, r, ExitNotFound)
@@ -794,15 +794,15 @@ func TestANewPostInAToolThatIsNotThereNamesTheTools(t *testing.T) {
 	}
 }
 
-// Where the project is archived Minka refuses whatever is sent, so the guard
-// over files stands aside and projectArchived is the answer.
-func TestInAnArchivedProjectTheGuardOverFilesStandsAside(t *testing.T) {
+// Where the area is archived Minka refuses whatever is sent, so the guard
+// over files stands aside and areaArchived is the answer.
+func TestInAnArchivedAreaTheGuardOverFilesStandsAside(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	f.Post.Body = "<div>See " + aMention + "</div>"
 	mine := &fakeapi.Comment{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e512", AuthorID: f.Bruno.ID, Body: "<div>" + aMention + "</div>", CreatedAt: time.Now()}
 	f.Post.Comments = append(f.Post.Comments, mine)
-	f.Project.Archived = true
+	f.Area.Archived = true
 
 	for _, args := range [][]string{
 		{"posts", "edit", f.Post.ID, "--body", "Plain"},
@@ -810,14 +810,14 @@ func TestInAnArchivedProjectTheGuardOverFilesStandsAside(t *testing.T) {
 	} {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodeProjectArchived {
-			t.Fatalf("%v: apiCode %v, want the project before the guard", args[1:3], env.Meta["apiCode"])
+		if env.Meta["apiCode"] != apiCodeAreaArchived {
+			t.Fatalf("%v: apiCode %v, want the area before the guard", args[1:3], env.Meta["apiCode"])
 		}
 	}
 }
 
-// An archived post in an archived project is refused as the project.
-func TestTheProjectComesBeforeThePostOfTheArchive(t *testing.T) {
+// An archived post in an archived area is refused as the area.
+func TestTheAreaComesBeforeThePostOfTheArchive(t *testing.T) {
 	for name, args := range map[string]func(f *fakeapi.Fixture) []string{
 		"edit": func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "edit", f.ArchivedPost.ID, "--title", "Again"}
@@ -843,17 +843,17 @@ func TestTheProjectComesBeforeThePostOfTheArchive(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newTestEnv(t)
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			env, r := e.runJSON("", args(e.fixture)...)
 			expectCode(t, r, ExitValidation)
-			if env.Meta["apiCode"] != apiCodeProjectArchived {
-				t.Fatalf("apiCode %v, want the project before the post", env.Meta["apiCode"])
+			if env.Meta["apiCode"] != apiCodeAreaArchived {
+				t.Fatalf("apiCode %v, want the area before the post", env.Meta["apiCode"])
 			}
 		})
 	}
 }
 
-// Of a new post, a kind the project does not offer is answered before any
+// Of a new post, a kind the area does not offer is answered before any
 // person named is looked at.
 func TestTheKindOfANewPostComesBeforeThePeople(t *testing.T) {
 	e := newTestEnv(t)
@@ -903,9 +903,9 @@ func TestAReactionOnACommentThatIsNotThereNamesNoAuthor(t *testing.T) {
 	}
 }
 
-// The archived projects are read only where the guard over files is about to
+// The archived areas are read only where the guard over files is about to
 // refuse, so a guarded edit that goes through costs no read of them.
-func TestAGuardedEditThatGoesThroughReadsNoProjects(t *testing.T) {
+func TestAGuardedEditThatGoesThroughReadsNoAreas(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	f.Post.Body = "<div>See " + aMention + "</div>"
@@ -916,8 +916,8 @@ func TestAGuardedEditThatGoesThroughReadsNoProjects(t *testing.T) {
 	runOK(t, e, "posts", "edit", f.Post.ID, "--body", kept, "--body-format", "html")
 	runOK(t, e, "posts", "comments", "edit", f.Post.ID, mine.ID, kept, "--format", "html")
 	for _, request := range e.server.Requests() {
-		if request.Path == "/api/v1/projects" {
-			t.Fatalf("the projects were read although the guard let the text through: %+v", request)
+		if request.Path == "/api/v1/areas" {
+			t.Fatalf("the areas were read although the guard let the text through: %+v", request)
 		}
 	}
 }

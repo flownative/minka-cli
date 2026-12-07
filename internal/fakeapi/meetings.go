@@ -141,11 +141,11 @@ func (s *Server) meetingToRead(w http.ResponseWriter, r *http.Request, person *P
 	return held, true
 }
 
-// meetingToChange is the meeting of a write: an archived project is refused
+// meetingToChange is the meeting of a write: an archived area is refused
 // after the day is read, and a cancelled day is not there for any write.
 func (s *Server) meetingToChange(w http.ResponseWriter, r *http.Request, person *Person) (heldMeeting, bool) {
 	held, ok := s.meetingToRead(w, r, person)
-	if !ok || s.refusedAsArchived(w, s.projectWithID(held.tool.ProjectID)) {
+	if !ok || s.refusedAsArchived(w, s.areaWithID(held.tool.AreaID)) {
 		return heldMeeting{}, false
 	}
 	if held.cancelled {
@@ -258,14 +258,14 @@ func (s *Server) putOnAgenda(w http.ResponseWriter, r *http.Request, person *Per
 	ids := make([]string, len(named))
 	for i, id := range named {
 		if ids[i] = strings.ToLower(id); !uuidPattern.MatchString(ids[i]) {
-			unprocessable(w, "decisionUnknown", "No decision of this project you may change goes by that identifier.")
+			unprocessable(w, "decisionUnknown", "No decision of this area you may change goes by that identifier.")
 			return
 		}
 	}
 	for _, id := range ids {
 		tool, decision := s.visibleDecision(id, person)
-		if decision == nil || tool.ProjectID != held.tool.ProjectID || decision.Archived {
-			unprocessable(w, "decisionUnknown", "No decision of this project you may change goes by that identifier.")
+		if decision == nil || tool.AreaID != held.tool.AreaID || decision.Archived {
+			unprocessable(w, "decisionUnknown", "No decision of this area you may change goes by that identifier.")
 			return
 		}
 		role := s.statusRole(tool, decision.StatusID)
@@ -545,7 +545,7 @@ func (s *Server) closeMeeting(w http.ResponseWriter, r *http.Request, person *Pe
 	var notifyIDs []string
 	for _, personID := range listed {
 		if !uuidPattern.MatchString(personID) {
-			unprocessable(w, "personNotAProjectMember", "Only a member of the project hears of its meeting.")
+			unprocessable(w, "personNotAnAreaMember", "Only a member of the area hears of its meeting.")
 			return
 		}
 		notifyIDs = append(notifyIDs, strings.ToLower(personID))
@@ -566,13 +566,13 @@ func (s *Server) closeMeeting(w http.ResponseWriter, r *http.Request, person *Pe
 		notFound(w)
 		return
 	}
-	project := s.projectWithID(held.tool.ProjectID)
+	area := s.areaWithID(held.tool.AreaID)
 	shownToClients := held.tool.ShownToClients && held.event.ShownToClients
 	var told []string
 	switch audience {
 	case "everybody":
-		for _, id := range project.MemberIDs {
-			// Everybody is the humans of the project: no agent hears of it.
+		for _, id := range area.MemberIDs {
+			// Everybody is the humans of the area: no agent hears of it.
 			if id != person.ID && s.People[id].PrincipalID == "" && (shownToClients || !s.isAClient(id)) {
 				told = append(told, id)
 			}
@@ -582,12 +582,12 @@ func (s *Server) closeMeeting(w http.ResponseWriter, r *http.Request, person *Pe
 			if id == person.ID || slices.Contains(told, id) {
 				continue
 			}
-			if !slices.Contains(project.MemberIDs, id) {
-				unprocessable(w, "personNotAProjectMember", "Only a member of the project hears of its meeting.")
+			if !slices.Contains(area.MemberIDs, id) {
+				unprocessable(w, "personNotAnAreaMember", "Only a member of the area hears of its meeting.")
 				return
 			}
 			if s.isAClient(id) && !shownToClients {
-				unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the project, and this event is not shown to clients.")
+				unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this event is not shown to clients.")
 				return
 			}
 			told = append(told, id)
@@ -599,7 +599,7 @@ func (s *Server) closeMeeting(w http.ResponseWriter, r *http.Request, person *Pe
 	for _, id := range told {
 		s.notify(&Notification{
 			PersonID: id, Occasion: "meeting.closed", ActorID: person.ID, Summary: person.Name + " closed the meeting " + held.event.Title,
-			SubjectType: "event", SubjectID: held.event.ID, SubjectTitle: held.event.Title, ProjectID: project.ID,
+			SubjectType: "event", SubjectID: held.event.ID, SubjectTitle: held.event.Title, AreaID: area.ID,
 		})
 	}
 	writeJSON(w, http.StatusOK, s.meetingResource(held, person))
@@ -609,7 +609,7 @@ func (s *Server) closeMeeting(w http.ResponseWriter, r *http.Request, person *Pe
 // numbered without a gap, the first of them without an outcome marked, and
 // what they may do with each.
 func (s *Server) meetingResource(held heldMeeting, reader *Person) map[string]any {
-	mayRecord := !s.projectWithID(held.tool.ProjectID).Archived && !held.cancelled
+	mayRecord := !s.areaWithID(held.tool.AreaID).Archived && !held.cancelled
 	items := []any{}
 	current, mayChangeOne := true, false
 	for _, item := range s.shownAgenda(held.meeting, reader) {
@@ -644,7 +644,7 @@ func (s *Server) meetingResource(held heldMeeting, reader *Person) map[string]an
 		resource[name] = value
 	}
 	for name, value := range map[string]any{
-		"eventId": held.event.ID, "projectId": held.tool.ProjectID, "toolId": held.tool.ID, "title": held.event.Title,
+		"eventId": held.event.ID, "areaId": held.tool.AreaID, "toolId": held.tool.ID, "title": held.event.Title,
 		"day": nullable(held.day), "cancelled": held.cancelled, "closed": held.closed(),
 		"closedAt": timestampOrNil(held.meeting.ClosedAt), "closedBy": s.personReferenceOrNil(held.meeting.ClosedByID),
 		"mayClose": !held.closed() && mayRecord && mayChangeOne && s.mayChangeEveryItem(held.meeting, reader),

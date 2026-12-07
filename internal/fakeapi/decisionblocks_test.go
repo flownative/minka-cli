@@ -18,7 +18,7 @@ func bodyField(html string) string {
 // A document lists the decisions of each block where its element stands,
 // and a block of a tool the reader cannot see lists nothing.
 func TestADocumentListsTheRowsOfItsBlocks(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Document.Body = "<p>It holds:</p>" + blockOf(f.Decisions.ID, ` status="`+f.Decisions.StatusOfRole("holds").ID+`"`) + blockOf(f.OtherDecisions.ID, "")
 
 	got, answer := answerTo(t, s, f.Token, "GET", "/api/v1/documents/"+f.Document.ID, "")
@@ -45,14 +45,14 @@ func TestADocumentListsTheRowsOfItsBlocks(t *testing.T) {
 	}
 	unseen := blocks[1].(map[string]any)
 	if unseen["position"] != float64(1) || unseen["tool"] != nil || len(unseen["decisions"].([]any)) != 0 || unseen["summary"] != decisionBlockSummaryTitle {
-		t.Errorf("block of a tool of another project %v", unseen)
+		t.Errorf("block of a tool of another area %v", unseen)
 	}
 }
 
 // A write checks its blocks in Minka's order: the length of the text first,
 // a lock before any block, and a block the stored text holds passes.
 func TestBlocksAreCheckedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	statusID := f.Decisions.StatusOfRole("holds").ID
 	unknown := "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
 	address := "/api/v1/documents/" + f.Document.ID
@@ -63,14 +63,14 @@ func TestBlocksAreCheckedInMinkasOrder(t *testing.T) {
 		{"too long before the block", strings.Repeat("x", maxDocumentBodyLength) + blockOf(unknown, ""), "422 documentBodyTooLong"},
 		{"no tool", `<minka-decisions label="` + unknown + `"></minka-decisions>`, "422 decisionBlockInvalid"},
 		{"a filter that is no identifier", blockOf(f.Decisions.ID, ` status="holds"`), "422 decisionBlockInvalid"},
-		{"a tool of another project", blockOf(f.OtherDecisions.ID, ""), "422 decisionBlockInvalid"},
+		{"a tool of another area", blockOf(f.OtherDecisions.ID, ""), "422 decisionBlockInvalid"},
 		{"an unknown status", blockOf(f.Decisions.ID, ` status="`+unknown+`"`), "422 decisionBlockInvalid"},
 		{"an unknown label", blockOf(f.Decisions.ID, ` label="`+unknown+`"`), "422 decisionBlockInvalid"},
-		{"an event of another project", blockOf(f.Decisions.ID, ` decided-in="`+f.OtherEvent.ID+`"`), "422 decisionBlockInvalid"},
-		{"a card of another project", blockOf(f.Decisions.ID, ` applies-to="`+f.OtherCard.ID+`"`), "422 decisionBlockInvalid"},
+		{"an event of another area", blockOf(f.Decisions.ID, ` decided-in="`+f.OtherEvent.ID+`"`), "422 decisionBlockInvalid"},
+		{"a card of another area", blockOf(f.Decisions.ID, ` applies-to="`+f.OtherCard.ID+`"`), "422 decisionBlockInvalid"},
 		{"twenty-one blocks", strings.Repeat(blockOf(f.Decisions.ID, ""), 21), "422 decisionBlockInvalid"},
 		{"twenty blocks", strings.Repeat(blockOf(f.Decisions.ID, ""), 20), "200"},
-		{"an event and a card of the project", blockOf(f.Decisions.ID, ` status="`+statusID+`" decided-in="`+f.OnceEvent.ID+`" applies-to="`+f.CardInDoing.ID+`"`), "200"},
+		{"an event and a card of the area", blockOf(f.Decisions.ID, ` status="`+statusID+`" decided-in="`+f.OnceEvent.ID+`" applies-to="`+f.CardInDoing.ID+`"`), "200"},
 	}
 	for _, c := range cases {
 		if got, answer := answerTo(t, s, f.Token, "PATCH", address, bodyField(c.body)); got != c.want {
@@ -99,7 +99,7 @@ func TestBlocksAreCheckedInMinkasOrder(t *testing.T) {
 // Minka keeps the five attributes with an identifier each and nothing inside
 // the element.
 func TestABlockIsKeptAsItsQueryAlone(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	sent := `<minka-decisions tool="` + f.Decisions.ID + `" summary="&lt;b&gt;x&lt;/b&gt;" label=""><b>Inside</b></minka-decisions>`
 	got, answer := answerTo(t, s, f.Token, "PATCH", "/api/v1/documents/"+f.Document.ID, bodyField(sent))
 	if got != "200" || answer["body"] != blockOf(f.Decisions.ID, "") {
@@ -110,7 +110,7 @@ func TestABlockIsKeptAsItsQueryAlone(t *testing.T) {
 // A locked document shows the decisions it copied, each with what changed
 // since, and none written after the lock.
 func TestALockedDocumentShowsItsCopies(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Document.Body = blockOf(f.Decisions.ID, "")
 	s.LockDocument(f.Document.ID)
 	f.Decision.Title = "We meet on Mondays at ten"
@@ -145,13 +145,13 @@ func TestALockedDocumentShowsItsCopies(t *testing.T) {
 
 // A post carries its blocks like a document, and a block alone says nothing.
 func TestAPostCarriesItsBlocks(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	address := "/api/v1/posts/" + f.Post.ID
 	if got, _ := answerTo(t, s, f.Token, "PATCH", address, bodyField(blockOf(f.Decisions.ID, ""))); got != "422 postBodyMissing" {
 		t.Errorf("a block alone answers %s", got)
 	}
 	if got, _ := answerTo(t, s, f.Token, "PATCH", address, bodyField(blockOf(f.OtherDecisions.ID, ""))); got != "422 decisionBlockInvalid" {
-		t.Errorf("a block of another project answers %s, before the body that says nothing", got)
+		t.Errorf("a block of another area answers %s, before the body that says nothing", got)
 	}
 	got, answer := answerTo(t, s, f.Token, "PATCH", address, bodyField("<p>It holds:</p>"+blockOf(f.Decisions.ID, "")))
 	if got != "200" || len(answer["decisionBlocks"].([]any)) != 1 {

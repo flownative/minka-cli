@@ -884,7 +884,7 @@ func (s *session) findCard(ctx context.Context, name string) (api.Card, error) {
 	if err != nil {
 		e := s.fail(err)
 		if e.Code == CodeNotFound {
-			e.Hint = "There is no such card, or it is in the trash or in a project you are not a member of. Minka shows nobody a card they may not see, and passes it over without a word when an agent says it is working on it."
+			e.Hint = "There is no such card, or it is in the trash or in an area you are not a member of. Minka shows nobody a card they may not see, and passes it over without a word when an agent says it is working on it."
 		}
 		return api.Card{}, e
 	}

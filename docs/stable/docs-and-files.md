@@ -11,10 +11,10 @@ a tool and `docs uploads edit` changes an upload; `docs versions list` and
 `show` read the versions of a document, `docs uploads versions list` the files
 of an upload, and `docs uploads versions create` gives an upload another file;
 `docs comments …` write under either kind of entry. `docs tool <toolId>` reads
-one tool by its ID alone, with the project it stands in, as `todolists tool`
+one tool by its ID alone, with the area it stands in, as `todolists tool`
 reads a To-dos tool ([C-120](../decisions.md#c-120)); `docs folders show
 <folderId>` reads one folder by its ID alone (`GET files-folders/{id}`) in the
-shape of `docs list --folder`, with `projectId`, `project`, `parent` and
+shape of `docs list --folder`, with `areaId`, `area`, `parent` and
 `updatedAt` besides. A Minka without the address answers with a page of its
 web: exit 2, and the message says the host cannot, not that the folder is
 missing.
@@ -23,7 +23,7 @@ A tool is kept in order with `delete`, `restore`, `archive`, `unarchive` and
 `move` in the group of each kind — `docs …`, `docs uploads …`, `docs folders
 …` — beside `docs folders create` and `edit`, `docs versions restore` and
 `docs list --archived` ([C-130](../decisions.md#c-130)), see below. `move
---tool` moves an entry into another Docs & Files tool, also of another project
+--tool` moves an entry into another Docs & Files tool, also of another area
 ([C-162](../decisions.md#c-162), [C-163](../decisions.md#c-163),
 [C-164](../decisions.md#c-164), E-381), see below.
 
@@ -105,10 +105,10 @@ Only the team locks and unlocks. Minka asks in this order, and the CLI holds
 none of it itself:
 
 1. The document: unknown, foreign, in the trash, a draft, or on lock one
-   that has no newest version — and a client of the project, who is asked
+   that has no newest version — and a client of the area, who is asked
    before anything else is: 404, exit 2. The hint names
    the client beside what else it can mean.
-2. An archived project: `projectArchived`.
+2. An archived area: `areaArchived`.
 3. The document or a folder above it in the archive: `documentArchived`, also
    for one that is locked already or not locked.
 4. Locking a locked document: `documentLocked`, the hint naming `docs unlock`;
@@ -116,35 +116,35 @@ none of it itself:
    is nothing to unlock.
 
 A 404 that is no JSON of Minka is a Minka without the address: the message
-says the host cannot lock or unlock a document, as for `projects edit`, and
+says the host cannot lock or unlock a document, as for `areas edit`, and
 not that the document is missing.
 
 ## A file goes into a tool in two requests
 
-Minka takes a file into a tool in two steps: `POST projects/{id}/uploads`
-stores the bytes in the project, as `uploads create` does, and `POST
+Minka takes a file into a tool in two steps: `POST areas/{id}/uploads`
+stores the bytes in the area, as `uploads create` does, and `POST
 files-tools/{id}/uploads` with the `blobId` of that answer puts the stored file
 into the tool or a folder, first among the uploads where the order is
 automatic, last where it is set by hand. `docs uploads create <file> --tool <toolId>`
 takes both in one run ([C-085](../decisions.md#c-085)):
 
-1. It reads the tool, `GET files-tools/{id}`, for the project it stands in,
+1. It reads the tool, `GET files-tools/{id}`, for the area it stands in,
    and stops with exit 2, before the file travels, where the tool is at no
-   address for the person of the token. A file stored in another project than
+   address for the person of the token. A file stored in another area than
    the tool's is refused only after it travelled.
-2. It stores the file in the project of the tool. A refusal ends the run and
+2. It stores the file in the area of the tool. A refusal ends the run and
    nothing is put anywhere.
 3. It puts the stored file into the tool. Where Minka refuses that, the file
    stays stored and nothing carries it: the error's `data` is the stored file
    and the hint names `--blob <blobId>`, which takes this step alone.
 
 `--blob <blobId>` in place of the file is the second step alone, for such a
-file or one `uploads create --project` stored; `--project`, `--name` and
+file or one `uploads create --area` stored; `--area`, `--name` and
 `--content-type` are refused beside it. A file stands in one place: in a text
 or in an upload, never in two.
 
-`--project` is hidden and still taken ([C-092](../decisions.md#c-092)): the
-project it names has to be the tool's, or the run stops with exit 2 before the
+`--area` is hidden and still taken ([C-092](../decisions.md#c-092)): the
+area it names has to be the tool's, or the run stops with exit 2 before the
 file travels, and a run it does not stop says in a `notice` that it is not
 needed, also where the second step is refused.
 
@@ -166,7 +166,7 @@ and there is no audience and no `notifyIds`. The writer is subscribed to it.
 ### The file Minka does not know
 
 `fileUnknown` covers a file swept after standing in nothing, one never stored,
-one of another project, one hidden from a client and one somebody else stored.
+one of another area, one hidden from a client and one somebody else stored.
 Nothing tells these apart. With `--blob` the hint names the one remedy worth
 trying: store the file again by giving it in place of `--blob`. Where the same
 run stored the file a moment before, it cannot have been swept, and the hint
@@ -188,11 +188,11 @@ and no address, so a file in it reads as `[attachment]` and shows only in the
 list of files. `author` is
 `null` for a version written before Minka kept who wrote it.
 
-**The versions are the team's alone.** A client of the project meets 404 at
+**The versions are the team's alone.** A client of the area meets 404 at
 every one of these addresses, also where the document or upload itself is shown
 to it, and at an earlier file of an upload it did not store itself. The hint of a 404 says so. A
 document or upload in the archive, below an archived folder or in an archived
-project is read with its versions; one in the trash is not found.
+area is read with its versions; one in the trash is not found.
 
 ### Another file for an upload
 
@@ -202,14 +202,14 @@ upload another file, as the web's "Replace with a new version" does
 file it showed stays as an earlier version. It takes the two requests of a new
 upload, with the same hand-over:
 
-1. Given a file, it reads the upload for its project and then its versions,
+1. Given a file, it reads the upload for its area and then its versions,
    and stops with exit 2 before the file travels where either is at no
    address: the second read is what tells a client, who may read the upload
    and give it nothing. An upload the first read says is `archived` — itself
    or through a folder above it — stops the run with exit 9 before the file
    travels, where Minka would refuse it with `uploadArchived` only after the
    transfer and leave the stored file standing in nothing.
-2. It stores the file in the project of the upload. A refusal ends the run.
+2. It stores the file in the area of the upload. A refusal ends the run.
 3. It sends the stored file to `POST files-uploads/{id}/versions`. Where Minka
    refuses that, the error's `data` is the stored file and the hint names
    `--blob <blobId>`, which takes this step alone.
@@ -231,9 +231,9 @@ file, `--blob`. The shape of `--expect` is held as for every entry, and
 
 Minka refuses in this order: a body it cannot read; the upload (404, a client
 included); `expectedUpdatedAt` and `blobId` that are no moment or no
-identifier (400); a file the project does not know (`projectArchived` in an
-archived project, else `fileUnknown`); then what the write meets —
-`projectArchived`, `uploadArchived` for the upload or a folder above it, the
+identifier (400); a file the area does not know (`areaArchived` in an
+archived area, else `fileUnknown`); then what the write meets —
+`areaArchived`, `uploadArchived` for the upload or a folder above it, the
 file it shows already (200, whatever the expectation), `uploadChanged`, and
 last whether the file may be taken: somebody else's is `fileUnknown`, one's
 own that stands anywhere `fileInUse`.
@@ -276,13 +276,13 @@ given the document **is** read, for the one thing the new body has to be held
 against — whether the old one carries files or mentions that Markdown cannot
 hold — and that read still fills no guard. That guard stands aside for a
 document of the archive, one below an archived folder and one in an archived
-project, where Minka refuses any body ([C-082](../decisions.md#c-082)).
+area, where Minka refuses any body ([C-082](../decisions.md#c-082)).
 `docs uploads edit --description` reads the upload for the same reason and
 stands aside in the same places.
 
 `docs comments edit` reads the entry first, for the files and mentions a
 comment of one's own may carry. A comment of somebody else, one under an entry
-of the archive and one in an archived project Minka refuses whatever is sent,
+of the archive and one in an archived area Minka refuses whatever is sent,
 so there the request goes out. Under an entry that lies in the archive only
 through a folder above it, a Minka that asks the folders refuses every write on
 a comment as well — a change, a removal, a reaction and taking one back — with
@@ -292,7 +292,7 @@ there the guard stands: the entry says `archived` for both cases, and the
 command reads the folder to tell them apart; where both the entry and its
 folder are archived the guard stays as well. Against a Minka that refuses, this
 costs more than a request: such an edit reads the entry, the person of the
-token, the folder and the archived projects — the last two only for the guard —
+token, the folder and the archived areas — the last two only for the guard —
 and exits 1, and only a second run with `--drop-attachments` reaches Minka's
 422. The price is paid for the files a Minka that writes there would lose.
 
@@ -372,21 +372,21 @@ would be a second thing to keep in step with a server that already answers it
 ([C-070](../decisions.md#c-070)).
 
 `--notify` takes the ID of a person, `me`, an e-mail address or a name. A name
-or an address is looked up among the members of the project the tool stands in:
-the tool is read for its project, and the members of the project once, and
+or an address is looked up among the members of the area the tool stands in:
+the tool is read for its area, and the members of the area once, and
 only where one is given. An ID and `me` go out without either read, and Minka
 says what it thinks of them ([C-070](../decisions.md#c-070)).
 
-A **client** of the project is a member, and being a member is not enough to be
+A **client** of the area is a member, and being a member is not enough to be
 told. An agent whose principal is a client counts as a client. `--notify`
 naming either is refused with `personCannotSeeIt` wherever the document is not
 shown to clients (E-199): it is shown only where the tool is shown to clients
 **and** the topmost folder above the document is. A folder further down has no
 say, and a new document at the top of the tool is shown to no client. Nothing
 is written then, and nothing about the request can be mended — the person is
-real, belongs to the project and may simply not hear of it, so the answer is to
+real, belongs to the area and may simply not hear of it, so the answer is to
 name somebody else. The CLI does not try to tell a client apart: which tools
-and folders a project shows its clients is decided in Minka on the web.
+and folders an area shows its clients is decided in Minka on the web.
 
 ## Two kinds of entry, one flag
 
@@ -408,75 +408,75 @@ what stands in it without being archived itself is not listed there.
 
 ## The refusals
 
-`docs create` says what is wrong with the request before it meets the project:
+`docs create` says what is wrong with the request before it meets the area:
 the title, the body, the folder, the audience and the people named under it are
-read first, so an archived project with an unknown folder answers
-`folderUnknown`. Everywhere else `projectArchived` comes first, because there
+read first, so an archived area with an unknown folder answers
+`folderUnknown`. Everywhere else `areaArchived` comes first, because there
 the statement refuses before anything else can.
 
 The people `--notify` names are met one at a time, in the order they were
-given, and each is asked two things in turn: whether they belong to the project
+given, and each is asked two things in turn: whether they belong to the area
 at all, and whether the document is shown to them. So of one person
-`personNotAProjectMember` comes before `personCannotSeeIt`, and of a list the
+`personNotAnAreaMember` comes before `personCannotSeeIt`, and of a list the
 first name that is refused decides which of the two the answer is.
 
 Minka puts each person on the document's list as it meets them and passes over
 whoever is on it already, the writer from the start. So **a person named twice
 is told once**, and the CLI sends `--notify` as given without merging
-repetitions. Somebody outside the project is `personNotAProjectMember` however
+repetitions. Somebody outside the area is `personNotAnAreaMember` however
 often they are named.
 
 | Answer | Command | Exit |
 |---|---|---|
 | 404 | every read and write, for what is unknown, foreign, hidden from a client, in the trash, or a draft | 2 |
 | 404 | `docs uploads create <file>` reading the tool, before the file travels; `docs create --notify` and `posts create --notify` reading it for a name | 2 |
-| — | `docs uploads create <file> --project` naming another project than the tool's, before the file travels | 2 |
+| — | `docs uploads create <file> --area` naming another area than the tool's, before the file travels | 2 |
 | 415 `unsupportedMediaType` | unreachable: every write of this CLI sends JSON | — |
 | 400 `malformedBody` | unreachable: a moment `--expect` lets through is one the server reads, and a `--blob` that is no ID exits 1 | — |
 | 409 `documentChanged` | `docs edit --expect` against a document written over since; `docs edit --title`, without `--body` or with the text that stands, while the document is written together on its page, guarded or not; a title and a text that both equal the stored ones are 200 instead; retryable with `--force` or an `--expect` the document still stands at, not with an older `--expect` | 9 |
 | 409 `uploadChanged` | `docs uploads edit --expect` against an upload written over since | 9 |
 | 422 `uploadTitleMissing`, `uploadTitleTooLong`, `uploadTitleHasControlCharacters` | `docs uploads edit`; of `docs uploads create`, all but an empty title, which exits 1 before anything goes out | 9 |
 | 422 `uploadDescriptionTooLong`, `uploadDescriptionNotReadable` | `docs uploads create`, `docs uploads edit` | 9 |
-| 422 `fileUnknown` | `docs uploads create`, for a file swept, never stored, of another project or somebody else's — one answer for all | 9 |
+| 422 `fileUnknown` | `docs uploads create`, for a file swept, never stored, of another area or somebody else's — one answer for all | 9 |
 | 422 `fileInUse` | `docs uploads create --blob` naming a file of one's own that stands in an upload or a text; `docs uploads versions create --blob` naming one that stands in an upload, a text or an earlier version, of the same upload included | 9 |
-| 404 | `docs versions list`, `docs versions show`, `docs uploads versions list` and `docs uploads versions create`, also for a client of the project shown the entry; a version of another document | 2 |
+| 404 | `docs versions list`, `docs versions show`, `docs uploads versions list` and `docs uploads versions create`, also for a client of the area shown the entry; a version of another document | 2 |
 | 409 `uploadChanged` | `docs uploads versions create --expect` against an upload written over since | 9 |
 | 422 `fileUnknown` | `docs uploads versions create`, as for `docs uploads create` | 9 |
 | 422 `uploadArchived` | `docs uploads versions create --blob` for an upload of the archive or below an archived folder; with a file the command exits 9 itself before the file travels | 9 |
 | 422 `contentTypeMismatch`, 413 `tooLarge` | `docs uploads create <file>`, storing it, as `uploads create` | 9 |
 | 422 `documentTitleMissing`, `documentTitleTooLong`, `documentTitleHasControlCharacters` | `docs create`, `docs edit` | 9 |
 | 422 `documentBodyTooLong`, `documentBodyNotReadable` | `docs create`, `docs edit` | 9 |
-| 422 `decisionBlockInvalid` | `docs create`, `docs edit` with a block naming what the project has not got, or more than 20 blocks; after the length of the body, before everything after it; never on a locked document. Minka's message names the attribute, the hint where the IDs come from | 9 |
+| 422 `decisionBlockInvalid` | `docs create`, `docs edit` with a block naming what the area has not got, or more than 20 blocks; after the length of the body, before everything after it; never on a locked document. Minka's message names the attribute, the hint where the IDs come from | 9 |
 | 422 `documentLocked` | `docs edit` writing the title or the body of a locked document, from the edit after the length of the body and the archive (its blocks go unchecked), before `--expect`; `docs versions restore` of a locked document, after the archive; `docs lock` of a locked document, after the archive; the hint names `docs unlock` | 9 |
 | 422 `documentNotLocked` | `docs unlock` of a document that is not locked, after the archive | 9 |
-| 404 | `docs lock`, `docs unlock` for a client of the project, before every other refusal; `docs lock` of a document that has no newest version | 2 |
+| 404 | `docs lock`, `docs unlock` for a client of the area, before every other refusal; `docs lock` of a document that has no newest version | 2 |
 | 422 `documentAudienceMissing` | unreachable: the audience is held here | — |
 | 422 `notifyIdsMissing`, `notifyIdsWithoutChosenAudience` | `docs create --audience` and `--notify` that do not go together | 9 |
-| 422 `personNotAProjectMember` | `docs create --notify` naming somebody outside the project | 9 |
-| 422 `personCannotSeeIt` | `docs create --notify` naming a client of the project or an agent of one, for a document the clients of it are not shown | 9 |
+| 422 `personNotAnAreaMember` | `docs create --notify` naming somebody outside the area | 9 |
+| 422 `personCannotSeeIt` | `docs create --notify` naming a client of the area or an agent of one, for a document the clients of it are not shown | 9 |
 | 422 `folderUnknown`, `folderArchived` | `docs create --folder`, `docs uploads create --folder`, `docs folders create --folder`, every `move --folder` | 9 |
 | 404 | `restore` of an entry not in the trash by itself, below a folder out of use, or a draft; `restore`, `unarchive` and `docs versions restore` for a client; `delete` and `archive` of somebody else's for a client | 2 |
 | 422 `folderArchived` | `delete` below an archived folder; `unarchive` of an entry archived with a folder above; a folder's `archive`, `edit` and `move` where it or a folder above is archived | 9 |
 | 422 `documentNotArchived`, `uploadNotArchived`, `folderNotArchived` | `unarchive` of an entry not in the archive | 9 |
 | 422 `folderIntoItself` | `docs folders move` into the folder itself or one below it | 9 |
 | 422 `folderIdMissing` | unreachable: every `move` names its place | — |
-| 422 `toolUnknown` | `move --tool` naming a tool of a project you are not on the team of, of the template library, of another organization or not in use | 9 |
+| 422 `toolUnknown` | `move --tool` naming a tool of an area you are not on the team of, of the template library, of another organization or not in use | 9 |
 | 422 `folderUnknown` | `move --tool --folder` naming a folder the tool `--tool` names has not got | 9 |
-| 422 `entrySharesFiles` | `move --tool` into another project of an entry with a file also held by something that stays | 9 |
+| 422 `entrySharesFiles` | `move --tool` into another area of an entry with a file also held by something that stays | 9 |
 | 422 `neighboursAcrossTools` | unreachable: `--after` and `--before` do not go with `--tool` | — |
-| 404 | `move --tool` into another tool for a client of the entry's project | 2 |
+| 404 | `move --tool` into another tool for a client of the entry's area | 2 |
 | 200 outside the tool `--tool` names | `move --tool` against a Minka that reads no `toolId` and moved the entry within its own tool | 7 |
 | 422 `folderTitleMissing`, `folderTitleTooLong`, `folderTitleHasControlCharacters` | `docs folders create`, `docs folders edit` | 9 |
 | 400 `malformedBody` | unreachable for `docs folders create`: `visibleToClients` goes out as a boolean | — |
 | 422 `documentArchived`, `uploadArchived` | every write on an archived entry, or under one, comments and their reactions included, `archive`, `move` and `docs versions restore`, and a folder above the entry counts — but v0.41.0 changes and removes one's own comment below an archived folder; `delete` takes an archived entry, `unarchive` brings it back | 9 |
-| 422 `projectArchived` | every write; on `docs edit`, `docs uploads edit` and the comments before the codes above but after the title, the description and the moment of `--expect`; on `docs create` after the title, the body, an unknown folder (but before an archived one), the audience and `notifyIdsMissing` / `notifyIdsWithoutChosenAudience`, and before `personNotAProjectMember` and `personCannotSeeIt`; on `docs uploads create` with a file when storing it, after the whole transfer, and with `--blob` before `fileUnknown` and again before `fileInUse` | 9 |
+| 422 `areaArchived` | every write; on `docs edit`, `docs uploads edit` and the comments before the codes above but after the title, the description and the moment of `--expect`; on `docs create` after the title, the body, an unknown folder (but before an archived one), the audience and `notifyIdsMissing` / `notifyIdsWithoutChosenAudience`, and before `personNotAnAreaMember` and `personCannotSeeIt`; on `docs uploads create` with a file when storing it, after the whole transfer, and with `--blob` before `fileUnknown` and again before `fileInUse` | 9 |
 | 404 `variantNotAvailable` | `uploads download --variant` of the file of an upload, as for any file | 2 |
 | 422 the comment codes | `docs comments …`, as under a card | 9 |
 
 ## Keeping a tool in order
 
 Minka runs the web's handler for each of these writes, so its statement
-decides who may: the team may do everything; a client of the project puts into
+decides who may: the team may do everything; a client of the area puts into
 the trash and the archive only what they made, may make, rename and move, and
 brings nothing back — no restore, no unarchive, no version (E-298). Each
 refusal of a client is the 404 of something that is not there, and the hint of
@@ -487,7 +487,7 @@ The three kinds take the same five writes, each in the group of its kind
 another, as for the comments, and a group per kind is what keeps a command from
 reading it as the wrong one.
 
-- `delete` takes the entry into the trash of its project, from the tool or from
+- `delete` takes the entry into the trash of its area, from the tool or from
   its archive, a folder with everything in it; `data` is `{id, deleted: true}`,
   as for a card. Below an archived folder it is 422 `folderArchived`: what
   stands there is not taken out on its own.
@@ -512,9 +512,9 @@ reading it as the wrong one.
   The entry keeps its ID, takes everything below a folder along (the trash and
   the archive included) with versions and comments, and lands first among its
   kind there, last in a place arranged by hand. Everything that moves is
-  hidden from clients; whoever is not a member of the target project loses
+  hidden from clients; whoever is not a member of the target area loses
   subscription and notifications; a label stays only if it belongs to the
-  target project, project-wide or of the target tool, so across projects every
+  target area, area-wide or of the target tool, so across areas every
   label comes off and within one the old tool's do. The answer is the entry as
   its own address reads it, in its new place. `--tool` naming the entry's own
   tool is a move within it, as Minka reads it. `--after` and `--before` do not
@@ -527,7 +527,7 @@ reading it as the wrong one.
   tool is `folderUnknown` there.
 - `docs folders create` answers 201 with the folder in the shape of `docs
   list --folder`, its ID under `folder.id`. `visibleToClients` counts only at
-  the top of the tool, in a project open to clients, from the team, and a
+  the top of the tool, in an area open to clients, from the team, and a
   client's own folder at the top is shown to clients anyway. No answer says
   whether it counted, so `--visible-to-clients` beside `--folder` draws a
   `notice` that it does not, and goes out as given. `docs folders edit` needs
@@ -553,38 +553,38 @@ Minka refuses in this order. Every write first finds the entry at its address
 itself, for the team), and reads the body where it takes one. Then:
 
 - `delete`, `archive` and `unarchive` learn why the statement wrote nothing
-  only afterwards: `projectArchived`; then, for `unarchive`, a client (404),
+  only afterwards: `areaArchived`; then, for `unarchive`, a client (404),
   the entry not archived (`…NotArchived`) and a folder above archived
   (`folderArchived`); for `archive` the entry archived itself or through a
   folder above (`documentArchived`, `uploadArchived`, `folderArchived`); for
   `delete` a folder above archived (`folderArchived`); then 404, which for
   `delete` and `archive` is a client and somebody else's. `restore` asks
-  `projectArchived`, then a folder above out of use (404).
-- `move`: an archived entry (`projectArchived`, then its own code), the field
+  `areaArchived`, then a folder above out of use (404).
+- `move`: an archived entry (`areaArchived`, then its own code), the field
   (`folderIdMissing`, a body Minka cannot read), a target it does not know
-  (`folderUnknown`), then `projectArchived`, and only then an archived target
+  (`folderUnknown`), then `areaArchived`, and only then an archived target
   (`folderArchived`), `folderIntoItself` and the place it stands already (200),
-  so an archived project refuses a move to where the entry stands as well.
+  so an archived area refuses a move to where the entry stands as well.
   A `toolId` that is no string is 400 here too.
 - `move` with `toolId` of another tool: an archived entry as above, before the
   body; the body (415, 400, a `toolId` that is no string); a client of the
-  entry's project (404); a `toolId` that is no ID, a tool the person does not
+  entry's area (404); a `toolId` that is no ID, a tool the person does not
   reach as one of the team, of the template library, of another organization
   or not in use (`toolUnknown`); `previousEntryId` or `nextEntryId`, even null
   (`neighboursAcrossTools`); then the field (`folderIdMissing`, 400), a folder
   the target tool has not got (`folderUnknown`), an archived target folder
-  (the target's `projectArchived`, else `folderArchived`); then
-  `projectArchived` of the entry's project and of the target's; and last what
-  the move meets: `bookWithinABook`, `entrySharesFiles` (across projects, a
+  (the target's `areaArchived`, else `folderArchived`); then
+  `areaArchived` of the entry's area and of the target's; and last what
+  the move meets: `bookWithinABook`, `entrySharesFiles` (across areas, a
   file of what moves also held by something that stays), 404 for the rest.
 - `docs folders create`: the tool (404), the title, the folder above
-  (`folderUnknown`; an archived one is `projectArchived` in an archived
-  project and `folderArchived` otherwise), `visibleToClients` that is no
-  boolean (400), then `projectArchived`. An archived folder given to `docs
+  (`folderUnknown`; an archived one is `areaArchived` in an archived
+  area and `folderArchived` otherwise), `visibleToClients` that is no
+  boolean (400), then `areaArchived`. An archived folder given to `docs
   create` and `docs uploads create` is answered the same way. `docs folders edit`: the folder (404), the
-  title, then `projectArchived` and `folderArchived`.
+  title, then `areaArchived` and `folderArchived`.
 - `docs versions restore`: the document (404), a client (404), a version ID
-  that is none or one the document has not got (404), then `projectArchived`
+  that is none or one the document has not got (404), then `areaArchived`
   and `documentArchived`.
 
 ## Books and the order of a place
@@ -663,16 +663,16 @@ nothing about either.
 
 Minka refuses the mark of a folder in this order: the folder (404), `title`
 that is no string (400), `isBook` that is no boolean (400 `malformedBody`;
-an explicit null 422 `isBookNotABoolean`), a client (404), `projectArchived`,
+an explicit null 422 `isBookNotABoolean`), a client (404), `areaArchived`,
 `folderArchived`, `bookWithinABook`, and only then the title. The navigation
 of a document: the document (404), the title, the body, `expectedUpdatedAt`,
 `inNavigation` that is no boolean (400 `malformedBody`; null 422
 `inNavigationNotABoolean`), a client (404), and for an archived document
-`projectArchived` and `documentArchived`. `PUT …/order`: the
+`areaArchived` and `documentArchived`. `PUT …/order`: the
 body (400), the tool (404), `orderUnknown`, the folder (`folderUnknown`; an
-archived one `projectArchived`, then `folderArchived`), `projectArchived`, a
+archived one `areaArchived`, then `folderArchived`), `areaArchived`, a
 client (404). A move with neighbours, after the target: `entryPlaceUnknown`,
-`projectArchived`, `folderOrderAutomatic`, then `folderIntoItself` and, for a
+`areaArchived`, `folderOrderAutomatic`, then `folderIntoItself` and, for a
 folder that changes its place, `bookWithinABook`.
 
 | Answer | Command | Exit |
@@ -786,7 +786,9 @@ is the stored HTML in a minimal page: the same fields as `meta` elements and
   and a link to the page of a page, an upload or a folder of the export or to
   its `/go/item/…` on the host signed in to, becomes a relative link to its
   file — at the section a reference names in `anchor`, or a link in its
-  `#h-…`; a reference's words are the title of its target in the tree.
+  `#h-…`; a reference's words are the title of its target in the tree. A
+  page is found under `/areas/…` and under `/projects/…`, the address an
+  older Minka gives it.
   Anything else keeps its address in Minka: as `docs show` writes it in
   Markdown, as a link with the title in HTML, and a target the reader cannot
   open as Minka's words for it.
@@ -823,7 +825,7 @@ reference into the export takes the title of its target from the tree too.
 So a page follows a page it refers to that was renamed or moved without
 being read itself, and a file that went missing or was changed by hand is
 written from the body kept, as the rules below allow. A client of the
-project is told no versions: every page is read on every run, and the
+area is told no versions: every page is read on every run, and the
 manifest keeps none. `data.documentsRead` counts the pages read.
 
 The limit: every edit makes a version, a maintenance rewrite of the stored

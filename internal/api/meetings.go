@@ -14,7 +14,7 @@ import (
 // Meeting is the meeting of an event on one day, as its reader is shown it.
 type Meeting struct {
 	EventID   string           `json:"eventId"`
-	ProjectID string           `json:"projectId"`
+	AreaID    string           `json:"areaId"`
 	ToolID    string           `json:"toolId"` // the calendar
 	Title     string           `json:"title"`  // the event's
 	Day       *string          `json:"day"`    // the day of the series, nil for an event that does not repeat

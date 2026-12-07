@@ -26,28 +26,28 @@ func idsOf(t *testing.T, list any) []string {
 	return ids
 }
 
-func TestTheCalendarsOfAProjectAreThoseInUse(t *testing.T) {
-	s, f := New(t)
-	answer := callSeries(t, s, f.Token, http.MethodGet, "/projects/"+f.Project.ID+"/calendars", nil)
+func TestTheCalendarsOfAnAreaAreThoseInUse(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	answer := callSeries(t, s, f.Token, http.MethodGet, "/areas/"+f.Area.ID+"/calendars", nil)
 	var list []any
 	_ = json.Unmarshal([]byte(answer.raw), &list)
 	if ids := idsOf(t, list); !reflect.DeepEqual(ids, []string{f.Calendar.ID}) {
 		t.Errorf("calendars %v, want only the one in use", ids)
 	}
 	for _, id := range []string{f.Calendar.ID, f.CalendarOutOfUse.ID} {
-		if answer := callSeries(t, s, f.Token, http.MethodGet, "/calendars/"+id, nil); answer.got != "200" || answer.body["projectId"] != f.Project.ID {
+		if answer := callSeries(t, s, f.Token, http.MethodGet, "/calendars/"+id, nil); answer.got != "200" || answer.body["areaId"] != f.Area.ID {
 			t.Errorf("calendar %s: %s %s", id, answer.got, answer.raw)
 		}
 	}
 	if answer := callSeries(t, s, f.Token, http.MethodGet, "/calendars/"+f.OtherCalendar.ID, nil); answer.raw != NotFoundBody {
-		t.Errorf("a calendar of somebody else's project: %s %s", answer.got, answer.raw)
+		t.Errorf("a calendar of somebody else's area: %s %s", answer.got, answer.raw)
 	}
 }
 
 // Summer time ends in Berlin between the first and the second Monday of the
 // weekly series: 10:00 there stays 10:00, so the moment in UTC moves.
 func TestASpanListsEveryEventOnceAndASeriesWithItsOccurrences(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	span := callSeries(t, s, f.Token, http.MethodGet, eventsOf(f)+"?from=2026-10-19&to=2026-11-02", nil)
 	if span.got != "200" {
 		t.Fatalf("%s %s", span.got, span.raw)
@@ -89,7 +89,7 @@ func TestASpanListsEveryEventOnceAndASeriesWithItsOccurrences(t *testing.T) {
 // The days of a span are the reader's: an event just after midnight in
 // Berlin is on the day before in UTC.
 func TestTheDaysOfASpanAreTheReadersOwn(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	late := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), map[string]any{"title": "Late", "startsAt": "2026-11-11T00:30:00+01:00", "endsAt": "2026-11-11T00:45:00+01:00"})
 	if late.got != "201" {
 		t.Fatalf("%s %s", late.got, late.raw)
@@ -109,7 +109,7 @@ func TestTheDaysOfASpanAreTheReadersOwn(t *testing.T) {
 }
 
 func TestAnEventIsAddedReadChangedAndPutIntoTheTrash(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	created := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), map[string]any{
 		"title": "Planning", "startsAt": "2035-10-05T09:00:00+02:00", "endsAt": "2035-10-05T10:30:00.5+0200",
 		"description": "<p>Come prepared.</p>", "joinUrl": "https://meet.example.com/x", "highlighted": true,
@@ -141,7 +141,7 @@ func TestAnEventIsAddedReadChangedAndPutIntoTheTrash(t *testing.T) {
 }
 
 func TestAChangeSaysWhatBecomesOfTheRepetition(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	created := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), map[string]any{
 		"title": "Cleaning", "firstDay": "2035-10-01", "schedule": map[string]any{"rhythm": "weekly", "weekdays": []int{1, 4}, "endsOn": "2035-12-31"},
 	})
@@ -182,7 +182,7 @@ func TestAChangeSaysWhatBecomesOfTheRepetition(t *testing.T) {
 }
 
 func TestWhatMakesNoEventIsRefusedWithItsCase(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	moments := `"startsAt": "2035-10-05T09:00:00Z", "endsAt": "2035-10-05T10:00:00Z"`
 	for body, want := range map[string]string{
 		`{` + moments + `}`: "422 eventTitleMissing",
@@ -200,7 +200,7 @@ func TestWhatMakesNoEventIsRefusedWithItsCase(t *testing.T) {
 		`{"title": "x", "firstDay": "2035-10-05", "lastDay": "2035-10-04"}`:                         "422 eventEndsBeforeItStarts",
 		`{"title": "x", "startsAt": "2035-10-05T09:00:00Z", "endsAt": "2035-10-05T08:00:00Z"}`:      "422 eventEndsBeforeItStarts",
 		`{"title": "x", "joinUrl": "javascript:alert(1)", ` + moments + `}`:                         "422 eventJoinUrlNotAnAddress",
-		`{"title": "x", "participantIds": ["nobody"], ` + moments + `}`:                             "422 personNotAProjectMember",
+		`{"title": "x", "participantIds": ["nobody"], ` + moments + `}`:                             "422 personNotAnAreaMember",
 		`{"title": "x", "schedule": {"rhythm": "hourly"}, ` + moments + `}`:                         "422 eventRepetitionScheduleInvalid",
 		`{"title": "x", "schedule": {"endsOn": "tomorrow"}, ` + moments + `}`:                       "422 eventRepetitionDatesNotADate",
 		`{"title": "x", "schedule": {"endsOn": "2035-10-04"}, ` + moments + `}`:                     "422 eventRepetitionDatesOutOfOrder",
@@ -247,9 +247,9 @@ func TestWhatMakesNoEventIsRefusedWithItsCase(t *testing.T) {
 
 // The address is looked up before the body is read, the type of every field
 // is checked before any value, and the values in the order the controller
-// reads them; the archived project comes after them and before the people.
+// reads them; the archived area comes after them and before the people.
 func TestTheRefusalsOfAnEventComeInTheOrderOfTheServer(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	if answer := callSeries(t, s, f.StrangerToken, http.MethodPost, eventsOf(f), `{"title": ""}`); answer.raw != NotFoundBody {
 		t.Errorf("a stranger with a body that is wrong: %s %s", answer.got, answer.raw)
 	}
@@ -258,7 +258,7 @@ func TestTheRefusalsOfAnEventComeInTheOrderOfTheServer(t *testing.T) {
 		`{"title": "", "startsAt": "x"}`:                                                                                                                 "422 eventTitleMissing",
 		`{"title": "x", "startsAt": "x", "joinUrl": "ftp://x"}`:                                                                                          "422 eventTimeMissing",
 		`{"title": "x", "firstDay": "2035-10-05", "joinUrl": "ftp://x", "participantIds": ["nobody"]}`:                                                   "422 eventJoinUrlNotAnAddress",
-		`{"title": "x", "firstDay": "2035-10-05", "participantIds": ["nobody"], "schedule": {"day": 40}}`:                                                "422 personNotAProjectMember",
+		`{"title": "x", "firstDay": "2035-10-05", "participantIds": ["nobody"], "schedule": {"day": 40}}`:                                                "422 personNotAnAreaMember",
 		`{"title": "x", "startsAt": "2035-10-05T09:00:00Z", "endsAt": "2035-10-05T10:00:00Z", "schedule": {"day": 40}, "timeZone": "Mars"}`:              "422 eventRepetitionScheduleInvalid",
 		`{"title": "x", "startsAt": "2035-10-05T09:00:00Z", "endsAt": "2035-10-05T10:00:00Z", "schedule": {"endsOn": "2035-01-01"}, "timeZone": "Mars"}`: "422 eventRepetitionTimeZoneUnknown",
 	} {
@@ -271,15 +271,15 @@ func TestTheRefusalsOfAnEventComeInTheOrderOfTheServer(t *testing.T) {
 		t.Errorf("the schedule before the description: %s", answer.got)
 	}
 
-	f.Project.Archived = true
-	if answer := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), `{"title": "x", "firstDay": "2035-10-05", "participantIds": ["`+f.Stranger.ID+`"]}`); answer.got != "422 projectArchived" {
-		t.Errorf("an archived project before the people: %s", answer.got)
+	f.Area.Archived = true
+	if answer := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), `{"title": "x", "firstDay": "2035-10-05", "participantIds": ["`+f.Stranger.ID+`"]}`); answer.got != "422 areaArchived" {
+		t.Errorf("an archived area before the people: %s", answer.got)
 	}
-	if answer := callSeries(t, s, f.Token, http.MethodPatch, "/events/"+f.OnceEvent.ID, `{"title": "Acceptance"}`); answer.got != "422 projectArchived" {
-		t.Errorf("an archived project, even for a change that changes nothing: %s", answer.got)
+	if answer := callSeries(t, s, f.Token, http.MethodPatch, "/events/"+f.OnceEvent.ID, `{"title": "Acceptance"}`); answer.got != "422 areaArchived" {
+		t.Errorf("an archived area, even for a change that changes nothing: %s", answer.got)
 	}
 	if answer := callSeries(t, s, f.Token, http.MethodGet, "/events/"+f.OnceEvent.ID, nil); answer.got != "200" {
-		t.Errorf("reading in an archived project: %s", answer.got)
+		t.Errorf("reading in an archived area: %s", answer.got)
 	}
 	if answer := callSeries(t, s, f.StrangerToken, http.MethodDelete, "/events/"+f.OnceEvent.ID, nil); answer.raw != NotFoundBody {
 		t.Errorf("only a member hears why: %s", answer.raw)
@@ -287,14 +287,14 @@ func TestTheRefusalsOfAnEventComeInTheOrderOfTheServer(t *testing.T) {
 }
 
 func TestAClientReadsAndWritesOnlyWhatIsShownToClients(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	const client = "minka_pat_client"
 	span := eventsOf(f) + "?from=2026-10-19&to=2026-10-25"
 	if answer := callSeries(t, s, client, http.MethodGet, span, nil); answer.raw != NotFoundBody {
 		t.Errorf("a calendar hidden from clients: %s %s", answer.got, answer.raw)
 	}
-	calendars := "/projects/" + f.Project.ID + "/calendars"
+	calendars := "/areas/" + f.Area.ID + "/calendars"
 	if answer := callSeries(t, s, client, http.MethodGet, calendars, nil); strings.TrimSpace(answer.raw) != "[]" {
 		t.Errorf("a client is told of a calendar hidden from them: %s", answer.raw)
 	}
@@ -339,7 +339,7 @@ func TestAClientReadsAndWritesOnlyWhatIsShownToClients(t *testing.T) {
 // at the same moment by their identifier, and so does the fake. They are
 // named here against that order, so that the order named cannot pass for it.
 func TestParticipantsKeepTheirPlaceAndNewcomersFollow(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	later, earlier := f.Bruno.ID, f.Agent.ID
 	if later < earlier {
 		later, earlier = earlier, later
@@ -348,16 +348,16 @@ func TestParticipantsKeepTheirPlaceAndNewcomersFollow(t *testing.T) {
 	if got := idsOf(t, answer.body["participants"]); !reflect.DeepEqual(got, []string{f.Anke.ID, earlier, later}) {
 		t.Errorf("participants %v, want Anke first, then the newcomers once each by their identifier", got)
 	}
-	if answer := callSeries(t, s, f.Token, http.MethodPatch, "/events/"+f.WeeklyEvent.ID, map[string]any{"participantIds": []string{f.Stranger.ID}}); answer.got != "422 personNotAProjectMember" {
+	if answer := callSeries(t, s, f.Token, http.MethodPatch, "/events/"+f.WeeklyEvent.ID, map[string]any{"participantIds": []string{f.Stranger.ID}}); answer.got != "422 personNotAnAreaMember" {
 		t.Errorf("a stranger: %s", answer.got)
 	}
 }
 
-// Every value is held before the archived project is asked, so a body that
+// Every value is held before the archived area is asked, so a body that
 // is wrong says what is wrong with it there as well.
-func TestTheValuesOfAnEventComeBeforeTheArchivedProject(t *testing.T) {
-	s, f := New(t)
-	f.Project.Archived = true
+func TestTheValuesOfAnEventComeBeforeTheArchivedArea(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	f.Area.Archived = true
 	long := strings.Repeat("a", maxEventDescriptionLength+1)
 	for body, want := range map[string]string{
 		`{"title": "x", "startsAt": "2035-10-05T09:00:00", "endsAt": "2035-10-05T10:00:00"}`: "422 eventTimeNotReadable",
@@ -401,7 +401,7 @@ func TestAClockTimeAChangeOfSummerTimeMeetsIsPlacedAsPHPPlacesIt(t *testing.T) {
 }
 
 func TestASeriesIsReadInTheDaysOfItsReader(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	late := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), map[string]any{
 		"title": "Night shift", "startsAt": "2026-11-02T00:30:00+01:00", "endsAt": "2026-11-02T00:45:00+01:00",
 		"schedule": map[string]any{"rhythm": "daily", "weekdays": []int{1, 2, 3, 4, 5, 6, 7}}, "timeZone": "Europe/Berlin",
@@ -425,7 +425,7 @@ func TestASeriesIsReadInTheDaysOfItsReader(t *testing.T) {
 
 // An occurrence that started the evening before reaches into the day.
 func TestAnOccurrenceOfTheEveningBeforeReachesIntoASpan(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	shift := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), map[string]any{
 		"title": "Late shift", "startsAt": "2026-11-02T23:00:00+01:00", "endsAt": "2026-11-03T01:00:00+01:00",
 		"schedule": map[string]any{"rhythm": "daily", "weekdays": []int{1, 2, 3, 4, 5, 6, 7}},
@@ -444,7 +444,7 @@ func TestAnOccurrenceOfTheEveningBeforeReachesIntoASpan(t *testing.T) {
 
 // A skipped hour may move the start past the end; the end then stays with it.
 func TestAnOccurrenceAcrossASkippedHourEndsNotBeforeItStarts(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	early := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), map[string]any{
 		"title": "Early", "startsAt": "2026-03-22T02:30:00+01:00", "endsAt": "2026-03-22T03:10:00+01:00",
 		"schedule": map[string]any{"rhythm": "weekly"},
@@ -458,7 +458,7 @@ func TestAnOccurrenceAcrossASkippedHourEndsNotBeforeItStarts(t *testing.T) {
 }
 
 func TestATitleOfAnEventIsRefusedInMinkasWords(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	answer := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), `{"title": "", "firstDay": "2035-10-05"}`)
 	if message := answer.body["error"].(map[string]any)["message"]; message != "An event needs a title." {
 		t.Errorf("message %q", message)
@@ -472,7 +472,7 @@ func TestATitleOfAnEventIsRefusedInMinkasWords(t *testing.T) {
 // A zone is one of PHP's list, the names of the backward table included and
 // kept as given, and held to it exactly, whatever the file system ignores.
 func TestAZoneIsOneOfPHPsListInItsOwnCapitals(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for zone, want := range map[string]string{
 		"Europe/Berlin": "201", "CET": "201", "Europe/Kiev": "201", "US/Pacific": "201",
 		"Europe/berlin": "422 eventRepetitionTimeZoneUnknown", "europe/Berlin": "422 eventRepetitionTimeZoneUnknown",
@@ -490,7 +490,7 @@ func TestAZoneIsOneOfPHPsListInItsOwnCapitals(t *testing.T) {
 // The type of every field is held in the order the controller reads them:
 // the people, then the zone, then the time.
 func TestTheTypesOfTheFieldsOfAnEventAreHeldInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for body, field := range map[string]string{
 		`{"title": "x", "participantIds": "x", "timeZone": 5}`: "participantIds",
 		`{"title": "x", "startsAt": 5, "timeZone": 5}`:         "timeZone",
@@ -505,7 +505,7 @@ func TestTheTypesOfTheFieldsOfAnEventAreHeldInMinkasOrder(t *testing.T) {
 }
 
 func TestAnIntervalReachesUpTo99(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for interval, want := range map[int]string{99: "201", 100: "422 eventRepetitionScheduleInvalid", 0: "422 eventRepetitionScheduleInvalid"} {
 		answer := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), map[string]any{
 			"title": "x", "firstDay": "2035-10-05", "schedule": map[string]any{"rhythm": "weekly", "interval": interval},
@@ -519,7 +519,7 @@ func TestAnIntervalReachesUpTo99(t *testing.T) {
 // Minka trims the days, the link and the zone of an event before it reads
 // them, and neither the moments nor the days of a schedule.
 func TestOnlyTheDaysTheLinkAndTheZoneOfAnEventAreTrimmed(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	allDay := callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), `{"title": "x", "firstDay": " 2035-10-05 ", "lastDay": "\t2035-10-06\n", "joinUrl": " https://meet.example.com/x "}`)
 	if allDay.got != "201" || allDay.body["firstDay"] != "2035-10-05" || allDay.body["lastDay"] != "2035-10-06" || allDay.body["joinUrl"] != "https://meet.example.com/x" {
 		t.Errorf("trimmed fields: %s %s", allDay.got, allDay.raw)

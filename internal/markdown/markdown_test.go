@@ -151,7 +151,7 @@ func TestKeepLineBreaksKeepsEveryLine(t *testing.T) {
 // address, the anchor included, which Minka keeps on the reference it makes.
 func TestASectionOfADocumentReachesMinkaWithItsAnchor(t *testing.T) {
 	const item = "https://minka.example/go/item/01a0#h-zugang-pruefen"
-	const page = "https://minka.example/projects/p/files/t/01a0#h-setup-2"
+	const page = "https://minka.example/areas/p/files/t/01a0#h-setup-2"
 	for source, want := range map[string]string{
 		"<" + item + ">": `<p><a href="` + item + `">` + item + `</a></p>`,
 		page + ".":       `<p><a href="` + page + `">` + page + `</a>.</p>`,
@@ -181,7 +181,7 @@ func TestNamesAndAddressesReachMinkaInTheFormItTurnsIntoReferences(t *testing.T)
 		"<" + address + ">":              "<p>" + link + "</p>",
 		"[the card](" + address + ")":    `<p><a href="` + address + `">the card</a></p>`,
 		"`#MNK-1` and `" + address + "`": "<p><code>#MNK-1</code> and <code>" + address + "</code></p>",
-		"https://minka.example/projects/p/boards/b/cards/c?x=1&y=2#f, ok": `<p><a href="https://minka.example/projects/p/boards/b/cards/c?x=1&amp;y=2#f">https://minka.example/projects/p/boards/b/cards/c?x=1&amp;y=2#f</a>, ok</p>`,
+		"https://minka.example/areas/p/boards/b/cards/c?x=1&y=2#f, ok": `<p><a href="https://minka.example/areas/p/boards/b/cards/c?x=1&amp;y=2#f">https://minka.example/areas/p/boards/b/cards/c?x=1&amp;y=2#f</a>, ok</p>`,
 	} {
 		if got := ToHTML(source); got.HTML != want || len(got.Warnings) != 0 {
 			t.Errorf("%q\n got: %q %v\nwant: %q", source, got.HTML, got.Warnings, want)

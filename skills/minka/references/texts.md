@@ -37,7 +37,7 @@
   `--drop-attachments` is given — the refusal calls them all attachments,
   after the flag. This holds for every text below and in the other references
   as well. Where Minka refuses
-  the write anyway — an archived project, a card, post, document, list or
+  the write anyway — an archived area, a card, post, document, list or
   to-do in an archive, somebody else's comment — there is no exit 1: Minka's
   own refusal comes, and `--drop-attachments` would change nothing about it.
 - `cards show --styled` prints the description as Markdown, which can be edited
@@ -147,10 +147,10 @@ block whose `tool` is `null` is of a tool you cannot see.
 
 To insert a block:
 
-1. `minka decisions tools <projectId> --json` gives the tool's ID.
+1. `minka decisions tools <areaId> --json` gives the tool's ID.
 2. Only for filters: `minka decisions statuses <toolId> --json` (status),
-   `minka labels list --project <projectId> --json` (label of the project; a
-   label of the Decisions tool counts too), `minka events tools <projectId>`
+   `minka labels list --area <areaId> --json` (label of the area; a
+   label of the Decisions tool counts too), `minka events tools <areaId>`
    and `minka events list <calendarToolId> --from <day> --to <day> --json`
    (`decided-in` an event; `applies-to` an event or a card, a card by the `id`
    of `minka cards show <cardId> --json`).
@@ -172,7 +172,7 @@ save, or reset the co-editing there. Never send a different text to get the
 title through.
 
 A marker with an unknown attribute, no tool, single quotes or a value that is
-no ID exits 1 before anything is sent. An ID the project has not got is
+no ID exits 1 before anything is sent. An ID the area has not got is
 `decisionBlockInvalid`, exit 9, the message naming the attribute; nothing is
 written. A block the text holds already is not checked again. At most 20 blocks
 per text. A locked document takes no edit of its title or body and no restored version
@@ -186,7 +186,7 @@ comments — show the marker alone, and Minka does not check a block there.
 
 ## Naming somebody in a text
 
-- `people list <projectId>` and `conversations people <conversationId>` give
+- `people list <areaId>` and `conversations people <conversationId>` give
   every person a `kind` (`human`, `agent` or `bot`), a `principal` (the human
   an agent acts for, otherwise null) and a `mention: {handle, markup}`. An
   agent that stepped down is in no such list any more, however long its name
@@ -196,13 +196,13 @@ comments — show the marker alone, and Minka does not check a block there.
   hold it:
 
 ```bash
-MARKUP=$(minka people list <projectId> --quiet | jq -r '.[] | select(.name == "Anke") | .mention.markup')
+MARKUP=$(minka people list <areaId> --quiet | jq -r '.[] | select(.name == "Anke") | .mention.markup')
 printf '%s please have a look' "$MARKUP" | minka comments create <cardId> - --format html
 ```
 
 - The person named is notified and becomes a subscriber of the card.
-- A mention holds in the circle it was asked for: one of a project belongs in
-  texts of that project, one of a conversation in that conversation. Anywhere
+- A mention holds in the circle it was asked for: one of an area belongs in
+  texts of that area, one of a conversation in that conversation. Anywhere
   else the server drops it while saving, without an error.
 - `cards show --styled` and `messages list --styled` show a mention as `@Name`.
 

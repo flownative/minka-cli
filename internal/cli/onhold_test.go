@@ -244,15 +244,15 @@ func TestColumnsOnHoldRefusesASystemColumn(t *testing.T) {
 	}
 }
 
-// An archived project says so before a system column answers like one that
+// An archived area says so before a system column answers like one that
 // does not exist, as Minka asks after the write was refused.
-func TestColumnsOnHoldOfTriageInAnArchivedProjectSaysItIsArchived(t *testing.T) {
+func TestColumnsOnHoldOfTriageInAnArchivedAreaSaysItIsArchived(t *testing.T) {
 	e := newTestEnv(t)
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 
 	env, r := e.runJSON("", "columns", "on-hold", e.fixture.Triage.ID)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "projectArchived" {
+	if env.Meta["apiCode"] != "areaArchived" {
 		t.Errorf("apiCode %v", env.Meta["apiCode"])
 	}
 }
@@ -287,12 +287,12 @@ func TestColumnsOnHoldOfAForeignColumnIsNotFound(t *testing.T) {
 		}
 		// The hint is the help here: it names what such an answer can mean,
 		// and a system column is no longer one of the meanings.
-		if env.Hint != "It does not exist or belongs to a project you are not a member of." {
+		if env.Hint != "It does not exist or belongs to an area you are not a member of." {
 			t.Errorf("%s: hint %q", columnID, env.Hint)
 		}
 	}
 	if foreign.OnHoldEnabled {
-		t.Error("a column of another project got an area on hold")
+		t.Error("a column of another area got an area on hold")
 	}
 }
 

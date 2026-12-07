@@ -67,10 +67,10 @@ type SearchHit struct {
 	Excerpt string `json:"excerpt"` // plain text around the match
 	// Section is the heading above the match in a document; nil for every
 	// other kind and for a match before the first heading.
-	Section   *SearchSection `json:"section"`
-	ProjectID string         `json:"projectId"` // empty for a private conversation
-	ToolID    string         `json:"toolId"`
-	Project   string         `json:"project"` // the name of the project
+	Section *SearchSection `json:"section"`
+	AreaID  string         `json:"areaId"` // empty for a private conversation
+	ToolID  string         `json:"toolId"`
+	Area    string         `json:"area"` // the name of the area
 	// ShortID is the card's, or the one of the card a comment stands under,
 	// where its board shows short identifiers.
 	ShortID   *string `json:"shortId"`
@@ -109,16 +109,16 @@ type searchPage struct {
 }
 
 // SearchQuery is a search across everything the person may read, narrowed to
-// kinds and a project, or within a Docs & Files tool, a folder and everything
+// kinds and an area, or within a Docs & Files tool, a folder and everything
 // beneath it, or both.
 type SearchQuery struct {
-	Term      string
-	Kinds     []string // none for every kind
-	ProjectID string
-	ToolID    string
-	FolderID  string
-	Sort      string // best or recent; Minka takes anything else as best
-	Offset    string // the next of the page before; the first page without it
+	Term     string
+	Kinds    []string // none for every kind
+	AreaID   string
+	ToolID   string
+	FolderID string
+	Sort     string // best or recent; Minka takes anything else as best
+	Offset   string // the next of the page before; the first page without it
 }
 
 // searchPageOf reads one page of hits.
@@ -128,8 +128,8 @@ func (c *Client) searchPageOf(ctx context.Context, query SearchQuery) (Result[se
 	if len(query.Kinds) > 0 {
 		values.Set("kinds", strings.Join(query.Kinds, ","))
 	}
-	if query.ProjectID != "" {
-		values.Set("projectId", query.ProjectID)
+	if query.AreaID != "" {
+		areaQuery(values, query.AreaID)
 	}
 	if query.ToolID != "" {
 		values.Set("toolId", query.ToolID)

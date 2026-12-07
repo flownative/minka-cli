@@ -73,7 +73,7 @@ func (s *Server) addColumn(w http.ResponseWriter, r *http.Request, person *Perso
 // refusing the colour keeps its title as well. A null colour makes a working
 // column white, which is how a column without a colour looks, and a null role
 // takes it away. A title the column bears already is no write while the
-// project is in use; a role or colour it bears already is.
+// area is in use; a role or colour it bears already is.
 func (s *Server) updateColumn(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, column := s.visibleColumnOfTheTeam(r.PathValue("columnId"), person)
 	if column == nil {
@@ -148,7 +148,7 @@ func (s *Server) updateColumn(w http.ResponseWriter, r *http.Request, person *Pe
 		}
 		column.Color = &chosen
 	}
-	unchanged := !s.projectOf(board).Archived && equalTitles(column.CustomTitle, newTitle)
+	unchanged := !s.areaOf(board).Archived && equalTitles(column.CustomTitle, newTitle)
 	if titleNamed && !unchanged {
 		if s.columnWriteRefused(w, board, column, "") {
 			return
@@ -163,7 +163,7 @@ func (s *Server) updateColumn(w http.ResponseWriter, r *http.Request, person *Pe
 // board is refused. One the person cannot see, a system column of the board
 // and the column itself are passed over, as the gap is looked for among the
 // working columns alone. A column that stands where it is asked to go already
-// is no write while the project is in use.
+// is no write while the area is in use.
 func (s *Server) moveColumn(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, column := s.visibleColumnOfTheTeam(r.PathValue("columnId"), person)
 	if column == nil {
@@ -216,7 +216,7 @@ func (s *Server) moveColumn(w http.ResponseWriter, r *http.Request, person *Pers
 	} else if i := indexOfColumn(working, deref(nextID)); i >= 0 {
 		to = i
 	}
-	if from == to && !s.projectOf(board).Archived {
+	if from == to && !s.areaOf(board).Archived {
 		writeJSON(w, http.StatusOK, s.columnResource(board, column, person))
 		return
 	}
@@ -235,7 +235,7 @@ func (s *Server) moveColumn(w http.ResponseWriter, r *http.Request, person *Pers
 	writeJSON(w, http.StatusOK, s.columnResource(board, column, person))
 }
 
-// removeColumn puts a working column into the trash of its project, and its
+// removeColumn puts a working column into the trash of its area, and its
 // cards go with it untouched: none of them is at its address until the column
 // is back, which only the web does.
 func (s *Server) removeColumn(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -258,7 +258,7 @@ func (s *Server) removeColumn(w http.ResponseWriter, r *http.Request, person *Pe
 }
 
 // visibleColumnOfTheTeam finds a column for a write on it. A client of the
-// project gets nothing, so that it hears of no field, system column or archive
+// area gets nothing, so that it hears of no field, system column or archive
 // what it would not hear of a column that does not exist.
 func (s *Server) visibleColumnOfTheTeam(id string, person *Person) (*Board, *Column) {
 	if s.isAClient(person.ID) {
@@ -268,10 +268,10 @@ func (s *Server) visibleColumnOfTheTeam(id string, person *Person) (*Board, *Col
 }
 
 // columnWriteRefused answers a write Minka's statement does not let through,
-// in the order Minka asks why once it failed: an archived project, then
+// in the order Minka asks why once it failed: an archived area, then
 // Triage, Not now or Done where systemCode names what they refuse.
 func (s *Server) columnWriteRefused(w http.ResponseWriter, board *Board, column *Column, systemCode string) bool {
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return true
 	}
 	if systemCode != "" && column != nil && column.Type != "column" {

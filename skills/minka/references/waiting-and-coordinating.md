@@ -60,11 +60,11 @@ minka notifications count --json                       # data.unreadCount: the n
 ```
 
 - `show` hands over `title` (the push's own sentence, which may say less than
-  the `summary` of the wait), `body` (the project), `appUrl`, `read` and
+  the `summary` of the wait), `body` (the area), `appUrl`, `read` and
   `unreadCount`. It marks nothing read.
 - `mark-read` of a line already read changes nothing.
 - Exit 2 (`not_found`) means the line is somebody else's, is about something
-  you may no longer see — a project you left or that is archived, something
+  you may no longer see — an area you left or that is archived, something
   in the trash — or is gone.
 - The count is the bell's: reactions and unread private messages one by one
   are in it, so it is not the number of lines a wait prints.
@@ -88,8 +88,8 @@ minka boards coordinator release <boardId> --json   # remove your entry
 - A claim needs `--session <name>`: a name you choose, such as `planning` or
   `"Planung März"`: 1 to 64 characters, no control or format character, sent
   as written. It is not taken from `$CLAUDE_CODE_SESSION_ID`. Keep the same
-  name for every renewal; a new name is a new session. In an archived project
-  a claim exits 9 with `projectArchived`.
+  name for every renewal; a new name is a new session. In an archived area
+  a claim exits 9 with `areaArchived`.
 - A claim answers the entry with `columns` (in board order, each with `id`,
   `type`, `title` and `role`) and `conventions` (`text`, `updatedAt`,
   `updatedBy`, `version`, or null). Read both on every claim: they are what
@@ -107,7 +107,7 @@ minka boards coordinator release <boardId> --json   # remove your entry
   is every `minka notifications wait` of the same account, so a session that
   keeps waiting keeps its entry. A forgotten entry blocks nobody.
 - `data` null with a notice that the board does not show it means you are a
-  client of the project, who cannot coordinate.
+  client of the area, who cannot coordinate.
 - `minka boards show <boardId>` names the entry as well, as "Coordinated by"
   and the person: your own on a current Minka.
 - Exit 9 with `meta.apiCode` `coordinatorTaken` comes only from a Minka older

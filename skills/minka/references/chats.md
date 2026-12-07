@@ -4,7 +4,7 @@
 
 ```bash
 minka conversations people <conversationId> --json
-minka chats list <projectId> --json
+minka chats list <areaId> --json
 minka chats show <chatId> --json
 minka messages list <chatId> [--before <seq> | --after <changeSeq>] [--limit <n>] --json
 minka messages create <chatId> - [--client-message-id <uuid>] [--reply-to <messageId>] --json < message.txt
@@ -14,17 +14,17 @@ minka messages react <chatId> <messageId> 👍 --json
 minka messages unreact <chatId> <messageId> 👍 --json
 minka chats mark-read <chatId> [--seq <seq>] --json
 minka conversations list --json
-minka conversations with <person> [--project <projectId>] --json
+minka conversations with <person> [--area <areaId>] --json
 ```
 
 ## Chats
 
-- `chats list <projectId>` gives `{id, name, unreadCount, appUrl}`.
+- `chats list <areaId>` gives `{id, name, unreadCount, appUrl}`.
   `unreadCount` never counts your own messages, removed ones or lines an
   import brought. The same holds for a conversation.
-- `chats show <chatId>` gives one chat of a project by its ID alone as `{id,
-  projectId, project {id, name}, name, appUrl}`. A private conversation stands
-  in no project and exits 2 there.
+- `chats show <chatId>` gives one chat of an area by its ID alone as `{id,
+  areaId, area {id, name}, name, appUrl}`. A private conversation stands
+  in no area and exits 2 there.
 - `messages list --styled` shows a message as Markdown when it carries markup,
   so a file in it is a Markdown image or link and a mention is `@Name`. The
   plain `bodyText` beside every message has neither.
@@ -73,7 +73,7 @@ minka conversations with <person> [--project <projectId>] --json
 
 ## Private conversations
 
-- A conversation is a chat without a project, between two people. `conversations
+- A conversation is a chat without an area, between two people. `conversations
   list` gives `{id, name, counterpart {id, name}, lastMessageText,
   lastMessageAt, unreadCount, appUrl}`, the newest word first. `name` is the
   other person. `lastMessageText` is the last word without markup, its line
@@ -82,8 +82,8 @@ minka conversations with <person> [--project <projectId>] --json
   fields are null while nothing has been said.
 - `conversations with <person>` answers with the conversation with that person
   and begins it where there is none, so asking twice is no mistake. A person is
-  given by ID; with `--project` a name or an e-mail address is looked up among
-  the members of that project. Nobody of the organization, and your own ID,
+  given by ID; with `--area` a name or an e-mail address is looked up among
+  the members of that area. Nobody of the organization, and your own ID,
   exit 2.
 - The ID of a conversation is a chat ID: read it with `messages list`, write
   with `messages create`, change and remove with `messages edit` and `messages
@@ -93,5 +93,5 @@ minka conversations with <person> [--project <projectId>] --json
   puts a file in, and `conversations people <conversationId>` gives the two
   people with the markup that names them there. Somebody outside the two
   exits 2.
-- Conversations are not among the chats of a project, and the chats of a
-  project are not among the conversations.
+- Conversations are not among the chats of an area, and the chats of an
+  area are not among the conversations.

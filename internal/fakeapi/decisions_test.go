@@ -12,7 +12,7 @@ import (
 // A decision from before its tool had statuses holds, and the filter by the
 // status of role holds lists it; the archive is listed by no filter.
 func TestADecisionWithoutAStatusIsListedAsInForce(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.ProposedDecision.StatusID = ""
 	list := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
 
@@ -37,9 +37,9 @@ func TestADecisionWithoutAStatusIsListedAsInForce(t *testing.T) {
 }
 
 // A new decision is refused in the order the controller asks: the tool, each
-// field in turn, the project, and last the subject before the earlier one.
+// field in turn, the area, and last the subject before the earlier one.
 func TestANewDecisionIsRefusedInTheOrderMinkaAsks(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	tool := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
 	nowhere := "/api/v1/decisions-tools/" + newID() + "/decisions"
 	unknownCard := `{"kind":"card","id":"` + newID() + `"}`
@@ -49,7 +49,7 @@ func TestANewDecisionIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 		{"no sentence for a tool never made", nowhere, `{"title":""}`, "404"},
 		{"no sentence and no status", tool, `{"title":"","status":"decided"}`, "422 decisionTitleMissing"},
 		{"a status that is none beside a stranger", tool, `{"title":"T","status":"In force","decidedBy":[{"personId":"` + f.Stranger.ID + `"}]}`, "422 decisionStatusUnknown"},
-		{"a stranger beside votes too long", tool, `{"title":"T","decidedBy":[{"personId":"` + f.Stranger.ID + `"}],"votes":"` + strings.Repeat("x", 101) + `"}`, "422 personNotAProjectMember"},
+		{"a stranger beside votes too long", tool, `{"title":"T","decidedBy":[{"personId":"` + f.Stranger.ID + `"}],"votes":"` + strings.Repeat("x", 101) + `"}`, "422 personNotAnAreaMember"},
 		{"both relations beside a subject of no shape", tool, `{"title":"T","supersedes":"` + f.Decision.ID + `","revokes":"` + f.Decision.ID + `","appliesTo":{"kind":"todo"}}`, "422 decisionEarlierTwice"},
 		{"a subject of no shape beside a day that is none", tool, `{"title":"T","appliesTo":{"kind":"todo"},"validUntil":"soon"}`, "400 malformedBody"},
 		{"an unknown subject beside an unknown earlier one", tool, `{"title":"T","appliesTo":` + unknownCard + `,"supersedes":"` + newID() + `"}`, "422 decisionAppliesToUnknown"},
@@ -60,16 +60,16 @@ func TestANewDecisionIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 		}
 	}
 
-	f.Project.Archived = true
-	if got, _ := answerTo(t, s, f.Token, http.MethodPost, tool, `{"title":"T","appliesTo":`+unknownCard+`}`); got != "422 projectArchived" {
-		t.Errorf("an unknown subject in an archived project: %s", got)
+	f.Area.Archived = true
+	if got, _ := answerTo(t, s, f.Token, http.MethodPost, tool, `{"title":"T","appliesTo":`+unknownCard+`}`); got != "422 areaArchived" {
+		t.Errorf("an unknown subject in an archived area: %s", got)
 	}
 }
 
 // A later decision moves the earlier one only while it holds, and a change of
 // the status alone makes no version.
 func TestTheEarlierDecisionFollowsOnlyALaterOneInForce(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	tool := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
 
 	got, later := answerTo(t, s, f.Token, http.MethodPost, tool, `{"title":"Tuesdays","status":"proposed","supersedes":"`+f.Decision.ID+`"}`)
@@ -101,7 +101,7 @@ func TestTheEarlierDecisionFollowsOnlyALaterOneInForce(t *testing.T) {
 // A decision from before its tool had statuses holds without a status of role
 // holds, so naming an earlier decision moves nothing.
 func TestALaterDecisionWithoutAStatusMovesNothing(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.ProposedDecision.StatusID = ""
 
 	if got, _ := answerTo(t, s, f.Token, http.MethodPatch, "/api/v1/decisions/"+f.ProposedDecision.ID, `{"supersedes":"`+f.Decision.ID+`"}`); got != "200" {
@@ -115,7 +115,7 @@ func TestALaterDecisionWithoutAStatusMovesNothing(t *testing.T) {
 // An earlier decision that went into the archive since stays where it is
 // when the later one comes into force.
 func TestAnEarlierDecisionOfTheArchiveDoesNotFollow(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	later := &Decision{ID: newID(), Title: "Later", StatusID: f.Decisions.StatusOfRole("proposed").ID,
 		EarlierID: f.ArchivedDecision.ID, Relation: "supersedes", CreatedAt: s.now, UpdatedAt: s.now, CreatorID: f.Bruno.ID}
 	f.Decisions.Decisions = append(f.Decisions.Decisions, later)
@@ -131,7 +131,7 @@ func TestAnEarlierDecisionOfTheArchiveDoesNotFollow(t *testing.T) {
 // A change meets an unknown earlier decision before an unknown subject, and
 // an empty relation beside the other is both named.
 func TestAChangeIsRefusedInTheOrderMinkaAsks(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	address := "/api/v1/decisions/" + f.ProposedDecision.ID
 	unknownCard := `{"kind":"card","id":"` + newID() + `"}`
 
@@ -148,7 +148,7 @@ func TestAChangeIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 // Who decided is named once each, a name in any case, before the limit of
 // fifty is counted.
 func TestWhoDecidedIsNamedOnceEach(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	names := []string{`{"personId":"` + f.Anke.ID + `"}`, `{"personId":"` + f.Anke.ID + `"}`}
 	for i := 0; i < 50; i++ {
 		names = append(names, `{"name":"Board"}`, `{"name":"BOARD"}`)
@@ -164,17 +164,17 @@ func TestWhoDecidedIsNamedOnceEach(t *testing.T) {
 // decision tells only where it comes newly into a status of role proposed or
 // holds. Whether the people chosen may be told is asked only then.
 func TestADecisionTellsItsAudienceOnlyWhereItIsProposedOrComesIntoForce(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	tool := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
 
 	for _, c := range []struct{ name, body, want string }{
 		{"a day that is none beside an audience that is none", `{"title":"T","reviewOn":"soon","audience":"all"}`, "422 decisionReviewOnNotADay"},
 		{"an audience that is none", `{"title":"T","audience":"all"}`, "422 decisionAudienceUnknown"},
 		{"a list that is none", `{"title":"T","audience":"chosen","notifyIds":"` + f.Anke.ID + `"}`, "400 malformedBody"},
-		{"a name that is no ID beside people without chosen", `{"title":"T","notifyIds":["Anke"]}`, "422 personNotAProjectMember"},
+		{"a name that is no ID beside people without chosen", `{"title":"T","notifyIds":["Anke"]}`, "422 personNotAnAreaMember"},
 		{"chosen without people", `{"title":"T","audience":"chosen","notifyIds":[]}`, "422 notifyIdsMissing"},
 		{"people without chosen", `{"title":"T","notifyIds":["` + f.Anke.ID + `"]}`, "422 notifyIdsWithoutChosenAudience"},
-		{"a stranger chosen", `{"title":"T","audience":"chosen","notifyIds":["` + f.Stranger.ID + `"]}`, "422 personNotAProjectMember"},
+		{"a stranger chosen", `{"title":"T","audience":"chosen","notifyIds":["` + f.Stranger.ID + `"]}`, "422 personNotAnAreaMember"},
 		{"a client chosen for a decision not shown to clients", `{"title":"T","audience":"chosen","notifyIds":["` + f.Client.ID + `"]}`, "422 personCannotSeeIt"},
 		{"a client chosen for a decision shown to clients", `{"title":"T","visibleToClients":true,"audience":"chosen","notifyIds":["` + f.Client.ID + `"]}`, "201"},
 		{"a stranger chosen for a draft, which tells nobody", `{"title":"T","status":"draft","audience":"chosen","notifyIds":["` + f.Stranger.ID + `"]}`, "201"},
@@ -216,7 +216,7 @@ func TestADecisionTellsItsAudienceOnlyWhereItIsProposedOrComesIntoForce(t *testi
 // A decision is found by its short identifier in any case and under a former
 // prefix, under the conditions of its page; every miss is the same 404.
 func TestADecisionIsFoundByItsShortIdentifier(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	f.Decisions.Prefix, f.Decisions.FormerPrefixes = "ENT", []string{"DEC"}
 	f.Decision.ShortID, f.DraftDecision.ShortID = "ENT-2", "ENT-4"
@@ -227,7 +227,7 @@ func TestADecisionIsFoundByItsShortIdentifier(t *testing.T) {
 		{"a draft for the team", f.Token, "ENT-4", f.DraftDecision.ID},
 		{"a decision shown to clients for a client", "minka_pat_client", "ENT-2", f.Decision.ID},
 		{"a draft for a client", "minka_pat_client", "ENT-4", ""},
-		{"of another project", f.Token, "E-1", ""},
+		{"of another area", f.Token, "E-1", ""},
 		{"unknown", f.Token, "ENT-99", ""},
 		{"of the wrong shape", f.Token, "kein", ""},
 		{"a card's", f.Token, f.CardInTriage.ShortID, ""},
@@ -251,7 +251,7 @@ func TestADecisionIsFoundByItsShortIdentifier(t *testing.T) {
 // and the writer of a later decision that moved it; a save that keeps the
 // status keeps who set it. The list narrows to those an agent set by hand.
 func TestADecisionKeepsWhoSetItsStatus(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	list := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
 	if got, _ := answerTo(t, s, f.Token, http.MethodGet, list+"?setBy=human", ""); got != "422 decisionSetByUnknown" {
 		t.Fatalf("setBy=human: %s", got)
@@ -304,7 +304,7 @@ func TestADecisionKeepsWhoSetItsStatus(t *testing.T) {
 // the first who cannot be told decides. A change meets them before the
 // earlier decision and the subject, a new decision after both.
 func TestThePeopleChosenAreRefusedWhereTheHandlerMeetsThem(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	tool := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
 	address := "/api/v1/decisions/" + f.ProposedDecision.ID
 	unknownEarlier := `"supersedes":"` + newID() + `"`
@@ -313,10 +313,10 @@ func TestThePeopleChosenAreRefusedWhereTheHandlerMeetsThem(t *testing.T) {
 	}
 
 	for _, c := range []struct{ name, method, path, body, want string }{
-		{"a change: a stranger beside an unknown earlier one", http.MethodPatch, address, `{"status":"holds",` + unknownEarlier + `,` + people(f.Stranger.ID) + `}`, "422 personNotAProjectMember"},
+		{"a change: a stranger beside an unknown earlier one", http.MethodPatch, address, `{"status":"holds",` + unknownEarlier + `,` + people(f.Stranger.ID) + `}`, "422 personNotAnAreaMember"},
 		{"a new one: a stranger beside an unknown earlier one", http.MethodPost, tool, `{"title":"T",` + unknownEarlier + `,` + people(f.Stranger.ID) + `}`, "422 decisionEarlierUnknown"},
 		{"a client before a stranger", http.MethodPost, tool, `{"title":"T",` + people(f.Client.ID, f.Stranger.ID) + `}`, "422 personCannotSeeIt"},
-		{"a stranger before a client", http.MethodPost, tool, `{"title":"T",` + people(f.Stranger.ID, f.Client.ID) + `}`, "422 personNotAProjectMember"},
+		{"a stranger before a client", http.MethodPost, tool, `{"title":"T",` + people(f.Stranger.ID, f.Client.ID) + `}`, "422 personNotAnAreaMember"},
 		{"the writer and somebody twice", http.MethodPost, tool, `{"title":"T",` + people(f.Bruno.ID, f.Anke.ID, f.Anke.ID) + `}`, "201"},
 	} {
 		if got, _ := answerTo(t, s, f.Token, c.method, c.path, c.body); got != c.want {
@@ -329,7 +329,7 @@ func TestThePeopleChosenAreRefusedWhereTheHandlerMeetsThem(t *testing.T) {
 // never into the consequences, and an entry naming a card or a decision
 // carries its short identifier.
 func TestAnEntryNamesADecisionByItsShortIdentifier(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.CardInDoing.ShortID = "MNK-9"
 	history := "/api/v1/decisions/" + f.ProposedDecision.ID + "/history"
 	consequences := "/api/v1/decisions/" + f.ProposedDecision.ID + "/consequences"
@@ -344,7 +344,7 @@ func TestAnEntryNamesADecisionByItsShortIdentifier(t *testing.T) {
 			t.Errorf("%s: %s %v", c.name, got, entry)
 		}
 	}
-	decisionPage := "/projects/" + f.Project.ID + "/decisions/" + f.Decisions.ID + "/" + f.Decision.ID
+	decisionPage := "/areas/" + f.Area.ID + "/decisions/" + f.Decisions.ID + "/" + f.Decision.ID
 	if got, entry := answerTo(t, s, f.Token, http.MethodPost, history, `{"address":"`+s.URL+decisionPage+`"}`); got != "201" || entry["kind"] != "decision" || entry["shortId"] != "DEC-2" {
 		t.Errorf("the page of a decision: %s %v", got, entry)
 	}
@@ -356,10 +356,10 @@ func TestAnEntryNamesADecisionByItsShortIdentifier(t *testing.T) {
 }
 
 // A status is named by its identifier or its role in any case, and a change
-// of a decision of the archive is refused as such once the project takes
+// of a decision of the archive is refused as such once the area takes
 // writes.
 func TestAStatusIsNamedInAnyCaseAndTheArchiveTakesNoChange(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	if got, _ := answerTo(t, s, f.Token, http.MethodGet, "/api/v1/decisions-tools/"+f.Decisions.ID+"/decisions?status=HOLDS", ""); got != "200" {
 		t.Errorf("a role in capitals in the list: %s", got)
 	}
@@ -371,9 +371,9 @@ func TestAStatusIsNamedInAnyCaseAndTheArchiveTakesNoChange(t *testing.T) {
 	if got, _ := answerTo(t, s, f.Token, http.MethodPatch, archived, `{"title":"Renamed"}`); got != "422 decisionArchived" {
 		t.Errorf("a change of a decision of the archive: %s", got)
 	}
-	f.Project.Archived = true
-	if got, _ := answerTo(t, s, f.Token, http.MethodPatch, archived, `{"title":"Renamed"}`); got != "422 projectArchived" {
-		t.Errorf("a change of a decision of the archive in an archived project: %s", got)
+	f.Area.Archived = true
+	if got, _ := answerTo(t, s, f.Token, http.MethodPatch, archived, `{"title":"Renamed"}`); got != "422 areaArchived" {
+		t.Errorf("a change of a decision of the archive in an archived area: %s", got)
 	}
 }
 
@@ -381,8 +381,8 @@ func TestAStatusIsNamedInAnyCaseAndTheArchiveTakesNoChange(t *testing.T) {
 // numbered one after the other, each with its place on the agenda, and the
 // list keeps that order; one written down alone has no place and no labels.
 func TestSeveralDecisionsAreWrittenDownInTheirOrder(t *testing.T) {
-	s, f := New(t)
-	label := s.AddLabel(f.Project.ID, "", "Budget", "red")
+	s, f := newSpeakingArea(t)
+	label := s.AddLabel(f.Area.ID, "", "Budget", "red")
 	batch := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions/batch"
 
 	got, answer := answerTo(t, s, f.Token, http.MethodPost, batch, `{"titles":[" The budget passes ","The grant is approved","December is off"],"decidedOn":"2026-11-10","decidedBy":[{"name":"Council"}],"labelIds":["`+label.ID+`"],"reason":"ignored"}`)
@@ -436,7 +436,7 @@ func TestSeveralDecisionsAreWrittenDownInTheirOrder(t *testing.T) {
 // The list orders decisions written down together by their place on the
 // agenda, not by the order they are kept in.
 func TestTheListOrdersByTheAgendaNotByStorage(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	batch := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions/batch"
 	if got, _ := answerTo(t, s, f.Token, http.MethodPost, batch, `{"titles":["First","Second","Third"],"decidedOn":"2026-11-10"}`); got != "201" {
 		t.Fatal(got)
@@ -466,12 +466,12 @@ func TestTheListOrdersByTheAgendaNotByStorage(t *testing.T) {
 // Several decisions are refused as a whole in the order the controller
 // asks, the sentences each at its place, and nothing is written.
 func TestSeveralDecisionsAreRefusedAsAWhole(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	batch := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions/batch"
 	nowhere := "/api/v1/decisions-tools/" + newID() + "/decisions/batch"
-	high := s.AddLabel(f.Project.ID, "", "Priority::High", "red")
-	low := s.AddLabel(f.Project.ID, "", "Priority::Low", "blue")
-	boardLabel := s.AddLabel(f.Project.ID, f.Board.ID, "Board only", "red")
+	high := s.AddLabel(f.Area.ID, "", "Priority::High", "red")
+	low := s.AddLabel(f.Area.ID, "", "Priority::Low", "blue")
+	boardLabel := s.AddLabel(f.Area.ID, f.Board.ID, "Board only", "red")
 	unknownCard := `{"kind":"card","id":"` + newID() + `"}`
 	before := len(f.Decisions.Decisions)
 
@@ -487,7 +487,7 @@ func TestSeveralDecisionsAreRefusedAsAWhole(t *testing.T) {
 		{"a label of a board", batch, `{"titles":["Good"],"labelIds":["` + boardLabel.ID + `"]}`, "422 labelUnknown"},
 		{"an unknown subject beside two of a scope", batch, `{"titles":["Good"],"appliesTo":` + unknownCard + `,"labelIds":["` + high.ID + `","` + low.ID + `"]}`, "422 decisionAppliesToUnknown"},
 		{"two of a scope beside a stranger", batch, `{"titles":["Good"],"labelIds":["` + high.ID + `","` + low.ID + `"],"audience":"chosen","notifyIds":["` + f.Stranger.ID + `"]}`, "422 labelsShareAScope"},
-		{"a stranger to tell", batch, `{"titles":["Good"],"audience":"chosen","notifyIds":["` + f.Stranger.ID + `"]}`, "422 personNotAProjectMember"},
+		{"a stranger to tell", batch, `{"titles":["Good"],"audience":"chosen","notifyIds":["` + f.Stranger.ID + `"]}`, "422 personNotAnAreaMember"},
 	} {
 		if got, _ := answerTo(t, s, f.Token, http.MethodPost, c.path, c.body); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)

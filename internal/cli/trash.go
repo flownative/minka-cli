@@ -12,15 +12,15 @@ import (
 )
 
 func (a *app) newTrashCmd() *cobra.Command {
-	return group("trash", "See what was taken out of a project", a.newTrashListCmd())
+	return group("trash", "See what was taken out of an area", a.newTrashListCmd())
 }
 
 func (a *app) newTrashListCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "list <projectId>",
-		Short: "List what is in the trash of a project, the newest first",
-		Long: `Lists what was taken out of a project, the newest first, at most 200 of them.
-Anything a project holds can be there: a card, a column, a tool, a post, a
+		Use:   "list <areaId>",
+		Short: "List what is in the trash of an area, the newest first",
+		Long: `Lists what was taken out of an area, the newest first, at most 200 of them.
+Anything an area holds can be there: a card, a column, a tool, a post, a
 decision, a to-do with its list and its group, a question or an answer of a check-in, a
 forward, and a folder, a document or a file of Docs & Files.
 
@@ -33,7 +33,7 @@ each only while nothing it hung in is in the trash, and an entry of Docs &
 Files only while no folder above it is in the archive either. restorable says
 whether it comes back, blockedBy what is in the way. A draft its author finds
 here, and everything else, comes back in the web only.`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {

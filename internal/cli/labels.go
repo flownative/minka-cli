@@ -46,36 +46,36 @@ name as it was given. The CLI does not judge the name: one Minka does not know,
 "" included, exits 9 (validation) with meta.apiCode labelIconUnknown. The
 names are listed at https://lucide.dev/icons.`
 
-	labelPlaceHelp = `The place is given by exactly one of --project, --board and --tool (a Docs &
+	labelPlaceHelp = `The place is given by exactly one of --area, --board and --tool (a Docs &
 Files tool). A label of a board or a tool is reached under that board or tool
-only, a label of the project under the project only.`
+only, a label of the area under the area only.`
 
 	labelArgHelp = `<label> is the label's ID or its name. A name is looked up in the labels of
 the place the way Minka compares names: case and spacing aside, so
 "priority :: high" finds "Priority::High".`
 
-	labelWritersHelp = `Only the team of a project reads and writes its labels: a client of the project
+	labelWritersHelp = `Only the team of an area reads and writes its labels: a client of the area
 gets exit 2 (not_found) like somebody outside it.`
 
 	labelItemHelp = `Each <label> is a label ID or a name. An ID goes to Minka as it is; a name is
 looked up by Minka among the labels of the item's own board or tool and of its
-project, case and spacing aside. Several labels go in one request each, in the
+area, case and spacing aside. Several labels go in one request each, in the
 order given; the first refusal stops the run, and the error says which labels
 were applied before it ("applied" in data). On success the answer is every
 label the item carries afterwards.`
 
-	newCardLabelHelp = `--label puts a label of the board or of its project on the card and can be
+	newCardLabelHelp = `--label puts a label of the board or of its area on the card and can be
 given more than once; the card is created with its labels, or not at all. A
 label is its ID or its name: a name is looked up in "minka labels list --board"
 the way Minka compares names, case and spacing aside, and one found nowhere
 exits 2 (not_found) before anything is written. A label named twice goes once.
 A card takes one label of each scope: two such as "Priority::High" and
 "Priority::Low" exit 9 (validation) with meta.apiCode labelsShareAScope, and a
-label of another board, tool or project with labelUnknown.`
+label of another board, tool or area with labelUnknown.`
 
 	labelScopeRenameMergeHelp = `Renaming into a scope already in use joins the two: "cull::select" renamed to
 "auswahl" stands beside an existing "auswahl::keep". Only a resulting name that
-exists already anywhere in the project, such as "auswahl::select", refuses the
+exists already anywhere in the area, such as "auswahl::select", refuses the
 rename: exit 9 (validation) with meta.apiCode labelNameTaken, and no label is
 renamed. An item that carried a label of each scope keeps both until it takes
 the next label of that scope, which replaces them.`
@@ -96,14 +96,14 @@ func labelRefusal(s *session, err error) *Error {
 	case apiCodeLabelIconUnknown:
 		e.Hint = "A label icon is the name of a Lucide icon, lowercase with hyphens, such as check or circle-alert; see https://lucide.dev/icons."
 	case apiCodeLabelNameTaken:
-		e.Hint = "Label names are unique across the project and all its boards and tools, case aside. List them with: minka labels list --project <projectId>"
+		e.Hint = "Label names are unique across the area and all its boards and tools, case aside. List them with: minka labels list --area <areaId>"
 	case apiCodeLabelPlaceUnknown:
 		e.Hint = "A label moves only among the other labels of its own place, which \"minka labels list\" with the same place flag shows; or give --first."
 	case apiCodeLabelUnknown:
-		e.Hint = "An item takes the labels of its own board or Docs & Files tool and of its project. List them with: minka labels list --board <boardId> or --tool <toolId>"
+		e.Hint = "An item takes the labels of its own board or Docs & Files tool and of its area. List them with: minka labels list --board <boardId> or --tool <toolId>"
 	default:
 		if e.Code == CodeNotFound {
-			e.Hint = "It does not exist, or belongs to a project you are not on the team of."
+			e.Hint = "It does not exist, or belongs to an area you are not on the team of."
 		}
 	}
 	return e
@@ -111,12 +111,12 @@ func labelRefusal(s *session, err error) *Error {
 
 // labelPlaceFlags are the three ways of naming where labels are kept.
 type labelPlaceFlags struct {
-	project, board, tool string
+	area, board, tool string
 }
 
 func (p *labelPlaceFlags) register(cmd *cobra.Command) {
 	flags := cmd.Flags()
-	flags.StringVar(&p.project, "project", "", "ID of the project whose own labels are meant")
+	areaFlag(cmd, &p.area, "ID of the area whose own labels are meant")
 	flags.StringVar(&p.board, "board", "", "ID of the board whose own labels are meant")
 	flags.StringVar(&p.tool, "tool", "", "ID of the Docs & Files tool whose own labels are meant")
 }
@@ -124,20 +124,20 @@ func (p *labelPlaceFlags) register(cmd *cobra.Command) {
 // place checks that exactly one place is given and that it is an ID.
 func (p *labelPlaceFlags) place(cmd *cobra.Command) (api.LabelPlace, error) {
 	given := 0
-	for _, value := range []string{p.project, p.board, p.tool} {
+	for _, value := range []string{p.area, p.board, p.tool} {
 		if value != "" {
 			given++
 		}
 	}
 	if given != 1 {
-		return api.LabelPlace{}, usageErrorf(cmd, "say where the labels are: give exactly one of --project, --board and --tool")
+		return api.LabelPlace{}, usageErrorf(cmd, "say where the labels are: give exactly one of --area, --board and --tool")
 	}
 	switch {
-	case p.project != "":
-		if err := requireID(cmd, "--project", &p.project); err != nil {
+	case p.area != "":
+		if err := requireID(cmd, "--area", &p.area); err != nil {
 			return api.LabelPlace{}, err
 		}
-		return api.LabelPlace{Kind: "projects", ID: p.project}, nil
+		return api.LabelPlace{Kind: "areas", ID: p.area}, nil
 	case p.board != "":
 		if err := requireID(cmd, "--board", &p.board); err != nil {
 			return api.LabelPlace{}, err
@@ -153,8 +153,8 @@ func (p *labelPlaceFlags) place(cmd *cobra.Command) (api.LabelPlace, error) {
 // placeName names a place in a sentence.
 func placeName(place api.LabelPlace) string {
 	switch place.Kind {
-	case "projects":
-		return "project " + place.ID
+	case "areas":
+		return "area " + place.ID
 	case "boards":
 		return "board " + place.ID
 	}
@@ -164,8 +164,8 @@ func placeName(place api.LabelPlace) string {
 // placeFlag is the flag that names a place again, for a hint or a breadcrumb.
 func placeFlag(place api.LabelPlace) string {
 	switch place.Kind {
-	case "projects":
-		return "--project " + place.ID
+	case "areas":
+		return "--area " + place.ID
 	case "boards":
 		return "--board " + place.ID
 	}
@@ -175,8 +175,8 @@ func placeFlag(place api.LabelPlace) string {
 // ownsLabel says whether a label is one of the place's own, which is what
 // the addresses of a label under that place reach.
 func ownsLabel(place api.LabelPlace, label api.Label) bool {
-	if place.Kind == "projects" {
-		return label.ToolID == nil && label.ProjectID == place.ID
+	if place.Kind == "areas" {
+		return label.ToolID == nil && label.AreaID == place.ID
 	}
 	return label.ToolID != nil && *label.ToolID == place.ID
 }
@@ -196,7 +196,7 @@ func labelNameKey(name string) string {
 //
 // neighbourFlag names the flag of a neighbour of a move, empty for the label
 // itself: a neighbour has to be one of the same place, and a label of the
-// project is no way on there.
+// area is no way on there.
 func (a *app) resolveLabel(s *session, place api.LabelPlace, value, neighbourFlag string, labels *[]api.Label) (string, *api.Label, error) {
 	if id, isID := asID(value); isID {
 		return id, nil, nil
@@ -221,12 +221,12 @@ func (a *app) resolveLabel(s *session, place api.LabelPlace, value, neighbourFla
 		}
 		if neighbourFlag != "" {
 			return "", nil, &Error{Code: CodeNotFound,
-				Message: fmt.Sprintf("%s %q is a label of project %s, not of %s", neighbourFlag, label.Name, label.ProjectID, placeName(place)),
+				Message: fmt.Sprintf("%s %q is a label of area %s, not of %s", neighbourFlag, label.Name, label.AreaID, placeName(place)),
 				Hint:    "A label moves only among the labels of its own place; list them with: minka labels list " + placeFlag(place)}
 		}
 		return "", nil, &Error{Code: CodeNotFound,
-			Message: fmt.Sprintf("label %q belongs to project %s, not to %s", label.Name, label.ProjectID, placeName(place)),
-			Hint:    "Give --project " + label.ProjectID + " to change a label of the project."}
+			Message: fmt.Sprintf("label %q belongs to area %s, not to %s", label.Name, label.AreaID, placeName(place)),
+			Hint:    "Give --area " + label.AreaID + " to change a label of the area."}
 	}
 	return "", nil, &Error{Code: CodeNotFound,
 		Message: fmt.Sprintf("%s has no label %q", placeName(place), value),
@@ -246,7 +246,7 @@ func checkLabelValues(cmd *cobra.Command, values []string) error {
 
 // labelsForANewCard turns the labels given for a new card into IDs, each
 // once. An ID goes as it is; a name is looked up among the labels the cards
-// of the board can take, its own and the project's, which are read once and
+// of the board can take, its own and the area's, which are read once and
 // only for a name. Two labels of one scope are left to Minka to refuse.
 func (a *app) labelsForANewCard(s *session, boardID string, values []string) ([]string, error) {
 	var ids []string
@@ -290,8 +290,8 @@ func labelNamedOnABoard(labels []api.Label, boardID, name string) (api.Label, er
 		return matches[0], nil
 	case 0:
 		return api.Label{}, &Error{Code: CodeNotFound,
-			Message: fmt.Sprintf("neither board %s nor its project has a label %q", boardID, name),
-			Hint:    "A card takes the labels of its board and of its project. List them with: minka labels list --board " + boardID}
+			Message: fmt.Sprintf("neither board %s nor its area has a label %q", boardID, name),
+			Hint:    "A card takes the labels of its board and of its area. List them with: minka labels list --board " + boardID}
 	}
 	var candidates []string
 	for _, label := range matches {
@@ -309,7 +309,7 @@ func newCardLabelRefusal(e *Error, boardID string) *Error {
 	case apiCodeLabelsShareAScope:
 		e.Hint = "A card takes one label of each scope, the part before \"::\": give only one of them. The scopes of the board's labels show in: minka labels list --board " + boardID
 	case apiCodeLabelUnknown:
-		e.Hint = "A card takes the labels of its board and of its project. List them with: minka labels list --board " + boardID
+		e.Hint = "A card takes the labels of its board and of its area. List them with: minka labels list --board " + boardID
 	}
 	return e
 }
@@ -323,7 +323,7 @@ func labelBreadcrumbs(place api.LabelPlace, labelID string) []Breadcrumb {
 }
 
 func (a *app) newLabelsCmd() *cobra.Command {
-	return group("labels", "List, create, rename, recolour, move and delete the labels of a project, board or Docs & Files tool",
+	return group("labels", "List, create, rename, recolour, move and delete the labels of an area, board or Docs & Files tool",
 		a.newLabelsListCmd(),
 		a.newLabelsCreateCmd(),
 		a.newLabelsEditCmd(),
@@ -338,15 +338,15 @@ func (a *app) newLabelsListCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List the labels the items of a place can take",
-		Long: `Lists the labels of a project, or of a board or Docs & Files tool: under a board
-or a tool, its own labels first and then the project's, which its items can
+		Long: `Lists the labels of an area, or of a board or Docs & Files tool: under a board
+or a tool, its own labels first and then the area's, which its items can
 take as well. position counts from 1 within each place.
 
 ` + labelPlaceHelp + `
 
-An archived project still lists its labels. ` + labelWritersHelp,
+An archived area still lists its labels. ` + labelWritersHelp,
 		Example: `  minka labels list --board 0199...
-  minka labels list --project 0199... --json`,
+  minka labels list --area 0199... --json`,
 		Args: requireArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			place, err := placeFlags.place(cmd)
@@ -380,11 +380,11 @@ func (a *app) newLabelsCreateCmd() *cobra.Command {
 	var color, icon string
 	cmd := &cobra.Command{
 		Use:   "create <name>",
-		Short: "Add a label at the end of a project, board or Docs & Files tool",
+		Short: "Add a label at the end of an area, board or Docs & Files tool",
 		Long: `Adds a label at the end of the labels of a place. Without --color Minka gives
 it the colour it suggests: one that stands out from the labels in reach.
 
-` + labelNameRules + ` Names are unique across the project and all its
+` + labelNameRules + ` Names are unique across the area and all its
 boards and tools, case aside: a name taken exits 9 (validation) with
 meta.apiCode labelNameTaken. A refused name exits 9 with labelNameMissing,
 labelNameTooLong or labelNameMalformed.
@@ -399,7 +399,7 @@ meta.apiCode labelColorUnknown.
 
 ` + labelWritersHelp,
 		Example: `  minka labels create "Priority::High" --board 0199... --color red --icon flag
-  minka labels create Blocked --project 0199... --json`,
+  minka labels create Blocked --area 0199... --json`,
 		Args: requireArgs("name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			place, err := placeFlags.place(cmd)
@@ -461,7 +461,7 @@ same scope.
 ` + labelWritersHelp,
 		Example: `  minka labels edit "Priority::High" --board 0199... --color orange
   minka labels edit Blocked --board 0199... --icon octagon-x
-  minka labels edit 0199... --project 0199... --name "Priority::Urgent" --no-icon`,
+  minka labels edit 0199... --area 0199... --name "Priority::Urgent" --no-icon`,
 		Args: requireArgs("label"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var input api.LabelInput
@@ -607,7 +607,7 @@ func (a *app) newLabelsRenameScopeCmd() *cobra.Command {
 		Long: `Gives every label of <scope> among the place's own labels the scope
 <newScope>: with "Priority" renamed to "Urgency", "Priority::High" becomes
 "Urgency::High". Labels keep their colour, their position and the items that
-carry them; the project's labels are not renamed under a board or a tool, nor
+carry them; the area's labels are not renamed under a board or a tool, nor
 the other way round. Scopes compare case aside, and <newScope> takes the case
 it is written in, so renaming a scope into itself changes only its case.
 
@@ -617,13 +617,13 @@ A scope follows the rules of one side of a name and holds no "::": an empty one
 exits 9 (validation) with meta.apiCode labelScopeMissing, a malformed one with
 labelScopeMalformed, and a resulting name over 50 characters with
 labelNameTooLong. A scope that no label of the place has exits 2 (not_found).
-The answer is the place's own labels afterwards, without the project's.
+The answer is the place's own labels afterwards, without the area's.
 
 ` + labelPlaceHelp + `
 
 ` + labelWritersHelp,
 		Example: `  minka labels rename-scope Priority Urgency --board 0199...
-  minka labels rename-scope cull auswahl --project 0199... --json`,
+  minka labels rename-scope cull auswahl --area 0199... --json`,
 		Args: requireArgs("scope", "newScope"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			place, err := placeFlags.place(cmd)
@@ -662,9 +662,9 @@ func scopeRenameRefusal(s *session, err error, place api.LabelPlace, scope strin
 	case e.APICode == apiCodeLabelScopeMissing || e.APICode == apiCodeLabelScopeMalformed:
 		e.Hint = `A scope is the part before "::" of a label name: letters, digits, spaces, "-", "+" and "*", at most 50 characters.`
 	case e.APICode == apiCodeLabelNameTaken:
-		e.Hint = "A name the rename would give exists already somewhere in the project, so nothing was renamed. List the labels with: minka labels list --project <projectId>"
+		e.Hint = "A name the rename would give exists already somewhere in the area, so nothing was renamed. List the labels with: minka labels list --area <areaId>"
 	case e.Code == CodeNotFound:
-		e.Hint = fmt.Sprintf("No label of %s has the scope %q, or the place belongs to a project you are not on the team of. List its labels with: minka labels list %s", placeName(place), scope, placeFlag(place))
+		e.Hint = fmt.Sprintf("No label of %s has the scope %q, or the place belongs to an area you are not on the team of. List its labels with: minka labels list %s", placeName(place), scope, placeFlag(place))
 	}
 	return e
 }
@@ -684,7 +684,7 @@ it. There is no trash for labels: it is gone. Deleting it again exits 2
 
 ` + labelWritersHelp,
 		Example: `  minka labels delete Blocked --board 0199...
-  minka labels delete 0199... --project 0199... --json`,
+  minka labels delete 0199... --area 0199... --json`,
 		Args: requireArgs("label"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			place, err := placeFlags.place(cmd)
@@ -729,7 +729,7 @@ func renderLabels(w io.Writer, labels []api.Label) {
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(table, "ID\tNAME\tCOLOR\tICON\tOF\tPOSITION")
 	for _, label := range labels {
-		of := "project"
+		of := "area"
 		if label.ToolID != nil {
 			of = "tool"
 		}
@@ -836,7 +836,7 @@ func (a *app) newItemLabelCmd(target itemLabelsTarget, idName string, putOn bool
 Minka does not find exits 9 (validation) with meta.apiCode labelUnknown.
 ` +
 		strings.ToUpper(article[:1]) + article[1:] + target.noun + " in the archive exits 9 with " + target.noun + `Archived,
-an archived project with projectArchived.
+an archived area with areaArchived.
 
 ` + labelWritersHelp
 	example := fmt.Sprintf("  %s %s 0199... \"Priority::High\" Blocked\n  %s %s 0199... 0199... --json", target.example, use, target.example, use)
@@ -900,7 +900,7 @@ an archived project with projectArchived.
 						if target.kind == "documents" {
 							draft = " is a draft,"
 						}
-						e.Hint = fmt.Sprintf("The %s does not exist,%s is in the trash, or belongs to a project you are not on the team of.", target.noun, draft)
+						e.Hint = fmt.Sprintf("The %s does not exist,%s is in the trash, or belongs to an area you are not on the team of.", target.noun, draft)
 					}
 					notApplied := []string{}
 					for _, rest := range labels[i:] {

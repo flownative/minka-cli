@@ -100,7 +100,7 @@ func TestASearchSendsItsTermAndScope(t *testing.T) {
 
 // What Minka would refuse, or answer with nothing or the best match without a
 // word, is refused before any request: an unknown kind, kinds without files
-// beside a tool or a folder, a project beside them, an unknown order and an
+// beside a tool or a folder, an area beside them, an unknown order and an
 // offset beyond the deepest one.
 func TestASearchIsCheckedBeforeItGoesOut(t *testing.T) {
 	e := newTestEnv(t)
@@ -116,9 +116,9 @@ func TestASearchIsCheckedBeforeItGoesOut(t *testing.T) {
 		{"all is no kind", []string{"search", "tent", "--kind", "all"}},
 		{"kinds without files beside a tool", []string{"search", "tent", "--tool", f.Files.ID, "--kind", "board", "--kind", "chat"}},
 		{"kinds without files beside a folder", []string{"search", "tent", "--folder", f.Folder.ID, "--kind", "posts"}},
-		{"a project beside a tool", []string{"search", "tent", "--tool", f.Files.ID, "--project", f.Project.ID}},
-		{"a project beside a folder", []string{"search", "tent", "--folder", f.Folder.ID, "--project", f.Project.ID}},
-		{"a project that is no ID", []string{"search", "tent", "--project", "Test-Projekt"}},
+		{"an area beside a tool", []string{"search", "tent", "--tool", f.Files.ID, "--area", f.Area.ID}},
+		{"an area beside a folder", []string{"search", "tent", "--folder", f.Folder.ID, "--area", f.Area.ID}},
+		{"an area that is no ID", []string{"search", "tent", "--area", "Test-Projekt"}},
 		{"an offset beyond 500", []string{"search", "tent", "--offset", "501"}},
 		{"an offset of six digits", []string{"search", "tent", "--offset", "999999"}},
 		{"an order Minka does not know", []string{"search", "tent", "--tool", f.Files.ID, "--sort", "newest"}},
@@ -220,7 +220,7 @@ func TestASearchAsText(t *testing.T) {
 	expectCode(t, r, ExitOK)
 	want := "- " + f.Document.ID + "  document How the stage goes up › The tent (in Test-Projekt)\n" +
 		"  It comes on Saturday.\n" +
-		"  " + e.server.URL + "/projects/" + f.Project.ID + "/files/" + f.Files.ID + "/" + f.Document.ID + "#h-the-tent\n"
+		"  " + e.server.URL + "/areas/" + f.Area.ID + "/files/" + f.Files.ID + "/" + f.Document.ID + "#h-the-tent\n"
 	if r.stdout != want {
 		t.Fatalf("text\n%s\nwant\n%s", r.stdout, want)
 	}
@@ -317,7 +317,7 @@ func TestASearchInAScopeThatIsNotThereIsNotFound(t *testing.T) {
 	} {
 		env, r := e.runJSON("", append([]string{"search", "tent"}, args...)...)
 		expectCode(t, r, ExitNotFound)
-		if !strings.Contains(env.Hint, "minka docs tools <projectId>") || !strings.Contains(env.Hint, "minka docs list <toolId>") {
+		if !strings.Contains(env.Hint, "minka docs tools <areaId>") || !strings.Contains(env.Hint, "minka docs list <toolId>") {
 			t.Errorf("hint %q", env.Hint)
 		}
 	}

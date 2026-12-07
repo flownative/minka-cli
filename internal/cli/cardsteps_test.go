@@ -38,7 +38,7 @@ func TestACardStepGoesOutAsMinkaReadsTheName(t *testing.T) {
 		e.server.URL + "/go/card/MNK-1A":  "MNK-1A",
 		e.server.URL + "/go/card/MNK-1A/": "MNK-1A",
 		strings.ToUpper(child.ID):         child.ID,
-		e.server.URL + "/projects/" + e.fixture.Project.ID + "/boards/" + e.fixture.Board.ID + "/cards/" + strings.ToUpper(child.ID) + "?x=1#comment-1": child.ID,
+		e.server.URL + "/areas/" + e.fixture.Area.ID + "/boards/" + e.fixture.Board.ID + "/cards/" + strings.ToUpper(child.ID) + "?x=1#comment-1": child.ID,
 		"https://elsewhere.example.com/go/card/MNK-1A": "https://elsewhere.example.com/go/card/MNK-1A",
 	} {
 		_, r := e.runJSON("", "cards", "steps", "create", parent, "--card", given)
@@ -261,7 +261,7 @@ func TestMakeCardRefusals(t *testing.T) {
 
 	env, r = e.runJSON("", "cards", "steps", "make-card", parent.ID, "1")
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "personNotAProjectMember" || env.Hint != stepPeopleHint {
+	if env.Meta["apiCode"] != "personNotAnAreaMember" || env.Hint != stepPeopleHint {
 		t.Errorf("a stranger on the step: %v, hint %q", env.Meta, env.Hint)
 	}
 }

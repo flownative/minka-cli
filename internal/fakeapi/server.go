@@ -134,38 +134,38 @@ type Person struct {
 	OrganizationRole string
 }
 
-type Project struct {
+type Area struct {
 	ID          string
 	Name        string
 	Description string
 	MemberIDs   []string
 	Archived    bool // readable, and closed to every write but the read mark of a chat
 
-	// TemplateLibrary is the organization's hidden project of templates,
-	// whose members are the team: no list of projects names it, and its
+	// TemplateLibrary is the organization's hidden area of templates,
+	// whose members are the team: no list of areas names it, and its
 	// To-dos tool holds the templates.
 	TemplateLibrary bool
 
-	// Category is the name of the organization's category the project is
+	// Category is the name of the organization's category the area is
 	// filed under, empty for none.
 	Category string
 
-	// WithoutClientAccess is a project that does not work with clients: no
-	// client of the organization joins it. A project started over the API
+	// WithoutClientAccess is an area that does not work with clients: no
+	// client of the organization joins it. An area started over the API
 	// begins so.
 	WithoutClientAccess bool
 
-	// ToolOrder is the order of the project page by tool ID, once a tool was
+	// ToolOrder is the order of the area page by tool ID, once a tool was
 	// added or moved over the API; a tool it does not name follows the ones
 	// it names, in the order of its type.
 	ToolOrder []string
 }
 
 type Board struct {
-	ID        string
-	ProjectID string
-	Title     string
-	Columns   []*Column
+	ID      string
+	AreaID  string
+	Title   string
+	Columns []*Column
 	// Coordinators are the entries of the people who coordinate the board, by
 	// person; one is kept after it expired, and read as none from then on.
 	Coordinators map[string]*Coordinator
@@ -177,7 +177,7 @@ type Board struct {
 	Consoles map[string]*Console
 	// Trashed stands for a board in the trash: the board, the archive of its
 	// cards and the next card answer 404, and neither the list of the
-	// project's boards nor anybody's cards name it. Nothing else knows it.
+	// area's boards nor anybody's cards name it. Nothing else knows it.
 	Trashed bool
 	// FormerPrefixes are prefixes the board's short identifiers had before:
 	// a short identifier under one of them still leads to its card.
@@ -237,7 +237,7 @@ type Step struct {
 	TodoID      string
 	Title       string
 	Completed   bool
-	AssigneeIDs []string // in the order they were assigned; somebody who left the project stays on
+	AssigneeIDs []string // in the order they were assigned; somebody who left the area stays on
 	DueOn       *string  // YYYY-MM-DD, nil for none
 }
 
@@ -267,8 +267,8 @@ type RecordedRequest struct {
 
 type Chat struct {
 	ID        string
-	ProjectID string   // empty for a private conversation
-	Partners  []string // the two people of a private conversation, nobody for a chat of a project
+	AreaID    string   // empty for a private conversation
+	Partners  []string // the two people of a private conversation, nobody for a chat of an area
 	Name      string
 	Messages  []*ChatMessage // in the order they were written, which is not the order of the transcript
 	ReadMarks map[string]int // person ID → the seq read up to
@@ -279,7 +279,7 @@ type Chat struct {
 }
 
 // isConversation says whether this is a private talk, which has people instead
-// of a project and is addressed by the same endpoints.
+// of an area and is addressed by the same endpoints.
 func (c *Chat) isConversation() bool {
 	return len(c.Partners) > 0
 }
@@ -332,12 +332,12 @@ const (
 	VariantDisplay  = "display"
 )
 
-// Upload is a file somebody put into a project. The answer carries an
-// attachment whose handle only this project has, and the bytes are kept so
+// Upload is a file somebody put into an area. The answer carries an
+// attachment whose handle only this area has, and the bytes are kept so
 // that the file can be asked for again.
 type Upload struct {
 	ID          string
-	Circle      string // the project, or "conversation:" and the conversation
+	Circle      string // the area, or "conversation:" and the conversation
 	Filename    string
 	ContentType string
 	Size        int
@@ -502,9 +502,13 @@ func chatText(text string) string {
 type Server struct {
 	*httptest.Server
 
+	// Spelling is whether this Minka says "area", "project" or both; left
+	// alone it says both.
+	Spelling Spelling
+
 	People         map[string]*Person
 	Tokens         map[string]string // token → person ID
-	Projects       []*Project
+	Areas          []*Area
 	Boards         []*Board
 	Chats          []*Chat
 	FilesTools     []*FilesTool
@@ -515,7 +519,7 @@ type Server struct {
 	DecisionsTools []*DecisionsTool
 	Uploads        []*Upload
 
-	// Labels are the labels of every project and tool, each place's in its
+	// Labels are the labels of every area and tool, each place's in its
 	// order; ItemLabels are the IDs of the labels every card, document and
 	// upload carries, by the ID of the item.
 	Labels     []*Label
@@ -538,19 +542,19 @@ type Server struct {
 	// what came last first among things taken out in the same moment.
 	trashSeq int
 
-	// PostCategories are the kinds of post of every project, each in the
-	// order its project lists them.
+	// PostCategories are the kinds of post of every area, each in the
+	// order its area lists them.
 	PostCategories []*PostCategory
 
-	// ProjectCategories are the names the organization files its projects
+	// AreaCategories are the names the organization files its areas
 	// under.
-	ProjectCategories []string
+	AreaCategories []string
 
-	// ForwardsTools hold the mails forwarded into a project, which only an
+	// ForwardsTools hold the mails forwarded into an area, which only an
 	// import brings: the fake knows no more of them than the list of tools.
 	ForwardsTools []*ForwardsTool
 
-	// TrashedTools are the tools taken out of their project, in the order
+	// TrashedTools are the tools taken out of their area, in the order
 	// they went in.
 	TrashedTools []*TrashedTool
 
@@ -559,9 +563,9 @@ type Server struct {
 	// CET.
 	TimeZone string
 
-	// IgnoresProjectStatus makes the server answer like a Minka from before
-	// projects could be archived: no status, and the filter goes unnoticed.
-	IgnoresProjectStatus bool
+	// IgnoresAreaStatus makes the server answer like a Minka from before
+	// areas could be archived: no status, and the filter goes unnoticed.
+	IgnoresAreaStatus bool
 
 	// KeepsColumnColorOnNull makes the server answer like a Minka from before
 	// a column's colour could be taken away: a null colour names nothing, so
@@ -589,7 +593,7 @@ type Server struct {
 
 	// KnowsNoTree makes the server answer like a Minka from before a folder
 	// could be read by itself and as a tree: both addresses answer with a
-	// page of its web, a folder's answer names neither its project, its
+	// page of its web, a folder's answer names neither its area, its
 	// parent nor when it changed, and a page of a book neither when it
 	// changed nor its version.
 	KnowsNoTree bool
@@ -637,7 +641,7 @@ type Server struct {
 
 	// SearchesOnlyWithinFiles makes the server answer like a Minka from before
 	// it searched across everything: a search without a tool or a folder is
-	// searchScopeMissing, kinds and projectId are passed over, an offset has
+	// searchScopeMissing, kinds and areaId are passed over, an offset has
 	// no ceiling but its six digits, and a hit carries neither targetKind,
 	// targetId, shortId, shortUrl nor apiUrl.
 	SearchesOnlyWithinFiles bool
@@ -766,13 +770,13 @@ type Fixture struct {
 	StrangerToken string
 	AgentToken    string
 	Bruno         *Person
-	Anke          *Person // a member of the project besides Bruno
-	Stranger      *Person // no member of the project
-	Client        *Person // a member of the project who works with it as a client, and signs in nowhere
-	ForeignClient *Person // a client of no project of this server, so no place can tell them anything
+	Anke          *Person // a member of the area besides Bruno
+	Stranger      *Person // no member of the area
+	Client        *Person // a member of the area who works with it as a client, and signs in nowhere
+	ForeignClient *Person // a client of no area of this server, so no place can tell them anything
 	Agent         *Person
 	RetiredAgent  *Person // an agent that stepped down: still a member, in no list
-	Project       *Project
+	Area          *Area
 	Board         *Board
 	Triage        *Column
 	Doing         *Column
@@ -780,16 +784,16 @@ type Fixture struct {
 	Done          *Column
 	CardInTriage  *Card
 	CardInDoing   *Card
-	OtherProject  *Project
+	OtherArea     *Area
 	OtherBoard    *Board
 	OtherCard     *Card
 	Chat          *Chat // three messages by Bruno, Anke and Bruno; Bruno has read the first
 	OtherChat     *Chat
 	Conversation  *Chat // Bruno and Anke privately; her one word is unread
 
-	// The Docs & Files tool of the project: a folder with a document and an
+	// The Docs & Files tool of the area: a folder with a document and an
 	// upload in it, a folder in the archive below that one with a document of
-	// its own, a folder whose contents the clients of the project are shown,
+	// its own, a folder whose contents the clients of the area are shown,
 	// and at the top a published document, a draft and one in the archive.
 	Files                          *FilesTool
 	Folder                         *Folder
@@ -801,14 +805,14 @@ type Fixture struct {
 	DraftDocument                  *Document
 	ArchivedDocument               *Document
 	FilesUpload                    *FilesUpload // in the folder, with one comment on it
-	OtherFiles                     *FilesTool   // of the project that belongs to somebody else
+	OtherFiles                     *FilesTool   // of the area that belongs to somebody else
 	OtherDocument                  *Document
 
-	// The To-dos tool of the project: on top a list with two groups, a to-do
+	// The To-dos tool of the area: on top a list with two groups, a to-do
 	// standing in the list, one in the first group and one that is done, below
 	// it an empty list, and in the archive a list with a group of its own and a
-	// to-do in that group. A second tool of the project is no longer in use, and
-	// the project that belongs to somebody else has a tool with a list and a
+	// to-do in that group. A second tool of the area is no longer in use, and
+	// the area that belongs to somebody else has a tool with a list and a
 	// to-do. The grouped to-do is Bruno's, due on a day before the fake's today,
 	// with an open subtask of Anke's and a done one of nobody's. It is the first
 	// occurrence of a series Anke made of it, weekly on Thursdays with a lead of
@@ -830,8 +834,8 @@ type Fixture struct {
 	OtherTodo        *Todo
 	Series           *TodoSeries // of the list, made of the grouped to-do
 
-	// The template library: a hidden project of Bruno, Anke, the agent,
-	// Stranger, Theo, Ada and Zora, the last three in no other project. Its
+	// The template library: a hidden area of Bruno, Anke, the agent,
+	// Stranger, Theo, Ada and Zora, the last three in no other area. Its
 	// To-dos tool holds a template with a blue group and a group in the trash,
 	// an empty template, one in the archive and one in the trash. The first
 	// to-do of the template is Stranger's, Bruno's and Olga's, who is on no
@@ -842,8 +846,8 @@ type Fixture struct {
 	Theo             *Person
 	Ada              *Person // in the library, on the template only as one told when done
 	Zora             *Person // in the library, on the template only with a subtask
-	Olga             *Person // in no project at all, so on no team
-	TemplateLibrary  *Project
+	Olga             *Person // in no area at all, so on no team
+	TemplateLibrary  *Area
 	Templates        *TodosTool
 	Template         *TodoList
 	EmptyTemplate    *TodoList
@@ -851,12 +855,12 @@ type Fixture struct {
 	TrashedTemplate  *TodoList
 	TemplateTodo     *Todo
 
-	// The Check-ins tool of the project, on the fake's today, a Sunday. A
+	// The Check-ins tool of the area, on the fake's today, a Sunday. A
 	// daily question asks Anke, Bruno and the client, who is not shown it;
 	// Bruno was asked it for Thursday and Friday and answered Friday, Anke
 	// answered Thursday and Friday. A weekly question asks Bruno, who has not
 	// answered Monday's asking yet, and a monthly one asks him and is paused.
-	// The project that belongs to somebody else has a question of its own.
+	// The area that belongs to somebody else has a question of its own.
 	CheckinsTool       *CheckinsTool
 	DailyQuestion      *CheckinQuestion
 	WeeklyQuestion     *CheckinQuestion
@@ -867,11 +871,11 @@ type Fixture struct {
 	OtherCheckinsTool  *CheckinsTool
 	OtherQuestion      *CheckinQuestion
 
-	// The Posts tool of the project, which lets its clients in: a post pinned
+	// The Posts tool of the area, which lets its clients in: a post pinned
 	// on top although it is the oldest, the newest post filed under a kind with
 	// a comment of Anke's, an older one, Bruno's draft, one in the archive that
-	// is pinned and carries a comment, and one in the trash. The project offers
-	// two kinds; a second tool is no longer in use, and the project that belongs
+	// is pinned and carries a comment, and one in the trash. The area offers
+	// two kinds; a second tool is no longer in use, and the area that belongs
 	// to somebody else has a tool with a post and a kind of its own.
 	Posts         *PostsTool
 	PinnedPost    *Post
@@ -890,17 +894,17 @@ type Fixture struct {
 	// The calendars, in Berlin.
 	Calendar         *CalendarTool
 	CalendarOutOfUse *CalendarTool  // no longer in use: not listed, read and written at its address
-	OtherCalendar    *CalendarTool  // of the project that belongs to somebody else
+	OtherCalendar    *CalendarTool  // of the area that belongs to somebody else
 	WeeklyEvent      *CalendarEvent // Mondays at 10:00 in Berlin from 19 October 2026, with Anke taking part
 	OnceEvent        *CalendarEvent // on 21 October 2026, by Anke, with a comment of Anke's and then one of Bruno's
 	AllDayEvent      *CalendarEvent // 20 to 22 October 2026, highlighted
 	OtherEvent       *CalendarEvent
 
-	// The Decisions tool of the project, which lets its clients in, with the
+	// The Decisions tool of the area, which lets its clients in, with the
 	// seven statuses of a new tool: a decision in force shown to clients, with
 	// a reason, a body and a comment of Anke's; a proposed one; a draft shown
 	// to clients, which no client meets all the same; one in the archive. The
-	// project that belongs to somebody else has a tool with a decision.
+	// area that belongs to somebody else has a tool with a decision.
 	Decisions        *DecisionsTool
 	Decision         *Decision
 	ProposedDecision *Decision
@@ -910,8 +914,8 @@ type Fixture struct {
 	OtherDecision    *Decision
 }
 
-// New starts a fake with a small fixture: Bruno is a member of one project
-// with one board; a second project with a board and a card belongs to
+// New starts a fake with a small fixture: Bruno is a member of one area
+// with one board; a second area with a board and a card belongs to
 // somebody else. The server stops when the test ends.
 func New(t testing.TB) (*Server, *Fixture) {
 	s := &Server{
@@ -935,13 +939,13 @@ func New(t testing.TB) (*Server, *Fixture) {
 	s.Tokens["minka_pat_stranger"] = stranger.ID
 	s.Tokens["minka_pat_agent"] = agent.ID
 
-	project := &Project{ID: newID(), Name: "Test-Projekt", Description: "For trying things", MemberIDs: []string{bruno.ID, anke.ID, agent.ID, retired.ID, client.ID}}
+	area := &Area{ID: newID(), Name: "Test-Projekt", Description: "For trying things", MemberIDs: []string{bruno.ID, anke.ID, agent.ID, retired.ID, client.ID}}
 	triage := &Column{ID: newID(), Type: "triage"}
 	doingTitle := "Doing"
 	doing := &Column{ID: newID(), Type: "column", CustomTitle: &doingTitle}
 	notNow := &Column{ID: newID(), Type: "not_now"}
 	done := &Column{ID: newID(), Type: "done"}
-	board := &Board{ID: newID(), ProjectID: project.ID, Title: "API-3 Abnahme", Columns: []*Column{triage, doing, notNow, done}}
+	board := &Board{ID: newID(), AreaID: area.ID, Title: "API-3 Abnahme", Columns: []*Column{triage, doing, notNow, done}}
 
 	cardInTriage := &Card{ID: newID(), Title: "Write the CLI", Description: "<p>With <strong>Go</strong></p>", CreatedAt: s.now, CreatorID: bruno.ID,
 		Comments: []*Comment{{ID: newID(), AuthorID: bruno.ID, Body: "First comment", CreatedAt: s.now,
@@ -951,22 +955,22 @@ func New(t testing.TB) (*Server, *Fixture) {
 	triage.Cards = []*Card{cardInTriage}
 	doing.Cards = []*Card{cardInDoing, secondInDoing}
 
-	otherProject := &Project{ID: newID(), Name: "Secret", MemberIDs: []string{stranger.ID}}
+	otherArea := &Area{ID: newID(), Name: "Secret", MemberIDs: []string{stranger.ID}}
 	otherCard := &Card{ID: newID(), Title: "Not yours", CreatedAt: s.now, CreatorID: stranger.ID}
-	otherBoard := &Board{ID: newID(), ProjectID: otherProject.ID, Title: "Secret board", Columns: []*Column{
+	otherBoard := &Board{ID: newID(), AreaID: otherArea.ID, Title: "Secret board", Columns: []*Column{
 		{ID: newID(), Type: "triage", Cards: []*Card{otherCard}},
 		{ID: newID(), Type: "not_now"},
 		{ID: newID(), Type: "done"},
 	}}
 
-	s.Projects = []*Project{project, otherProject}
+	s.Areas = []*Area{area, otherArea}
 	s.Boards = []*Board{board, otherBoard}
 
-	chat := &Chat{ID: newID(), ProjectID: project.ID, Name: "Planung", ReadMarks: map[string]int{bruno.ID: 1}}
+	chat := &Chat{ID: newID(), AreaID: area.ID, Name: "Planung", ReadMarks: map[string]int{bruno.ID: 1}}
 	chat.post(bruno.ID, "Hallo", "", s.now)
 	chat.post(anke.ID, "Zelt ist bestellt", "", s.now).Reactions = []*Reaction{{Content: "👍", PersonIDs: []string{bruno.ID}}}
 	chat.post(bruno.ID, "Danke", "", s.now)
-	otherChat := &Chat{ID: newID(), ProjectID: otherProject.ID, Name: "Secret chat", ReadMarks: map[string]int{}}
+	otherChat := &Chat{ID: newID(), AreaID: otherArea.ID, Name: "Secret chat", ReadMarks: map[string]int{}}
 	otherChat.post(stranger.ID, "Psst", "", s.now)
 	conversation := &Chat{ID: newID(), Partners: []string{bruno.ID, anke.ID}, ReadMarks: map[string]int{}}
 	conversation.post(anke.ID, "Hast du kurz Zeit?", "", s.now)
@@ -989,21 +993,21 @@ func New(t testing.TB) (*Server, *Fixture) {
 	archivedDocument := &Document{ID: newID(), Title: "Put away", Body: "<p>Done with.</p>", Archived: true,
 		CreatedAt: aWholeSecond, UpdatedAt: aWholeSecond, CreatorID: bruno.ID,
 		EntryState: EntryState{ArchivedAt: aWholeSecond.Add(-time.Hour)}}
-	sitePlan := &Upload{ID: newID(), Circle: project.ID, Filename: "site-plan.pdf", ContentType: "application/pdf", Content: []byte("%PDF-1.4 a plan"), UploaderID: anke.ID}
+	sitePlan := &Upload{ID: newID(), Circle: area.ID, Filename: "site-plan.pdf", ContentType: "application/pdf", Content: []byte("%PDF-1.4 a plan"), UploaderID: anke.ID}
 	sitePlan.Size = len(sitePlan.Content)
 	filesUpload := &FilesUpload{ID: newID(), Title: "site-plan.pdf", BlobID: sitePlan.ID, FolderID: folder.ID,
 		Description: "<p>Where everything stands</p>", CreatedAt: aWholeSecond, UpdatedAt: aWholeSecond, CreatorID: anke.ID,
 		Comments: []*Comment{{ID: newID(), AuthorID: bruno.ID, Body: "<p>Printed</p>", CreatedAt: s.now}}}
 	s.Uploads = append(s.Uploads, sitePlan)
 	files := &FilesTool{
-		ID: newID(), ProjectID: project.ID, Title: "Documents", ShownToClients: true,
+		ID: newID(), AreaID: area.ID, Title: "Documents", ShownToClients: true,
 		Folders:   []*Folder{folder, archivedFolder, folderShownToClients},
 		Documents: []*Document{document, draftDocument, archivedDocument, documentInFolder, documentBelowTheArchivedFolder},
 		Uploads:   []*FilesUpload{filesUpload},
 	}
 	otherDocument := &Document{ID: newID(), Title: "Not yours either", Body: "<p>Secret.</p>",
 		CreatedAt: aWholeSecond, UpdatedAt: aWholeSecond, CreatorID: stranger.ID}
-	otherFiles := &FilesTool{ID: newID(), ProjectID: otherProject.ID, Title: "Secret documents", Documents: []*Document{otherDocument}}
+	otherFiles := &FilesTool{ID: newID(), AreaID: otherArea.ID, Title: "Secret documents", Documents: []*Document{otherDocument}}
 	s.FilesTools = []*FilesTool{files, otherFiles}
 
 	stageGroup := &TodoGroup{ID: newID(), Title: "Stage", Color: "red"}
@@ -1028,11 +1032,11 @@ func New(t testing.TB) (*Server, *Fixture) {
 		Subtasks: []*Subtask{{ID: newID(), Title: "Count them"}}}
 	archivedList := &TodoList{ID: newID(), Title: "Last year", Archived: true, ArchivedAt: s.now.Add(-time.Hour), CreatorID: bruno.ID,
 		Groups: []*TodoGroup{archivedGroup}, Todos: []*Todo{archivedListTodo}}
-	todos := &TodosTool{ID: newID(), ProjectID: project.ID, Title: "To-dos", Lists: []*TodoList{todoList, emptyTodoList, archivedList}}
-	todosOutOfUse := &TodosTool{ID: newID(), ProjectID: project.ID, Title: "Old to-dos", Archived: true}
+	todos := &TodosTool{ID: newID(), AreaID: area.ID, Title: "To-dos", Lists: []*TodoList{todoList, emptyTodoList, archivedList}}
+	todosOutOfUse := &TodosTool{ID: newID(), AreaID: area.ID, Title: "Old to-dos", Archived: true}
 	otherTodo := &Todo{ID: newID(), Title: "Not yours either", CreatedAt: s.now, CreatorID: stranger.ID}
 	otherTodoList := &TodoList{ID: newID(), Title: "Not yours", CreatorID: stranger.ID, Todos: []*Todo{otherTodo}}
-	otherTodos := &TodosTool{ID: newID(), ProjectID: otherProject.ID, Title: "Secret to-dos", Lists: []*TodoList{otherTodoList}}
+	otherTodos := &TodosTool{ID: newID(), AreaID: otherArea.ID, Title: "Secret to-dos", Lists: []*TodoList{otherTodoList}}
 	theo := &Person{ID: newID(), Name: "Theo", Email: "theo@example.com"}
 	ada := &Person{ID: "ffffffff-0000-4000-8000-00000000000a", Name: "Ada", Email: "ada@example.com"}
 	zora := &Person{ID: "00000000-0000-4000-8000-00000000000a", Name: "Zora", Email: "zora@example.com"}
@@ -1040,8 +1044,8 @@ func New(t testing.TB) (*Server, *Fixture) {
 	for _, p := range []*Person{theo, ada, zora, olga} {
 		s.People[p.ID] = p
 	}
-	library := &Project{ID: newID(), Name: "Templates", TemplateLibrary: true, MemberIDs: []string{bruno.ID, anke.ID, agent.ID, stranger.ID, theo.ID, ada.ID, zora.ID}}
-	s.Projects = append(s.Projects, library)
+	library := &Area{ID: newID(), Name: "Templates", TemplateLibrary: true, MemberIDs: []string{bruno.ID, anke.ID, agent.ID, stranger.ID, theo.ID, ada.ID, zora.ID}}
+	s.Areas = append(s.Areas, library)
 	bankGroup := &TodoGroup{ID: newID(), Title: "Bank", Color: "blue"}
 	oldGroup := &TodoGroup{ID: newID(), Title: "Old", Trashed: true}
 	receiptsTodo := &Todo{ID: newID(), Title: "Collect the receipts", Notes: "<p>All of them.</p>", AssigneeIDs: []string{stranger.ID, bruno.ID, olga.ID},
@@ -1056,7 +1060,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 	emptyTemplate := &TodoList{ID: newID(), Title: "Onboarding", CreatorID: anke.ID}
 	archivedTemplate := &TodoList{ID: newID(), Title: "Yearly closing", Archived: true, ArchivedAt: s.now.Add(-time.Hour), CreatorID: bruno.ID}
 	trashedTemplate := &TodoList{ID: newID(), Title: "Weekly closing", Trashed: true, CreatorID: bruno.ID}
-	templates := &TodosTool{ID: newID(), ProjectID: library.ID, Title: "To-do list templates",
+	templates := &TodosTool{ID: newID(), AreaID: library.ID, Title: "To-do list templates",
 		Lists: []*TodoList{template, emptyTemplate, archivedTemplate, trashedTemplate}}
 	s.TodosTools = []*TodosTool{todos, todosOutOfUse, otherTodos, templates}
 
@@ -1081,15 +1085,15 @@ func New(t testing.TB) (*Server, *Fixture) {
 	pausedQuestion := &CheckinQuestion{ID: newID(), Title: "How was the month?", Rhythm: RhythmMonthly, Weekdays: []int{5}, TimeOfDay: "16:00",
 		StartsOn: "2026-09-01", Paused: true, AskedIDs: []string{bruno.ID}, CreatorID: bruno.ID, CreatedAt: at("2026-09-01", "08:20"),
 		Reminders: []*CheckinReminder{{PersonID: bruno.ID, AskedFor: "2026-09-04", AskedAt: at("2026-09-04", "16:00")}}}
-	checkinsTool := &CheckinsTool{ID: newID(), ProjectID: project.ID, Title: "Check-ins", Questions: []*CheckinQuestion{dailyQuestion, weeklyQuestion, pausedQuestion}}
+	checkinsTool := &CheckinsTool{ID: newID(), AreaID: area.ID, Title: "Check-ins", Questions: []*CheckinQuestion{dailyQuestion, weeklyQuestion, pausedQuestion}}
 	otherQuestion := &CheckinQuestion{ID: newID(), Title: "Not yours to answer", Rhythm: RhythmDaily, Weekdays: []int{1}, TimeOfDay: "09:00",
 		StartsOn: "2026-09-01", AskedIDs: []string{stranger.ID}, CreatorID: stranger.ID, CreatedAt: at("2026-09-01", "08:00"),
 		Answers: []*CheckinAnswer{{ID: newID(), AuthorID: stranger.ID, GroupOn: "2026-09-07", Body: "<p>Secret.</p>", CreatedAt: at("2026-09-07", "10:00")}}}
-	otherCheckinsTool := &CheckinsTool{ID: newID(), ProjectID: otherProject.ID, Title: "Secret check-ins", Questions: []*CheckinQuestion{otherQuestion}}
+	otherCheckinsTool := &CheckinsTool{ID: newID(), AreaID: otherArea.ID, Title: "Secret check-ins", Questions: []*CheckinQuestion{otherQuestion}}
 	s.CheckinsTools = []*CheckinsTool{checkinsTool, otherCheckinsTool}
 
-	announcement := &PostCategory{ID: newID(), ProjectID: project.ID, Name: "📢 Announcement"}
-	heartbeat := &PostCategory{ID: newID(), ProjectID: project.ID, Name: "❤️ Heartbeat"}
+	announcement := &PostCategory{ID: newID(), AreaID: area.ID, Name: "📢 Announcement"}
+	heartbeat := &PostCategory{ID: newID(), AreaID: area.ID, Name: "❤️ Heartbeat"}
 	pinnedAt := at("2026-09-02", "09:00")
 	pinnedPost := &Post{ID: newID(), Title: "Where the tent stands", Body: "<div>Behind the barn.</div>",
 		PinnedAt: &pinnedAt, CreatedAt: at("2026-09-01", "09:00"), UpdatedAt: at("2026-09-01", "09:00"), CreatorID: anke.ID,
@@ -1109,17 +1113,17 @@ func New(t testing.TB) (*Server, *Fixture) {
 		Comments: []*Comment{{ID: newID(), AuthorID: bruno.ID, Body: "<div>Keep it for later</div>", CreatedAt: at("2026-09-05", "10:00")}}}
 	trashedPost := &Post{ID: newID(), Title: "Wrong date", Body: "<div>Sorry.</div>", Trashed: true,
 		CreatedAt: at("2026-09-08", "09:00"), UpdatedAt: at("2026-09-08", "09:00"), CreatorID: bruno.ID, SubscriberIDs: []string{bruno.ID}}
-	posts := &PostsTool{ID: newID(), ProjectID: project.ID, Title: "Message Board", ShownToClients: true,
+	posts := &PostsTool{ID: newID(), AreaID: area.ID, Title: "Message Board", ShownToClients: true,
 		Posts: []*Post{olderPost, pinnedPost, archivedPost, post, draftPost, trashedPost}}
-	postsOutOfUse := &PostsTool{ID: newID(), ProjectID: project.ID, Title: "Old announcements", Archived: true}
-	otherCategory := &PostCategory{ID: newID(), ProjectID: otherProject.ID, Name: "🔒 Secret"}
+	postsOutOfUse := &PostsTool{ID: newID(), AreaID: area.ID, Title: "Old announcements", Archived: true}
+	otherCategory := &PostCategory{ID: newID(), AreaID: otherArea.ID, Name: "🔒 Secret"}
 	otherPost := &Post{ID: newID(), Title: "Not yours to read", Body: "<div>Secret.</div>",
 		CreatedAt: at("2026-09-07", "09:00"), UpdatedAt: at("2026-09-07", "09:00"), CreatorID: stranger.ID, SubscriberIDs: []string{stranger.ID}}
-	otherPosts := &PostsTool{ID: newID(), ProjectID: otherProject.ID, Title: "Secret board", Posts: []*Post{otherPost}}
+	otherPosts := &PostsTool{ID: newID(), AreaID: otherArea.ID, Title: "Secret board", Posts: []*Post{otherPost}}
 	s.PostsTools = []*PostsTool{posts, postsOutOfUse, otherPosts}
 	s.PostCategories = []*PostCategory{announcement, heartbeat, otherCategory}
 
-	// The calendar of the project, in Berlin, where summer time ends on 25
+	// The calendar of the area, in Berlin, where summer time ends on 25
 	// October 2026: between the first and the second Monday of the series.
 	s.TimeZone = "Europe/Berlin"
 	moment := func(text string) *time.Time {
@@ -1142,7 +1146,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 		ID: newID(), Title: "Acceptance", StartsAt: moment("2026-10-21T12:00:00Z"), EndsAt: moment("2026-10-21T13:00:00Z"),
 		Comments: []*Comment{
 			{ID: newID(), AuthorID: anke.ID, Body: "<p>The room is <strong>booked</strong>.</p>", CreatedAt: at("2026-10-01", "09:00")},
-			{ID: newID(), AuthorID: bruno.ID, Body: "<p>I bring the projector.</p>", CreatedAt: at("2026-10-01", "10:00")},
+			{ID: newID(), AuthorID: bruno.ID, Body: "<p>I bring the areaor.</p>", CreatedAt: at("2026-10-01", "10:00")},
 		},
 		CreatedAt: s.now, CreatorID: anke.ID,
 	}
@@ -1150,13 +1154,13 @@ func New(t testing.TB) (*Server, *Fixture) {
 		ID: newID(), Title: "Trade fair", FirstDay: "2026-10-20", LastDay: "2026-10-22", Highlighted: true,
 		CreatedAt: s.now, CreatorID: bruno.ID,
 	}
-	calendar := &CalendarTool{ID: newID(), ProjectID: project.ID, Title: "Termine", Events: []*CalendarEvent{weeklyEvent, onceEvent, allDayEvent}}
-	calendarOutOfUse := &CalendarTool{ID: newID(), ProjectID: project.ID, Title: "Old dates", Archived: true}
+	calendar := &CalendarTool{ID: newID(), AreaID: area.ID, Title: "Termine", Events: []*CalendarEvent{weeklyEvent, onceEvent, allDayEvent}}
+	calendarOutOfUse := &CalendarTool{ID: newID(), AreaID: area.ID, Title: "Old dates", Archived: true}
 	otherEvent := &CalendarEvent{ID: newID(), Title: "Not yours to see", FirstDay: "2026-10-20", LastDay: "2026-10-20", CreatedAt: s.now, CreatorID: stranger.ID}
-	otherCalendar := &CalendarTool{ID: newID(), ProjectID: otherProject.ID, Title: "Secret dates", Events: []*CalendarEvent{otherEvent}}
+	otherCalendar := &CalendarTool{ID: newID(), AreaID: otherArea.ID, Title: "Secret dates", Events: []*CalendarEvent{otherEvent}}
 	s.Calendars = []*CalendarTool{calendar, calendarOutOfUse, otherCalendar}
 
-	decisions := NewDecisionsTool(project.ID, "Decisions")
+	decisions := NewDecisionsTool(area.ID, "Decisions")
 	aDecision := func(title, role string, written time.Time, creatorID string) *Decision {
 		return &Decision{ID: newID(), Title: title, StatusID: decisions.StatusOfRole(role).ID,
 			CreatedAt: written, UpdatedAt: written, CreatorID: creatorID}
@@ -1170,7 +1174,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 	archivedDecision := aDecision("We met on Tuesdays", "holds", at("2026-01-10", "09:00"), bruno.ID)
 	archivedDecision.Archived = true
 	decisions.Decisions = []*Decision{proposedDecision, decision, draftDecision, archivedDecision}
-	otherDecisions := NewDecisionsTool(otherProject.ID, "Secret decisions")
+	otherDecisions := NewDecisionsTool(otherArea.ID, "Secret decisions")
 	otherDecision := &Decision{ID: newID(), Title: "Not yours to know", StatusID: otherDecisions.StatusOfRole("holds").ID,
 		CreatedAt: at("2026-11-01", "09:00"), UpdatedAt: at("2026-11-01", "09:00"), CreatorID: stranger.ID}
 	otherDecisions.Decisions = []*Decision{otherDecision}
@@ -1198,17 +1202,17 @@ func New(t testing.TB) (*Server, *Fixture) {
 	mux.HandleFunc("GET /api/v1/me", s.authenticated(s.me))
 	mux.HandleFunc("DELETE /api/v1/me/token", s.authenticated(s.revokeOwnToken))
 	mux.HandleFunc("PUT /api/v1/me/work", s.authenticated(s.noteAtWork))
-	mux.HandleFunc("GET /api/v1/projects", s.authenticated(s.projects))
-	mux.HandleFunc("POST /api/v1/projects", s.authenticated(s.createProject))
-	mux.HandleFunc("PATCH /api/v1/projects/{projectId}", s.authenticated(s.editProject))
-	mux.HandleFunc("POST /api/v1/projects/{projectId}/people", s.authenticated(s.addProjectMember))
-	mux.HandleFunc("DELETE /api/v1/projects/{projectId}/people/{personId}", s.authenticated(s.removeProjectMember))
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/tools", s.authenticated(s.projectTools))
-	mux.HandleFunc("POST /api/v1/projects/{projectId}/tools", s.authenticated(s.addProjectTool))
-	mux.HandleFunc("PATCH /api/v1/projects/{projectId}/tools/{toolId}", s.authenticated(s.renameProjectTool))
-	mux.HandleFunc("POST /api/v1/projects/{projectId}/tools/{toolId}/moves", s.authenticated(s.moveProjectTool))
-	mux.HandleFunc("DELETE /api/v1/projects/{projectId}/tools/{toolId}", s.authenticated(s.trashProjectTool))
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/boards", s.authenticated(s.boards))
+	mux.HandleFunc("GET /api/v1/areas", s.authenticated(s.areas))
+	mux.HandleFunc("POST /api/v1/areas", s.authenticated(s.createArea))
+	mux.HandleFunc("PATCH /api/v1/areas/{areaId}", s.authenticated(s.editArea))
+	mux.HandleFunc("POST /api/v1/areas/{areaId}/people", s.authenticated(s.addAreaMember))
+	mux.HandleFunc("DELETE /api/v1/areas/{areaId}/people/{personId}", s.authenticated(s.removeAreaMember))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/tools", s.authenticated(s.areaTools))
+	mux.HandleFunc("POST /api/v1/areas/{areaId}/tools", s.authenticated(s.addAreaTool))
+	mux.HandleFunc("PATCH /api/v1/areas/{areaId}/tools/{toolId}", s.authenticated(s.renameAreaTool))
+	mux.HandleFunc("POST /api/v1/areas/{areaId}/tools/{toolId}/moves", s.authenticated(s.moveAreaTool))
+	mux.HandleFunc("DELETE /api/v1/areas/{areaId}/tools/{toolId}", s.authenticated(s.trashAreaTool))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/boards", s.authenticated(s.boards))
 	mux.HandleFunc("GET /api/v1/boards/{boardId}", s.authenticated(s.board))
 	mux.HandleFunc("GET /api/v1/boards/{boardId}/archive", s.authenticated(s.archivedCards))
 	mux.HandleFunc("POST /api/v1/cards/{cardId}/archive", s.authenticated(s.archiveCard))
@@ -1230,8 +1234,8 @@ func New(t testing.TB) (*Server, *Fixture) {
 	mux.HandleFunc("DELETE /api/v1/cards/{cardId}/comments/{commentId}", s.authenticated(s.removeComment))
 	mux.HandleFunc("DELETE /api/v1/cards/{cardId}", s.authenticated(s.removeCard))
 	mux.HandleFunc("POST /api/v1/cards/{cardId}/restore", s.authenticated(s.restoreCard))
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/trash", s.authenticated(s.trash))
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/people", s.authenticated(s.people))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/trash", s.authenticated(s.trash))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/people", s.authenticated(s.people))
 	mux.HandleFunc("GET /api/v1/messages/{conversationId}/people", s.authenticated(s.conversationPeople))
 	mux.HandleFunc("POST /api/v1/cards/{cardId}/assignees", s.authenticated(s.assignCard))
 	mux.HandleFunc("DELETE /api/v1/cards/{cardId}/assignees/{personId}", s.authenticated(s.unassignCard))
@@ -1244,7 +1248,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 	mux.HandleFunc("POST /api/v1/cards/{cardId}/steps/{stepId}/card", s.authenticated(s.makeStepIntoCard))
 	mux.HandleFunc("POST /api/v1/cards/{cardId}/subscribers/{personId}", s.authenticated(s.subscribeToCard))
 	mux.HandleFunc("DELETE /api/v1/cards/{cardId}/subscribers/{personId}", s.authenticated(s.unsubscribeFromCard))
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/chats", s.authenticated(s.chats))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/chats", s.authenticated(s.chats))
 	mux.HandleFunc("GET /api/v1/messages", s.authenticated(s.conversations))
 	mux.HandleFunc("POST /api/v1/messages/{first}/{second}", s.authenticated(s.beginOrUpload))
 	mux.HandleFunc("GET /api/v1/chats/{chatId}", s.authenticated(s.chat))
@@ -1253,7 +1257,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 	mux.HandleFunc("PATCH /api/v1/chats/{chatId}/messages/{messageId}", s.authenticated(s.editMessage))
 	mux.HandleFunc("DELETE /api/v1/chats/{chatId}/messages/{messageId}", s.authenticated(s.removeMessage))
 	mux.HandleFunc("POST /api/v1/chats/{chatId}/read", s.authenticated(s.markChatRead))
-	mux.HandleFunc("POST /api/v1/projects/{projectId}/uploads", s.authenticated(s.upload))
+	mux.HandleFunc("POST /api/v1/areas/{areaId}/uploads", s.authenticated(s.upload))
 	mux.HandleFunc("GET /api/v1/uploads/{blobId}", s.authenticated(s.file))
 	mux.HandleFunc("GET /api/v1/uploads/{blobId}/{variant}", s.answeringInBytes(s.fileBytes))
 	s.registerFilesRoutes(mux)
@@ -1272,15 +1276,15 @@ func New(t testing.TB) (*Server, *Fixture) {
 	s.registerNextCardRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { unknownAddress(w) })
 
-	s.Server = httptest.NewServer(s.recording(mux))
+	s.Server = httptest.NewServer(s.recording(s.inTheSpelling(mux)))
 	t.Cleanup(s.Close)
 
 	return s, &Fixture{
 		Token: "minka_pat_bruno", StrangerToken: "minka_pat_stranger", AgentToken: "minka_pat_agent",
-		Bruno: bruno, Anke: anke, Stranger: stranger, Client: client, ForeignClient: foreignClient, Agent: agent, RetiredAgent: retired, Project: project, Board: board,
+		Bruno: bruno, Anke: anke, Stranger: stranger, Client: client, ForeignClient: foreignClient, Agent: agent, RetiredAgent: retired, Area: area, Board: board,
 		Triage: triage, Doing: doing, NotNow: notNow, Done: done,
 		CardInTriage: cardInTriage, CardInDoing: cardInDoing,
-		OtherProject: otherProject, OtherBoard: otherBoard, OtherCard: otherCard,
+		OtherArea: otherArea, OtherBoard: otherBoard, OtherCard: otherCard,
 		Chat: chat, OtherChat: otherChat, Conversation: conversation,
 		Files: files, Folder: folder, ArchivedFolder: archivedFolder, FolderShownToClients: folderShownToClients,
 		Document: document, DocumentInFolder: documentInFolder,
@@ -1656,15 +1660,15 @@ func (s *Server) principalOf(person *Person) any {
 	return map[string]any{"id": principal.ID, "name": principal.Name}
 }
 
-// projects lists the projects in use, or the archived ones when asked for
+// areas lists the areas in use, or the archived ones when asked for
 // them. An empty status counts as none given; anything else but the two is
-// refused, a project in the trash included.
-func (s *Server) projects(w http.ResponseWriter, r *http.Request, person *Person) {
-	if s.IgnoresProjectStatus {
+// refused, an area in the trash included.
+func (s *Server) areas(w http.ResponseWriter, r *http.Request, person *Person) {
+	if s.IgnoresAreaStatus {
 		list := []any{}
-		for _, p := range s.Projects {
+		for _, p := range s.Areas {
 			if slices.Contains(p.MemberIDs, person.ID) && !p.TemplateLibrary {
-				list = append(list, map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "appUrl": s.URL + "/projects/" + p.ID})
+				list = append(list, map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "appUrl": s.URL + "/areas/" + p.ID})
 			}
 		}
 		writeJSON(w, http.StatusOK, list)
@@ -1677,35 +1681,35 @@ func (s *Server) projects(w http.ResponseWriter, r *http.Request, person *Person
 	case "archived":
 		archived = true
 	default:
-		writeJSON(w, http.StatusBadRequest, errorBody("unknownProjectStatus", `The status a list is asked for is either "active" or "archived".`))
+		writeJSON(w, http.StatusBadRequest, errorBody("unknownAreaStatus", `The status a list is asked for is either "active" or "archived".`))
 		return
 	}
 
 	list := []any{}
-	for _, p := range s.Projects {
+	for _, p := range s.Areas {
 		if slices.Contains(p.MemberIDs, person.ID) && p.Archived == archived && !p.TemplateLibrary {
-			list = append(list, s.projectResource(p, person))
+			list = append(list, s.areaResource(p, person))
 		}
 	}
 	writeJSON(w, http.StatusOK, list)
 }
 
-// projectResource names the category to the team alone: a client is told
-// none, whatever the project is filed under.
-func (s *Server) projectResource(p *Project, person *Person) map[string]any {
+// areaResource names the category to the team alone: a client is told
+// none, whatever the area is filed under.
+func (s *Server) areaResource(p *Area, person *Person) map[string]any {
 	var category any
 	if p.Category != "" && !s.isAClient(person.ID) {
 		category = p.Category
 	}
-	return map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "status": projectStatus(p), "appUrl": s.URL + "/projects/" + p.ID, "category": category}
+	return map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "status": areaStatus(p), "appUrl": s.URL + "/areas/" + p.ID, "category": category}
 }
 
-// editProject renames or describes a project. Only the team may write, so a
-// client is told the same 404 as somebody outside the project, before anything
-// about the body; an archived project answers last.
-func (s *Server) editProject(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil || s.isAClient(person.ID) {
+// editArea renames or describes an area. Only the team may write, so a
+// client is told the same 404 as somebody outside the area, before anything
+// about the body; an archived area answers last.
+func (s *Server) editArea(w http.ResponseWriter, r *http.Request, person *Person) {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil || s.isAClient(person.ID) {
 		notFound(w)
 		return
 	}
@@ -1725,87 +1729,87 @@ func (s *Server) editProject(w http.ResponseWriter, r *http.Request, person *Per
 		unprocessable(w, "nothingToChange", "The body names neither a name nor a description.")
 		return
 	}
-	if name != nil && !validProjectName(w, *name) {
+	if name != nil && !validAreaName(w, *name) {
 		return
 	}
-	if description != nil && utf8.RuneCountInString(phpTrim(*description)) > maxProjectDescriptionLength {
-		unprocessable(w, "projectDescriptionTooLong", "The description of a project is too long.")
+	if description != nil && utf8.RuneCountInString(phpTrim(*description)) > maxAreaDescriptionLength {
+		unprocessable(w, "areaDescriptionTooLong", "The description of an area is too long.")
 		return
 	}
-	if s.refusedAsArchived(w, project) {
+	if s.refusedAsArchived(w, area) {
 		return
 	}
 	if name != nil {
-		project.Name = phpTrim(*name)
+		area.Name = phpTrim(*name)
 	}
 	if description != nil {
-		project.Description = phpTrim(*description)
+		area.Description = phpTrim(*description)
 	}
-	writeJSON(w, http.StatusOK, s.projectResource(project, person))
+	writeJSON(w, http.StatusOK, s.areaResource(area, person))
 }
 
-// maxProjectNameLength and maxProjectDescriptionLength count characters, as
+// maxAreaNameLength and maxAreaDescriptionLength count characters, as
 // Minka does.
 const (
-	maxProjectNameLength        = 200
-	maxProjectDescriptionLength = 2000
+	maxAreaNameLength        = 200
+	maxAreaDescriptionLength = 2000
 )
 
-func validProjectName(w http.ResponseWriter, name string) bool {
+func validAreaName(w http.ResponseWriter, name string) bool {
 	name = phpTrim(name)
 	switch {
-	case utf8.RuneCountInString(name) > maxProjectNameLength:
-		unprocessable(w, "projectNameTooLong", "The name of a project is too long.")
+	case utf8.RuneCountInString(name) > maxAreaNameLength:
+		unprocessable(w, "areaNameTooLong", "The name of an area is too long.")
 	case strings.IndexFunc(name, unicode.IsControl) >= 0:
-		unprocessable(w, "projectNameHasControlCharacters", "The name of a project must not contain control characters.")
+		unprocessable(w, "areaNameHasControlCharacters", "The name of an area must not contain control characters.")
 	case name == "":
-		unprocessable(w, "projectNameMissing", "A project needs a name.")
+		unprocessable(w, "areaNameMissing", "An area needs a name.")
 	default:
 		return true
 	}
 	return false
 }
 
-func projectStatus(p *Project) string {
+func areaStatus(p *Area) string {
 	if p.Archived {
 		return "archived"
 	}
 	return "active"
 }
 
-// refusedAsArchived answers a write into an archived project. It is asked
+// refusedAsArchived answers a write into an archived area. It is asked
 // after the body was found valid and the thing was found, as the server does:
 // a member learns why nothing was written, and anybody else got a 404 before.
-func (s *Server) refusedAsArchived(w http.ResponseWriter, project *Project) bool {
-	if project == nil || !project.Archived {
+func (s *Server) refusedAsArchived(w http.ResponseWriter, area *Area) bool {
+	if area == nil || !area.Archived {
 		return false
 	}
-	unprocessable(w, "projectArchived", "This project is archived. Nothing is written in it until it is put back in use.")
+	unprocessable(w, "areaArchived", "This area is archived. Nothing is written in it until it is put back in use.")
 	return true
 }
 
-func (s *Server) projectOfCard(cardID string) *Project {
+func (s *Server) areaOfCard(cardID string) *Area {
 	for _, board := range s.Boards {
 		for _, column := range board.Columns {
 			for _, card := range column.Cards {
 				if card.ID == cardID {
-					return s.projectOf(board)
+					return s.areaOf(board)
 				}
 			}
 		}
 	}
 	if archived := s.inTheArchive(cardID); archived != nil {
 		if board := s.boardOfColumn(archived.Column); board != nil {
-			return s.projectOf(board)
+			return s.areaOf(board)
 		}
 	}
 	return nil
 }
 
-// projectOfChat is nil for a private conversation, which hangs on no project.
-func (s *Server) projectOfChat(chat *Chat) *Project {
-	for _, p := range s.Projects {
-		if p.ID == chat.ProjectID {
+// areaOfChat is nil for a private conversation, which hangs on no area.
+func (s *Server) areaOfChat(chat *Chat) *Area {
+	for _, p := range s.Areas {
+		if p.ID == chat.AreaID {
 			return p
 		}
 	}
@@ -1813,14 +1817,14 @@ func (s *Server) projectOfChat(chat *Chat) *Project {
 }
 
 func (s *Server) boards(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 	list := []any{}
 	for _, b := range s.Boards {
-		if b.ProjectID == project.ID && !b.Trashed {
+		if b.AreaID == area.ID && !b.Trashed {
 			list = append(list, map[string]any{"id": b.ID, "title": b.Title, "appUrl": s.boardURL(b)})
 		}
 	}
@@ -1839,7 +1843,7 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request, person *Person) {
 		columns = append(columns, s.columnResource(board, column, person))
 	}
 	fields := map[string]any{
-		"id": board.ID, "projectId": board.ProjectID, "title": board.Title, "appUrl": s.boardURL(board), "columns": columns,
+		"id": board.ID, "areaId": board.AreaID, "title": board.Title, "appUrl": s.boardURL(board), "columns": columns,
 	}
 	// The board names the reader's own entry and nobody else's; a client, who
 	// may not coordinate, gets no field at all.
@@ -1858,7 +1862,7 @@ var archivedCardsLimit = regexp.MustCompile(`^[0-9]{1,18}$`)
 // last first.
 //
 // The order of the refusals is the controller's: a board that is not there, or
-// belongs to a project this person is not in, beats both refusals of the query.
+// belongs to an area this person is not in, beats both refusals of the query.
 // A limit that is no whole number is refused; one above the largest page is not,
 // it is cut down to it without a word.
 func (s *Server) archivedCards(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -1943,7 +1947,7 @@ func (s *Server) inTheArchiveOf(board *Board, cardID string) *ArchivedCard {
 
 func (s *Server) archivedCardResource(board *Board, archived *ArchivedCard) map[string]any {
 	return s.withShortURL(archived.Card.ShortID, map[string]any{
-		"id": archived.Card.ID, "projectId": board.ProjectID, "shortId": nullable(archived.Card.ShortID), "title": archived.Card.Title,
+		"id": archived.Card.ID, "areaId": board.AreaID, "shortId": nullable(archived.Card.ShortID), "title": archived.Card.Title,
 		"archivedAt": timestampOrNil(nilIfZero(archived.At)), "archivedBy": s.personReferenceOrNil(archived.ByID),
 		"appUrl": s.cardURL(board, archived.Card),
 	})
@@ -1951,7 +1955,7 @@ func (s *Server) archivedCardResource(board *Board, archived *ArchivedCard) map[
 
 // archiveCard takes a card off its board into the archive of the board. A card
 // that lies there already is refused with its own code rather than answered as
-// though it had just been put away, and an archived project comes before that.
+// though it had just been put away, and an archived area comes before that.
 func (s *Server) archiveCard(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, column, card := s.visibleCard(r.PathValue("cardId"), person)
 	onItsBoard := card != nil
@@ -1962,7 +1966,7 @@ func (s *Server) archiveCard(w http.ResponseWriter, r *http.Request, person *Per
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return
 	}
 	if !onItsBoard {
@@ -1977,7 +1981,7 @@ func (s *Server) archiveCard(w http.ResponseWriter, r *http.Request, person *Per
 
 // unarchiveCard brings a card back out of the archive onto its board. A card
 // that stands on its board is refused with its own code, and an archived
-// project comes before that.
+// area comes before that.
 func (s *Server) unarchiveCard(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, column, card := s.visibleCard(r.PathValue("cardId"), person)
 	onItsBoard := card != nil
@@ -1988,7 +1992,7 @@ func (s *Server) unarchiveCard(w http.ResponseWriter, r *http.Request, person *P
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return
 	}
 	if onItsBoard {
@@ -2047,8 +2051,8 @@ func (s *Server) boardCardResources(board *Board, cards []*Card, reader *Person)
 }
 
 // myCards lists the cards the person is assigned to, in the order the server
-// gives them: projects by name, then by due date with the ones without a date
-// last, then by title. Done is left out, as are cards of a project the person
+// gives them: areas by name, then by due date with the ones without a date
+// last, then by title. Done is left out, as are cards of an area the person
 // is not a member of. boardId and columnId narrow them, compared in lowercase
 // as given: an ID that matches nothing, malformed or not, leaves none.
 func (s *Server) myCards(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -2061,7 +2065,7 @@ func (s *Server) myCards(w http.ResponseWriter, r *http.Request, person *Person)
 	}
 	var mine []assigned
 	for _, board := range s.Boards {
-		if s.visibleProject(board.ProjectID, person) == nil || !s.openForWork(board) {
+		if s.visibleArea(board.AreaID, person) == nil || !s.openForWork(board) {
 			continue
 		}
 		for _, column := range board.Columns {
@@ -2075,7 +2079,7 @@ func (s *Server) myCards(w http.ResponseWriter, r *http.Request, person *Person)
 	}
 
 	slices.SortStableFunc(mine, func(one, other assigned) int {
-		if order := strings.Compare(s.projectOf(one.board).Name, s.projectOf(other.board).Name); order != 0 {
+		if order := strings.Compare(s.areaOf(one.board).Name, s.areaOf(other.board).Name); order != 0 {
 			return order
 		}
 		if order := strings.Compare(dayOrLast(one.card.DueOn), dayOrLast(other.card.DueOn)); order != 0 {
@@ -2100,20 +2104,20 @@ func dayOrLast(dueOn *string) string {
 }
 
 // openForWork says whether a card on a board can be somebody's to do. A board
-// in the trash and an archived project have nothing left to do, so their
+// in the trash and an archived area have nothing left to do, so their
 // cards are neither among anybody's nor released, although each card can
-// still be read by itself in an archived project.
+// still be read by itself in an archived area.
 func (s *Server) openForWork(board *Board) bool {
-	return !board.Trashed && !s.projectOf(board).Archived
+	return !board.Trashed && !s.areaOf(board).Archived
 }
 
-func (s *Server) projectOf(board *Board) *Project {
-	for _, project := range s.Projects {
-		if project.ID == board.ProjectID {
-			return project
+func (s *Server) areaOf(board *Board) *Area {
+	for _, area := range s.Areas {
+		if area.ID == board.AreaID {
+			return area
 		}
 	}
-	return &Project{}
+	return &Area{}
 }
 
 // card answers one card, from its board or from the archive of its board: a
@@ -2136,7 +2140,7 @@ func (s *Server) card(w http.ResponseWriter, r *http.Request, person *Person) {
 func (s *Server) cardByShortIdentifier(w http.ResponseWriter, r *http.Request, person *Person) {
 	identifier := strings.ToUpper(strings.TrimSpace(r.PathValue("identifier")))
 	for _, board := range s.Boards {
-		if s.visibleProject(board.ProjectID, person) == nil {
+		if s.visibleArea(board.AreaID, person) == nil {
 			continue
 		}
 		for _, column := range board.Columns {
@@ -2185,7 +2189,7 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 	}
 	for _, id := range assigneeIDs {
 		if !uuidPattern.MatchString(id) {
-			notAProjectMember(w)
+			notAnAreaMember(w)
 			return
 		}
 	}
@@ -2200,7 +2204,7 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 	if description != nil && !validDescription(w, *description) {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return
 	}
 	var column *Column
@@ -2215,10 +2219,10 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 	}
 
 	// Card, people and labels are one transaction: somebody outside the
-	// project or two labels of one scope leave no card behind.
+	// area or two labels of one scope leave no card behind.
 	for _, id := range assigneeIDs {
-		if !slices.Contains(s.visibleProject(board.ProjectID, person).MemberIDs, id) {
-			notAProjectMember(w)
+		if !slices.Contains(s.visibleArea(board.AreaID, person).MemberIDs, id) {
+			notAnAreaMember(w)
 			return
 		}
 	}
@@ -2421,7 +2425,7 @@ func (s *Server) setColumnOnHold(w http.ResponseWriter, r *http.Request, person 
 		unprocessable(w, "onHoldEnabledMissing", "Say whether the column is to have an area for the cards on hold.")
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return
 	}
 	if column.Type != "column" {
@@ -2447,12 +2451,12 @@ func (s *Server) setColumnOnHold(w http.ResponseWriter, r *http.Request, person 
 }
 
 func (s *Server) people(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
-	s.writePeople(w, project.ID, project.MemberIDs)
+	s.writePeople(w, area.ID, area.MemberIDs)
 }
 
 // conversationPeople lists the two of a private conversation, with mentions
@@ -2500,7 +2504,7 @@ func (s *Server) memberResource(circle string, member *Person) map[string]any {
 }
 
 // assignCard refuses a person that is no ID like a person outside the
-// project, before it asks why nothing may be written on the card.
+// area, before it asks why nothing may be written on the card.
 func (s *Server) assignCard(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, column, card, archived := s.cardToWrite(r.PathValue("cardId"), person)
 	if card == nil {
@@ -2520,14 +2524,14 @@ func (s *Server) assignCard(w http.ResponseWriter, r *http.Request, person *Pers
 		return
 	}
 	if !uuidPattern.MatchString(*personID) {
-		notAProjectMember(w)
+		notAnAreaMember(w)
 		return
 	}
 	if s.refusedAsAClosedCard(w, board, archived) {
 		return
 	}
-	if project := s.visibleProject(board.ProjectID, person); !slices.Contains(project.MemberIDs, *personID) {
-		notAProjectMember(w)
+	if area := s.visibleArea(board.AreaID, person); !slices.Contains(area.MemberIDs, *personID) {
+		notAnAreaMember(w)
 		return
 	}
 
@@ -2541,7 +2545,7 @@ func (s *Server) assignCard(w http.ResponseWriter, r *http.Request, person *Pers
 }
 
 // unassignCard takes somebody off a card without asking about membership, so
-// a person who left the project can still be taken off.
+// a person who left the area can still be taken off.
 func (s *Server) unassignCard(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, _, card, archived := s.cardToWrite(r.PathValue("cardId"), person)
 	personID := r.PathValue("personId")
@@ -2819,7 +2823,7 @@ func (s *Server) updateStep(w http.ResponseWriter, r *http.Request, person *Pers
 	}
 	for _, id := range assigneeIDs {
 		if !uuidPattern.MatchString(id) {
-			notAProjectMember(w)
+			notAnAreaMember(w)
 			return
 		}
 	}
@@ -2829,11 +2833,11 @@ func (s *Server) updateStep(w http.ResponseWriter, r *http.Request, person *Pers
 			return
 		}
 		// Who is on the step already stays without a question, somebody who
-		// left the project included; only who comes new has to be a member.
-		project := s.projectOf(board)
+		// left the area included; only who comes new has to be a member.
+		area := s.areaOf(board)
 		for _, id := range assigneeIDs {
-			if !slices.Contains(step.AssigneeIDs, id) && !slices.Contains(project.MemberIDs, id) {
-				notAProjectMember(w)
+			if !slices.Contains(step.AssigneeIDs, id) && !slices.Contains(area.MemberIDs, id) {
+				notAnAreaMember(w)
 				return
 			}
 		}
@@ -2863,7 +2867,7 @@ func (s *Server) updateStep(w http.ResponseWriter, r *http.Request, person *Pers
 // they stand: a previous step it finds decides, the next one only without it,
 // and with neither the step goes to the top. A step that is not on the card
 // is 404 before the body is read. A neighbour that is no other step of the
-// card is refused, but an archived project or card is told first; the
+// card is refused, but an archived area or card is told first; the
 // previous neighbour is read before the next.
 func (s *Server) moveStep(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, column, card, archived := s.cardToWrite(r.PathValue("cardId"), person)
@@ -2940,25 +2944,25 @@ func (s *Server) removeStep(w http.ResponseWriter, r *http.Request, person *Pers
 var messageNumber = regexp.MustCompile(`^[0-9]{1,18}$`)
 
 func (s *Server) chats(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 	list := []any{}
 	for _, chat := range s.Chats {
-		if !chat.isConversation() && chat.ProjectID == project.ID {
+		if !chat.isConversation() && chat.AreaID == area.ID {
 			list = append(list, map[string]any{
 				"id": chat.ID, "name": chat.Name, "unreadCount": chat.unread(person.ID),
-				"appUrl": s.URL + "/projects/" + project.ID + "/chats/" + chat.ID,
+				"appUrl": s.URL + "/areas/" + area.ID + "/chats/" + chat.ID,
 			})
 		}
 	}
 	writeJSON(w, http.StatusOK, list)
 }
 
-// chat reads a chat of a project by its identifier alone, with the project it
-// stands in. A private conversation belongs to no project and is not at this
+// chat reads a chat of an area by its identifier alone, with the area it
+// stands in. A private conversation belongs to no area and is not at this
 // address, although it answers at the ones below it.
 func (s *Server) chat(w http.ResponseWriter, r *http.Request, person *Person) {
 	chat := s.visibleChat(r.PathValue("chatId"), person)
@@ -2967,12 +2971,12 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, person *Person) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"id": chat.ID, "projectId": chat.ProjectID, "project": s.projectReference(chat.ProjectID),
-		"name": chat.Name, "appUrl": s.URL + "/projects/" + chat.ProjectID + "/chats/" + chat.ID,
+		"id": chat.ID, "areaId": chat.AreaID, "area": s.areaReference(chat.AreaID),
+		"name": chat.Name, "appUrl": s.URL + "/areas/" + chat.AreaID + "/chats/" + chat.ID,
 	})
 }
 
-// visibleChat finds a chat of a project the person is a member of, or a
+// visibleChat finds a chat of an area the person is a member of, or a
 // private conversation of theirs. Both answer at the same endpoints under the
 // same identifier, with a different lock.
 func (s *Server) visibleChat(id string, person *Person) *Chat {
@@ -2986,7 +2990,7 @@ func (s *Server) visibleChat(id string, person *Person) *Chat {
 			}
 			continue
 		}
-		if s.visibleProject(chat.ProjectID, person) != nil {
+		if s.visibleArea(chat.AreaID, person) != nil {
 			return chat
 		}
 	}
@@ -3211,8 +3215,8 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, person *Per
 		return
 	}
 	// Asked before a message sent earlier is looked for: in an archived
-	// project a refused write must not pass for one that went through.
-	if s.refusedAsArchived(w, s.projectOfChat(chat)) {
+	// area a refused write must not pass for one that went through.
+	if s.refusedAsArchived(w, s.areaOfChat(chat)) {
 		return
 	}
 	// The message answered has to stand in this chat, asked after the
@@ -3258,7 +3262,7 @@ func authoredMessage(chat *Chat, messageID string, person *Person) *ChatMessage 
 }
 
 // editMessage looks for the message in the chat before it reads the body: a
-// message of another chat is 404 also in an archived project, and so is
+// message of another chat is 404 also in an archived area, and so is
 // somebody else's or a removed one once the archive has been asked.
 func (s *Server) editMessage(w http.ResponseWriter, r *http.Request, person *Person) {
 	chat, _ := s.messageOfChat(r, person)
@@ -3278,7 +3282,7 @@ func (s *Server) editMessage(w http.ResponseWriter, r *http.Request, person *Per
 	if !validChatText(w, text) {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOfChat(chat)) {
+	if s.refusedAsArchived(w, s.areaOfChat(chat)) {
 		return
 	}
 	message := authoredMessage(chat, r.PathValue("messageId"), person)
@@ -3302,7 +3306,7 @@ func (s *Server) removeMessage(w http.ResponseWriter, r *http.Request, person *P
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOfChat(chat)) {
+	if s.refusedAsArchived(w, s.areaOfChat(chat)) {
 		return
 	}
 	message := authoredMessage(chat, r.PathValue("messageId"), person)
@@ -3364,7 +3368,7 @@ func (s *Server) reactToComment(w http.ResponseWriter, r *http.Request, person *
 		return
 	}
 	status := reactTo(&comment.Reactions, content, person.ID)
-	writeJSON(w, status, s.commentResource(board.ProjectID, s.cardURL(board, card), comment))
+	writeJSON(w, status, s.commentResource(board.AreaID, s.cardURL(board, card), comment))
 }
 
 func (s *Server) unreactFromComment(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -3396,7 +3400,7 @@ func (s *Server) reactToMessage(w http.ResponseWriter, r *http.Request, person *
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOfChat(chat)) {
+	if s.refusedAsArchived(w, s.areaOfChat(chat)) {
 		return
 	}
 	if message.Removed {
@@ -3420,7 +3424,7 @@ func (s *Server) unreactFromMessage(w http.ResponseWriter, r *http.Request, pers
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOfChat(chat)) {
+	if s.refusedAsArchived(w, s.areaOfChat(chat)) {
 		return
 	}
 	if message.Removed {
@@ -3531,16 +3535,16 @@ func unreactFrom(reactions *[]*Reaction, content, personID string) bool {
 	return false
 }
 
-// upload takes the bytes of the body as a file of the project. The order of
-// the checks is the order of the server: the project first, then what the
+// upload takes the bytes of the body as a file of the area. The order of
+// the checks is the order of the server: the area first, then what the
 // request says about the file, then the bytes themselves.
 func (s *Server) upload(w http.ResponseWriter, r *http.Request, person *Person) {
 	// Which circle the file goes into is what the address names, and a person
 	// outside it finds nothing there.
 	circle := ""
-	if projectID := r.PathValue("projectId"); projectID != "" {
-		if project := s.visibleProject(projectID, person); project != nil {
-			circle = project.ID
+	if areaID := r.PathValue("areaId"); areaID != "" {
+		if area := s.visibleArea(areaID, person); area != nil {
+			circle = area.ID
 		}
 	} else if conversation := s.visibleChat(r.PathValue("conversationId"), person); conversation != nil && conversation.isConversation() {
 		circle = "conversation:" + conversation.ID
@@ -3586,9 +3590,9 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, person *Person) 
 		stored = looksLike
 	}
 
-	// The server learns that the project is archived when it stores the file,
+	// The server learns that the area is archived when it stores the file,
 	// which is after it read and checked it.
-	if project := s.visibleProject(r.PathValue("projectId"), person); s.refusedAsArchived(w, project) {
+	if area := s.visibleArea(r.PathValue("areaId"), person); s.refusedAsArchived(w, area) {
 		return
 	}
 
@@ -3633,7 +3637,7 @@ func (s *Server) uploadResource(upload *Upload) map[string]any {
 	if isPicture(upload.ContentType) {
 		kind = "image"
 	}
-	address := s.URL + "/projects/" + upload.Circle + "/uploads/" + upload.ID + "/original/" + upload.Filename
+	address := s.URL + "/areas/" + upload.Circle + "/uploads/" + upload.ID + "/original/" + upload.Filename
 	if conversationID, private := strings.CutPrefix(upload.Circle, "conversation:"); private {
 		address = s.URL + "/messages/" + conversationID + "/uploads/" + upload.ID + "/original/" + upload.Filename
 	}
@@ -3731,7 +3735,7 @@ func (s *Server) visibleUpload(blobID string, person *Person) *Upload {
 		}
 		// An earlier file of an upload is the team's alone, as the versions
 		// that name it are, but whoever stored a file may always fetch it.
-		if s.visibleProject(upload.Circle, person) != nil && (!s.isAClient(person.ID) || upload.UploaderID == person.ID || !s.isAnEarlierFile(upload.ID)) {
+		if s.visibleArea(upload.Circle, person) != nil && (!s.isAClient(person.ID) || upload.UploaderID == person.ID || !s.isAnEarlierFile(upload.ID)) {
 			return upload
 		}
 		return nil
@@ -3812,13 +3816,13 @@ func namesItsOwnType(upload *Upload) bool {
 	return mediaType(mime.TypeByExtension(strings.ToLower(filepath.Ext(upload.Filename)))) == upload.ContentType
 }
 
-// circleOf is the circle a chat belongs to: its project, or the conversation
+// circleOf is the circle a chat belongs to: its area, or the conversation
 // itself where two people talk privately.
 func circleOf(chat *Chat) string {
 	if chat.isConversation() {
 		return "conversation:" + chat.ID
 	}
-	return chat.ProjectID
+	return chat.AreaID
 }
 
 func tooLarge(w http.ResponseWriter) {
@@ -3858,10 +3862,10 @@ func (s *Server) subscriberReferences(card *Card) []any {
 	return list
 }
 
-// namedMember is the person of the path if they are a member of the project
+// namedMember is the person of the path if they are a member of the area
 // of the card, which the server asks both on and off the list.
 func (s *Server) namedMember(board *Board, personID string, person *Person) bool {
-	return uuidPattern.MatchString(personID) && slices.Contains(s.visibleProject(board.ProjectID, person).MemberIDs, personID)
+	return uuidPattern.MatchString(personID) && slices.Contains(s.visibleArea(board.AreaID, person).MemberIDs, personID)
 }
 
 func (s *Server) subscribeToCard(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -3875,7 +3879,7 @@ func (s *Server) subscribeToCard(w http.ResponseWriter, r *http.Request, person 
 		return
 	}
 	if !s.namedMember(board, personID, person) {
-		notAProjectMember(w)
+		notAnAreaMember(w)
 		return
 	}
 	card.OffIDs = slices.DeleteFunc(card.OffIDs, func(id string) bool { return id == personID })
@@ -3894,7 +3898,7 @@ func (s *Server) unsubscribeFromCard(w http.ResponseWriter, r *http.Request, per
 		return
 	}
 	if !s.namedMember(board, personID, person) {
-		notAProjectMember(w)
+		notAnAreaMember(w)
 		return
 	}
 	card.SubscriberIDs = slices.DeleteFunc(card.SubscriberIDs, func(id string) bool { return id == personID })
@@ -3918,7 +3922,7 @@ func ownComment(card *Card, commentID string, person *Person) *Comment {
 
 // editComment looks for the comment under the card before it reads the body,
 // and asks why nothing was written only after the text, in the order the
-// server does: the project, the archive of the board, and last whose comment
+// server does: the area, the archive of the board, and last whose comment
 // it is, which only its author changes.
 func (s *Server) editComment(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, _, card, archived := s.cardToWrite(r.PathValue("cardId"), person)
@@ -3949,7 +3953,7 @@ func (s *Server) editComment(w http.ResponseWriter, r *http.Request, person *Per
 	// The same text again is a write as well: the moment moves on.
 	now := s.now
 	comment.Body, comment.EditedAt = text, &now
-	writeJSON(w, http.StatusOK, s.commentResource(board.ProjectID, s.cardURL(board, card), comment))
+	writeJSON(w, http.StatusOK, s.commentResource(board.AreaID, s.cardURL(board, card), comment))
 }
 
 // isCommentControl is a control character a comment may not hold: all of
@@ -3977,8 +3981,8 @@ func (s *Server) removeComment(w http.ResponseWriter, r *http.Request, person *P
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func notAProjectMember(w http.ResponseWriter) {
-	unprocessable(w, "personNotAProjectMember", "Only a member of the project of the card can be named on it.")
+func notAnAreaMember(w http.ResponseWriter) {
+	unprocessable(w, "personNotAnAreaMember", "Only a member of the area of the card can be named on it.")
 }
 
 func (s *Server) assigneeReferences(card *Card) []any {
@@ -4005,7 +4009,7 @@ func (s *Server) removeCard(w http.ResponseWriter, r *http.Request, person *Pers
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOfCard(r.PathValue("cardId"))) {
+	if s.refusedAsArchived(w, s.areaOfCard(r.PathValue("cardId"))) {
 		return
 	}
 	if fromTheArchive {
@@ -4021,11 +4025,11 @@ func (s *Server) removeCard(w http.ResponseWriter, r *http.Request, person *Pers
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// trash lists what was taken out of a project, the newest first, and says in
+// trash lists what was taken out of an area, the newest first, and says in
 // a header when it hands out less than there is.
 func (s *Server) trash(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
@@ -4036,11 +4040,11 @@ func (s *Server) trash(w http.ResponseWriter, r *http.Request, person *Person) {
 		writeJSON(w, http.StatusOK, []any{})
 		return
 	}
-	appURL := s.URL + "/projects/" + project.ID + "/trash"
+	appURL := s.URL + "/areas/" + area.ID + "/trash"
 	var entries []trashRow
 	for _, trashed := range slices.Backward(s.Trash) {
 		board := s.boardOfColumn(trashed.Column)
-		if board == nil || board.ProjectID != project.ID {
+		if board == nil || board.AreaID != area.ID {
 			continue
 		}
 		// A card whose column lies in the trash as well comes back only after
@@ -4059,7 +4063,7 @@ func (s *Server) trash(w http.ResponseWriter, r *http.Request, person *Person) {
 		}})
 	}
 	for _, trashed := range slices.Backward(s.TrashedColumns) {
-		if trashed.Board.ProjectID != project.ID {
+		if trashed.Board.AreaID != area.ID {
 			continue
 		}
 		entries = append(entries, trashRow{trashed.TrashedAt, trashed.seq, map[string]any{
@@ -4071,8 +4075,8 @@ func (s *Server) trash(w http.ResponseWriter, r *http.Request, person *Person) {
 			"appUrl": appURL,
 		}})
 	}
-	entries = append(entries, s.trashedFilesEntries(project, person)...)
-	entries = append(entries, s.trashedToolEntries(project)...)
+	entries = append(entries, s.trashedFilesEntries(area, person)...)
+	entries = append(entries, s.trashedToolEntries(area)...)
 	slices.SortStableFunc(entries, func(a, b trashRow) int {
 		if !a.at.Equal(b.at) {
 			return b.at.Compare(a.at)
@@ -4091,7 +4095,7 @@ func (s *Server) trash(w http.ResponseWriter, r *http.Request, person *Person) {
 	writeJSON(w, http.StatusOK, list)
 }
 
-// trashRow is one line of the trash of a project, with what orders it: the
+// trashRow is one line of the trash of an area, with what orders it: the
 // moment it went in, and the count of what went in before for one moment.
 type trashRow struct {
 	at       time.Time
@@ -4118,11 +4122,11 @@ func (s *Server) restoreCard(w http.ResponseWriter, r *http.Request, person *Per
 	}
 	trashed := s.Trash[index]
 	board := s.boardOfColumn(trashed.Column)
-	if board == nil || s.visibleProject(board.ProjectID, person) == nil {
+	if board == nil || s.visibleArea(board.AreaID, person) == nil {
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return
 	}
 	if s.trashedColumn(trashed.Column) != nil {
@@ -4177,11 +4181,11 @@ func (s *Server) writeComment(w http.ResponseWriter, r *http.Request, person *Pe
 	comment := &Comment{ID: newID(), AuthorID: person.ID, Body: text, CreatedAt: s.now}
 	card.subscribe(person.ID)
 	card.Comments = append(card.Comments, comment)
-	writeJSON(w, http.StatusCreated, s.commentResource(board.ProjectID, s.cardURL(board, card), comment))
+	writeJSON(w, http.StatusCreated, s.commentResource(board.AreaID, s.cardURL(board, card), comment))
 }
 
-func (s *Server) visibleProject(id string, person *Person) *Project {
-	for _, p := range s.Projects {
+func (s *Server) visibleArea(id string, person *Person) *Area {
+	for _, p := range s.Areas {
 		if p.ID == id && slices.Contains(p.MemberIDs, person.ID) {
 			return p
 		}
@@ -4191,7 +4195,7 @@ func (s *Server) visibleProject(id string, person *Person) *Project {
 
 func (s *Server) visibleBoard(id string, person *Person) *Board {
 	for _, b := range s.Boards {
-		if b.ID == id && !b.Trashed && s.visibleProject(b.ProjectID, person) != nil {
+		if b.ID == id && !b.Trashed && s.visibleArea(b.AreaID, person) != nil {
 			return b
 		}
 	}
@@ -4200,7 +4204,7 @@ func (s *Server) visibleBoard(id string, person *Person) *Board {
 
 func (s *Server) visibleColumn(id string, person *Person) (*Board, *Column) {
 	for _, b := range s.Boards {
-		if s.visibleProject(b.ProjectID, person) == nil {
+		if s.visibleArea(b.AreaID, person) == nil {
 			continue
 		}
 		for _, c := range b.Columns {
@@ -4212,7 +4216,7 @@ func (s *Server) visibleColumn(id string, person *Person) (*Board, *Column) {
 	return nil, nil
 }
 
-// visibleArchivedCard finds a card in the archive of a board of a project this
+// visibleArchivedCard finds a card in the archive of a board of an area this
 // person is in, together with the board and the column it was taken from.
 func (s *Server) visibleArchivedCard(id string, person *Person) (*Board, *Column, *Card) {
 	archived := s.inTheArchive(id)
@@ -4220,7 +4224,7 @@ func (s *Server) visibleArchivedCard(id string, person *Person) (*Board, *Column
 		return nil, nil, nil
 	}
 	board := s.boardOfColumn(archived.Column)
-	if board == nil || s.visibleProject(board.ProjectID, person) == nil {
+	if board == nil || s.visibleArea(board.AreaID, person) == nil {
 		return nil, nil, nil
 	}
 	return board, archived.Column, archived.Card
@@ -4238,7 +4242,7 @@ func (s *Server) inTheArchive(id string) *ArchivedCard {
 }
 
 // cardToWrite finds a card the way a write looks it up: on its board or in
-// the archive of its board, which a write learns of only after the project.
+// the archive of its board, which a write learns of only after the area.
 func (s *Server) cardToWrite(id string, person *Person) (board *Board, column *Column, card *Card, archived bool) {
 	if board, column, card = s.visibleCard(id, person); card != nil {
 		return board, column, card, false
@@ -4247,10 +4251,10 @@ func (s *Server) cardToWrite(id string, person *Person) (board *Board, column *C
 	return board, column, card, card != nil
 }
 
-// refusedAsAClosedCard says why a write on a card wrote nothing: the project
+// refusedAsAClosedCard says why a write on a card wrote nothing: the area
 // is archived, or the card lies in the archive of its board.
 func (s *Server) refusedAsAClosedCard(w http.ResponseWriter, board *Board, archived bool) bool {
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return true
 	}
 	if archived {
@@ -4262,7 +4266,7 @@ func (s *Server) refusedAsAClosedCard(w http.ResponseWriter, board *Board, archi
 
 func (s *Server) visibleCard(id string, person *Person) (*Board, *Column, *Card) {
 	for _, b := range s.Boards {
-		if s.visibleProject(b.ProjectID, person) == nil {
+		if s.visibleArea(b.AreaID, person) == nil {
 			continue
 		}
 		for _, c := range b.Columns {
@@ -4284,16 +4288,16 @@ func (s *Server) cardResource(board *Board, column *Column, card *Card, reader *
 	slices.SortStableFunc(ordered, func(a, b *Comment) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	comments := []any{}
 	for _, comment := range ordered {
-		comments = append(comments, s.commentResource(board.ProjectID, s.cardURL(board, card), comment))
+		comments = append(comments, s.commentResource(board.AreaID, s.cardURL(board, card), comment))
 	}
-	project := s.projectOf(board)
+	area := s.areaOf(board)
 	resource := s.withShortURL(card.ShortID, map[string]any{
-		"id": card.ID, "shortId": nullable(card.ShortID), "projectId": board.ProjectID, "boardId": board.ID,
-		"project":     map[string]any{"id": project.ID, "name": project.Name},
+		"id": card.ID, "shortId": nullable(card.ShortID), "areaId": board.AreaID, "boardId": board.ID,
+		"area":        map[string]any{"id": area.ID, "name": area.Name},
 		"board":       map[string]any{"id": board.ID, "title": board.Title},
 		"title":       card.Title,
 		"description": card.Description, "descriptionSource": card.Description,
-		"attachments":  s.attachmentsIn(board.ProjectID, card.Description),
+		"attachments":  s.attachmentsIn(board.AreaID, card.Description),
 		"column":       map[string]any{"id": column.ID, "type": column.Type, "title": columnTitle(column), "customTitle": column.CustomTitle},
 		"archived":     s.inTheArchive(card.ID) != nil,
 		"commentCount": len(card.Comments), "createdAt": timestamp(card.CreatedAt),
@@ -4362,7 +4366,7 @@ func (s *Server) withShortURL(shortID string, resource map[string]any) map[strin
 }
 
 func (s *Server) boardURL(b *Board) string {
-	return s.URL + "/projects/" + b.ProjectID + "/boards/" + b.ID
+	return s.URL + "/areas/" + b.AreaID + "/boards/" + b.ID
 }
 
 func (s *Server) cardURL(b *Board, c *Card) string {
@@ -4468,7 +4472,7 @@ func takesTheBytesOfAFile(r *http.Request) bool {
 	return r.Method == http.MethodPost && uploadPath.MatchString(r.URL.Path)
 }
 
-var uploadPath = regexp.MustCompile(`^/api/v1/(projects|messages)/[^/]+/uploads$`)
+var uploadPath = regexp.MustCompile(`^/api/v1/(areas|messages)/[^/]+/uploads$`)
 
 func stringField(w http.ResponseWriter, fields map[string]any, name string) (*string, bool) {
 	value, present := fields[name]

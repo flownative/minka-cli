@@ -26,7 +26,7 @@ card a step is and is null for any other step (see
 [A card as a step](#a-card-as-a-step)), and `todo`, which names the to-do a
 step is in the same way (see [A to-do as a step](#a-to-do-as-a-step)).
 `assignees` are
-references in the order they were put on, and somebody who left the project
+references in the order they were put on, and somebody who left the area
 stays on a step and is named there until taken off. `dueOn` is `YYYY-MM-DD` or
 null; a step says nothing about being overdue. A board carries only
 `stepCount` and `completedStepCount` per card.
@@ -87,11 +87,11 @@ stays keeps their place, whoever is new comes behind in the order named, and
 whoever is not named again is taken off. So `cards steps edit --assignee` names the
 whole set, and `--no-assignees` sends an empty list — never null, which Minka
 reads as no change. A person is an ID, `me`, an e-mail address or a name; the
-members of the card's project are read only where a name, an address or `me`
-asks for them. Only a **member of the project who sees the board** can be put
+members of the card's area are read only where a name, an address or `me`
+asks for them. Only a **member of the area who sees the board** can be put
 on a step, a client included where the board is shown to clients: anybody else
-refuses the whole write with `personNotAProjectMember`, and neither the people
-nor the day are written. Somebody who left the project and is on the step
+refuses the whole write with `personNotAnAreaMember`, and neither the people
+nor the day are written. Somebody who left the area and is on the step
 already may be named again without a refusal.
 
 The day and the people are one write, the text a second one behind it, and a
@@ -141,7 +141,7 @@ A step is either words or **another card**. A card step has no title, tick,
 people or day of its own: it reads as its card stands for the reader. Its
 `title` is the card's, `completed` says the card is in Done, `assignees` is
 always empty and `dueOn` null, and `card` is the card as `{kind: "card", id,
-shortId, title, projectId, boardId, column, columnColor, assignees, appUrl}`,
+shortId, title, areaId, boardId, column, columnColor, assignees, appUrl}`,
 without `shortUrl` and the people left out for a card in the archive. A step
 in words carries `card: null`. A card the reader may not see is
 `{"kind": "card"}` alone, and its step has the title `""`. A card read by
@@ -159,7 +159,7 @@ this host — the short one `…/go/card/<shortId>` or the long one ending in
 `…/cards/<id>`, query and fragment ignored — gives up the name in it, and an
 ID goes out in lowercase. Anything else, an address of another host included,
 goes out as given, and Minka answers `stepCardUnknown`. The card can be on any
-board of any project the reader sees, in the archive too, and a step of several
+board of any area the reader sees, in the archive too, and a step of several
 cards; it is a step of the same card at most once. Minka answers 201 with the
 new step at the end, and 200 with the step that stands where the child is a
 step of it already; the summary says which, `data` is the step, and a
@@ -218,8 +218,8 @@ A to-do step has no title, tick, people or day of its own: it reads as its
 to-do stands for the reader. Its `title` is the to-do's, `completed` says the
 to-do is done, `assignees` is always empty and `dueOn` null — the to-do's own
 people and days are not on the step — `card` is null, and `todo` is the to-do
-as `{kind: "todo", id, title, projectId, toolId, listId, completed, appUrl}`:
-IDs only, no names of the list or the project. A to-do the reader may not
+as `{kind: "todo", id, title, areaId, toolId, listId, completed, appUrl}`:
+IDs only, no names of the list or the area. A to-do the reader may not
 see, and one in the trash for every reader, is `{"kind": "todo"}` alone, and
 its step has the title `""` and reads as not done. A to-do says nothing about
 the cards it is a step of. A board's `completedStepCount` counts a to-do step
@@ -230,7 +230,7 @@ to-do is named by its ID, which is checked before any request; it has no short
 identifier. `--todo` excludes the text and `--card`, both usage errors before
 any request ([C-182](../decisions.md#c-182)): Minka refuses a body naming
 both with `stepCardAndTodo`, and a Minka from before that refusal takes the
-card and passes over the to-do without a word. The to-do can be of any project
+card and passes over the to-do without a word. The to-do can be of any area
 the reader sees it in, in a list in the archive too, done or open, and a step
 of several cards; it is a step of the same card at most once. Minka answers
 201 with the new step at the end, and 200 with the step that stands where the
@@ -276,13 +276,13 @@ passed:
    no `true` or `false`, then 400 for a `title` that is no string, then
    `stepTooLong`, `stepHasControlCharacters` and `stepMissing`, then 400 for a
    `dueOn` that is no string, then `stepDueDateNotADate`, then
-   `personNotAProjectMember` for an identifier of a person that is none.
-4. Where the day or the people are named, the write: `projectArchived`, then
-   `cardArchived`, then `personNotAProjectMember` for somebody who may not be
-   on the step. An archived project or card refuses even a change to what the
+   `personNotAnAreaMember` for an identifier of a person that is none.
+4. Where the day or the people are named, the write: `areaArchived`, then
+   `cardArchived`, then `personNotAnAreaMember` for somebody who may not be
+   on the step. An archived area or card refuses even a change to what the
    step carries already.
-5. Where the text is named: `projectArchived`, then `cardArchived`.
-6. Where the tick is named: `projectArchived`, then `cardArchived`.
+5. Where the text is named: `areaArchived`, then `cardArchived`.
+6. Where the tick is named: `areaArchived`, then `cardArchived`.
 
 So an identifier of a person that is none and a text Minka would refuse are
 refused before the archive is told, and a person who may not be on the step
@@ -295,9 +295,9 @@ A move is checked in this order:
 2. The body: 415, 400 `malformedBody`.
 3. `previousStepId`, then `nextStepId`: 400 for one that is no string; for one
    that is no identifier, the step itself or no other step of this card,
-   `projectArchived`, then `cardArchived`, then `stepPlaceUnknown`. A wrong
+   `areaArchived`, then `cardArchived`, then `stepPlaceUnknown`. A wrong
    previous neighbour is refused before the next one is read.
-4. The move: `projectArchived`, then `cardArchived`, even for a step that
+4. The move: `areaArchived`, then `cardArchived`, even for a step that
    stands where it is asked to go. The CLI reaches
 none of the 400 and 415 cases and no identifier that is none: it checks every
 ID before a request.
@@ -312,8 +312,8 @@ A card as a step is checked in this order:
    in the trash, of another organization or named ambiguously, is
    `stepCardUnknown`. The card itself is `stepCardIsThisCard`, before the
    archive is told.
-4. A child that is a step already: `projectArchived`, `cardArchived`, else
-   200. Then the write: `projectArchived`, `cardArchived`, else 201.
+4. A child that is a step already: `areaArchived`, `cardArchived`, else
+   200. Then the write: `areaArchived`, `cardArchived`, else 201.
 
 A to-do as a step is checked in this order:
 
@@ -326,20 +326,20 @@ A to-do as a step is checked in this order:
    to-do the person may not see, in the trash — itself, its list or its
    group — or of another organization, is `stepTodoUnknown`, before the
    archive is told.
-4. A to-do that is a step already: `projectArchived`, `cardArchived`, else
-   200. Then the write: `projectArchived`, `cardArchived`, else 201.
+4. A to-do that is a step already: `areaArchived`, `cardArchived`, else
+   200. Then the write: `areaArchived`, `cardArchived`, else 201.
 
 A change of a card step or a to-do step is refused right after the 404s of
 the card and the step, `stepIsACard` before `stepIsATodo`, and before the body
 is read.
 
 Making a step into a card reads no body and is checked in this order: the
-card 404, a step ID that is none 404, `projectArchived` and `cardArchived`,
+card 404, a step ID that is none 404, `areaArchived` and `cardArchived`,
 a step not on the card 404, a card step `stepIsACard`, a to-do step
 `stepIsATodo`, the words as the
 title of a card (`cardTitleHasInvisibleCharacters`, `cardTitleMissing`,
 `cardTitleTooLong`, `cardTitleHasControlCharacters`), then the people
-(`personNotAProjectMember`, `agentOfAnotherPerson`). A refusal writes
+(`personNotAnAreaMember`, `agentOfAnotherPerson`). A refusal writes
 nothing.
 
 | Answer | Command | Exit |
@@ -348,8 +348,8 @@ nothing.
 | 422 `stepMissing`, `stepTooLong`, `stepHasControlCharacters` | `cards steps create`, `cards steps edit --title` | 9 |
 | 422 `stepPlaceUnknown` | `cards steps move` with the step itself as its neighbour; the hint names `minka cards steps list` | 9 |
 | 422 `stepDueDateNotADate` | `cards steps edit` | 9 |
-| 422 `personNotAProjectMember` | `cards steps edit`; the hint names `minka people list` | 9 |
-| 422 `projectArchived`, `cardArchived` | every write; for `cardArchived` the hint names `cards unarchive` | 9 |
+| 422 `personNotAnAreaMember` | `cards steps edit`; the hint names `minka people list` | 9 |
+| 422 `areaArchived`, `cardArchived` | every write; for `cardArchived` the hint names `cards unarchive` | 9 |
 | 422 `stepCompletedMissing` | `cards steps edit` against a Minka older than the people and the day of a step, which reads every change as a tick; the hint says so | 9 |
 | 422 `nothingToChange` | `cards steps edit --title` alone against a Minka without the text of a step, which the hint says; otherwise unreachable: an edit without a change is a usage error here | 9 |
 | 200 without the text sent | `cards steps edit --title` beside other flags against a Minka without the text of a step | 7 |
@@ -361,8 +361,8 @@ nothing.
 | 422 `stepTitleAndTodo`, `stepCardAndTodo` | unreachable: the CLI sends the text, the card or the to-do; the hint calls it a fault in minka | 9 |
 | 422 `stepIsATodo` | `cards steps edit`, `complete` and `reopen` on a to-do step, the hint naming the command on the to-do; `cards steps make-card` on a to-do step, which does not become a card | 9 |
 | 422 `stepMissing` for `--todo` | `cards steps create --todo` against a Minka without to-do steps | 2 |
-| 422 `cardTitle…`, `personNotAProjectMember`, `agentOfAnotherPerson` | `cards steps make-card` | 9 |
+| 422 `cardTitle…`, `personNotAnAreaMember`, `agentOfAnotherPerson` | `cards steps make-card` | 9 |
 | 422 `stepMissing` for `--card`, 404 page | `cards steps create --card` and `cards steps make-card` against a Minka without card steps | 2 |
 
 `cards steps delete` answers 204 for a step that is not on the card as well, and is
-refused only for an archived project or card.
+refused only for an archived area or card.

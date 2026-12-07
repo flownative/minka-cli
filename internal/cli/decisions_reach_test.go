@@ -81,7 +81,7 @@ func TestARefusedAudienceSaysWhatToChange(t *testing.T) {
 	}{
 		{[]string{"--audience", "chosen"}, apiCodeNotifyIDsMissing, "--notify"},
 		{[]string{"--notify", f.Anke.ID}, apiCodeNotifyIDsWithoutChosenAudience, "--audience chosen"},
-		{[]string{"--audience", "chosen", "--notify", f.Stranger.ID}, apiCodePersonNotAProjectMember, "--notify"},
+		{[]string{"--audience", "chosen", "--notify", f.Stranger.ID}, apiCodePersonNotAnAreaMember, "--notify"},
 		{[]string{"--audience", "chosen", "--notify", f.Client.ID}, apiCodePersonCannotSeeIt, "--visible-to-clients"},
 	} {
 		args := append([]string{"decisions", "create", "--tool", f.Decisions.ID, "--title", "T"}, c.args...)
@@ -188,7 +188,7 @@ func TestTheCommentsAndLabelsOfADecisionTakeItsShortIdentifier(t *testing.T) {
 }
 
 // A decision named by its short identifier is read once: the lookup gives
-// the project whose members are told and the body the guard holds against.
+// the area whose members are told and the body the guard holds against.
 func TestADecisionNamedByItsShortIdentifierIsReadOnce(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
@@ -375,7 +375,7 @@ func TestTheTextNamesADecisionByItsShortIdentifierAndWhoSetItsStatus(t *testing.
 
 	f.ArchivedDecision.Archived = false
 	text = e.run("", "decisions", "show", f.ArchivedDecision.ID, "--styled")
-	if strings.Contains(text.stdout, "Short ID") || !strings.Contains(text.stdout, "URL: "+e.server.URL+"/projects/") {
+	if strings.Contains(text.stdout, "Short ID") || !strings.Contains(text.stdout, "URL: "+e.server.URL+"/areas/") {
 		t.Errorf("a decision without a number:\n%s", text.stdout)
 	}
 }

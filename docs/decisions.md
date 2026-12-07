@@ -121,7 +121,7 @@ commands would be a doubled surface for the same thing. **Implemented as:**
 
 *Applies to: `uploads create`*
 
-The file is the argument, the circle a flag: `--project` or `--conversation`,
+The file is the argument, the circle a flag: `--area` or `--conversation`,
 exactly one of the two.
 
 **Why:** Two kinds of ID in the same position would leave the CLI guessing
@@ -1167,7 +1167,7 @@ an account and call the run a success.
 ## C-070 — Which people go with which audience is Minka's rule alone
 
 **Superseded in one point by [C-092](#c-092)**: `--notify` takes a name or an
-e-mail address as well, looked up among the members of the tool's project.
+e-mail address as well, looked up among the members of the tool's area.
 Everything else below holds.
 
 *Applies to: `docs create --audience` and `--notify`*
@@ -1187,7 +1187,7 @@ and whether a named person may be told cannot be judged here at all.
 *Applies to: every command on a To-dos tool*
 
 The lists of a To-dos tool and the tools themselves are `todolists …`
-(`todolists tools <projectId>` beside `todolists list <toolId>`), the groups of
+(`todolists tools <areaId>` beside `todolists list <toolId>`), the groups of
 a list `todogroups …`. `todos …` is left free for the to-dos and their subtasks.
 
 **Why:** A group `todos` holding lists, groups and to-dos alike would put
@@ -1204,8 +1204,8 @@ three kinds of ID into the same position of one command tree. Minka's own addres
 Exactly one of `--top`, `--after <groupId>` and `--before <groupId>` is
 required; none, two and a neighbour that is no ID are usage errors before a
 request goes out. There is no `--bottom`. The group named as its own
-neighbour goes to Minka, which answers `todoPlaceUnknown`, or `projectArchived`
-in an archived project.
+neighbour goes to Minka, which answers `todoPlaceUnknown`, or `areaArchived`
+in an archived area.
 
 **Why:** Minka moves a group without a neighbour to the top of its list, with
 the same 200 as any move, so a forgotten flag would reorder a list without a
@@ -1284,7 +1284,7 @@ posts carries `next` as well, so `posts list --limit` goes out as given.
 
 *Applies to: every command on a Check-ins tool*
 
-The tools and their questions are `checkins …` (`checkins tools <projectId>`
+The tools and their questions are `checkins …` (`checkins tools <areaId>`
 beside `checkins list <toolId>`), the answers `checkins answers …`, and the
 reminders of the person of the token `checkins reminders`.
 
@@ -1303,7 +1303,7 @@ Minka's own addresses split the same way: `checkins/…`, `questions/…`,
 
 **Superseded in one point by [C-092](#c-092)**: `checkins create --ask` takes a
 name or an e-mail address as well, looked up among the members of the tool's
-project. Everything else below holds.
+area. Everything else below holds.
 
 *Applies to: `checkins create`, `checkins edit`*
 
@@ -1318,7 +1318,7 @@ be a second thing to keep in step ([C-070](#c-070)); a word that names no
 weekday cannot be put into the list of numbers the address takes. Minka takes
 the people and the weekdays as whole sets, and an empty set of people is always
 refused, so a flag for it would be a flag that never works. The ID of a tool
-names no project, so a new question cannot look up a name, as a new document
+names no area, so a new question cannot look up a name, as a new document
 cannot ([C-070](#c-070)).
 **Implemented as:** `cli.weekdayNumbers`, `cli.peopleOfATool`,
 `api.UpdateCheckinQuestionInput`, see [Check-ins](stable/checkins.md).
@@ -1363,8 +1363,8 @@ asked, and a notice about mere form would teach whoever reads them to stop.
 
 *Applies to: every command on a Posts tool*
 
-The tools, the kinds and the posts are `posts …` (`posts tools <projectId>`
-and `posts categories <projectId>` beside `posts list <toolId>`), the comments
+The tools, the kinds and the posts are `posts …` (`posts tools <areaId>`
+and `posts categories <areaId>` beside `posts list <toolId>`), the comments
 `posts comments …` with the post as the first argument, and the archive of a
 tool `posts list <toolId> --archived`, as for a to-do list. Moving a post in and
 out of the archive is `posts archive` and `posts unarchive`, and the trash
@@ -1425,18 +1425,18 @@ a trashed, not found or forbidden record goes without it and ends 0.
 <a id="c-085"></a>
 ## C-085 — A file goes into a tool in one run, and a refused second step hands over what the first stored
 
-**Superseded in one point by [C-092](#c-092)**: the file finds its project
-through the tool, not through `--project`. Everything else below holds.
+**Superseded in one point by [C-092](#c-092)**: the file finds its area
+through the tool, not through `--area`. Everything else below holds.
 
 *Applies to: `docs uploads create`, `docs uploads edit`*
 
-`docs uploads create <file>` looks the tool up in `--project`, stores the file
+`docs uploads create <file>` looks the tool up in `--area`, stores the file
 and puts it into the tool; a failed step ends the run. A refused second step
 hands over the stored file, and `--blob <blobId>` takes that step alone. An
 empty `--title` is refused before anything goes out. `fileUnknown` says whether
 this run stored the file; `docs uploads edit` has no flag for the file.
 
-**Why:** Minka refuses a tool of another project and an empty title only after
+**Why:** Minka refuses a tool of another area and an empty title only after
 up to 100 MiB travelled and a retry would send them again, a file stored a
 moment ago cannot have been swept, and a flag for the file would promise a
 change Minka silently ignores.
@@ -1538,24 +1538,24 @@ own address comes back from Markdown as the reference.
 **Implemented as:** `richtext.reference`, `richtext.Dropped`, `cli.keepsTheAttachments`.
 
 <a id="c-092"></a>
-## C-092 — A tool names its project, so nothing asks for one beside it
+## C-092 — A tool names its area, so nothing asks for one beside it
 
 *Applies to: `docs uploads create`, `docs create --notify`, `posts create
 --notify`, `checkins create --ask`*
 
-A file is stored in the project `GET files-tools/{id}` names; a hidden
-`--project` other than the tool's exits 2 before the file travels, a matching
+A file is stored in the area `GET files-tools/{id}` names; a hidden
+`--area` other than the tool's exits 2 before the file travels, a matching
 one draws a `notice`. `--notify` and `--ask` also take a name or an e-mail
-address, looked up among the members of the tool's project, read only for such.
-**Why:** the tool names its project, and a script giving `--project`, shipped
+address, looked up among the members of the tool's area, read only for such.
+**Why:** the tool names its area, and a script giving `--area`, shipped
 from v0.19.0 on, keeps working and never stores the file anywhere else.
-**Implemented as:** `cli.projectOfFilesTool`, `cli.peopleOfATool`,
+**Implemented as:** `cli.areaOfFilesTool`, `cli.peopleOfATool`,
 `cli.newDocsUploadsCreateCmd`, see [Docs & Files](stable/docs-and-files.md).
 
 <a id="c-093"></a>
-## C-093 — A project edit sends only the flags given, its description as plain text
+## C-093 — An area edit sends only the flags given, its description as plain text
 
-*Applies to: `projects edit`*
+*Applies to: `areas edit`*
 
 Only `--name` and `--description` given are sent, without `--expect`; an edit
 with neither flag is a usage error before any request. The description goes
@@ -1564,7 +1564,7 @@ names the client beside the outsider; one that is no JSON, an older Minka.
 **Why:** Minka writes only the fields named and shows the description as text,
 so nothing unnamed can be overwritten and nothing is lost.
 **Implemented as:** `cli.newProjectsEditCmd`, `api.UpdateProjectInput`, see
-[Projects](stable/projects.md).
+[Areas](stable/areas.md).
 
 <a id="c-094"></a>
 ## C-094 — A chatbot comes as a bot, and a bot carries no address
@@ -1621,7 +1621,7 @@ for it, and a run is a read of the account and nothing else.
 
 *Applies to: `events …`*
 
-One group, cut like `posts`: `tools <projectId>`, `list <toolId>` with
+One group, cut like `posts`: `tools <areaId>`, `list <toolId>` with
 `--from` and `--to` both required, `show`, `create --tool`, `edit`,
 `delete`. Time flags mirror Minka's fields; `--repeat` sends a schedule,
 `--no-repeat` null, and `--time-zone` without a schedule is a usage error.
@@ -1735,7 +1735,7 @@ see [Saying what you are working on](stable/at-work.md).
 `events settings <toolId> --content eventsAndDatedItems|eventsOnly` chooses what
 a calendar shows, the value sent as typed and refused by Minka alone. The text
 views put dated items under a heading of their own, never among the events.
-**Why:** `events tools` takes a project and cannot carry a subcommand; Minka's
+**Why:** `events tools` takes an area and cannot carry a subcommand; Minka's
 words are those `data.content` hands back, as for `--rhythm`. A dated item has a day
 and no time, so mixing it in would read as an event.
 **Implemented as:** `cli.newEventsMineCmd`, `cli.newEventsSettingsCmd`,
@@ -1981,7 +1981,7 @@ says the token is dead, so a second run after a lost answer ends like the first.
 `checkins tool`, `events tool`*
 
 A chat has a group of its own and is read with `show`; a tool has none, so one
-tool is `tool` in the group of what it holds, beside `tools <projectId>`.
+tool is `tool` in the group of what it holds, beside `tools <areaId>`.
 
 **Why:** `show` in that group already names what the tool holds (`todolists
 show` is a list). **Implemented as:** `cli.app.newOneToolCmd`,
@@ -2247,7 +2247,7 @@ with a `notice` that is easily cut off; one snippet in Markdown is an example.
 
 A `<label>` that is no ID is found in `GET …/labels` of the place, compared as
 Minka compares names (composed, spacing tidied, case-folded), among the place's
-own labels only; a label of the project under a board, or none, exits 2 with a
+own labels only; a label of the area under a board, or none, exits 2 with a
 hint naming the place to use. An ID is sent as it is, and nothing is read.
 
 **Why:** the place routes take only an ID, and a name is what a person and an
@@ -2493,12 +2493,12 @@ files beside a tool with an empty page, which reads like "nothing found".
 **Implemented as:** `cli.searchKindsOf`, see [Search](stable/search.md#narrowing).
 
 <a id="c-157"></a>
-## C-157 — `--project` stands beside neither `--tool` nor `--folder`
+## C-157 — `--area` stands beside neither `--tool` nor `--folder`
 
 *Applies to: `search`*
 
-`--project` beside `--tool` or `--folder` is exit 1 before any request.
-**Why:** a tool or folder lies in one project already, so the flag either
+`--area` beside `--tool` or `--folder` is exit 1 before any request.
+**Why:** a tool or folder lies in one area already, so the flag either
 repeats it or makes Minka answer an empty page, and an older Minka would pass
 it over. **Implemented as:** `cli.newSearchCmd`, see [Search](stable/search.md#narrowing).
 
@@ -2529,7 +2529,7 @@ error of the caller. **Implemented as:** `cli.newSearchCmd`, see [Search](stable
 
 *Applies to: `search`*
 
-One line per hit: ID, kind, `#MNK-1` and title, `› Heading`, `(in Project,
+One line per hit: ID, kind, `#MNK-1` and title, `› Heading`, `(in Area,
 archived)`; `comment on card …`, `chat line in …`, `message with …`; the
 breadcrumb `show` reads the target of the first hit a command shows.
 **Why:** a comment or a line is read in its item or chat, and no command opens
@@ -2556,7 +2556,7 @@ for a title. **Implemented as:** `api.Client.AddStep`,
 
 `--tool <toolId>` stands beside `--folder` or `--top-level`, which then name a
 place of that tool; it is sent as given, the entry's own tool included, and
-the summary names the project beside the place.
+the summary names the area beside the place.
 **Why:** one command moves within a tool and between tools, as the API's one
 address does, and Minka decides what the own tool means. **Implemented as:**
 `cli.newEntryMoveCmd`, see [Docs & Files](stable/docs-and-files.md#keeping-a-tool-in-order).
@@ -2650,11 +2650,11 @@ Each `--no-…` sends null; `--no-earlier` sends null for both `supersedes` and
 named (`decisionEarlierTwice`). **Implemented as:** `cli.decisionFlags`.
 
 <a id="c-171"></a>
-## C-171 — A label of the list of decisions is looked up in the project
+## C-171 — A label of the list of decisions is looked up in the area
 
 *Applies to: `decisions list --label`*
 
-An ID goes out as it is; a name is looked up among the project's labels, and
+An ID goes out as it is; a name is looked up among the area's labels, and
 one found nowhere is exit 2 before the list is read.
 **Why:** Minka filters by ID only. **Implemented as:**
 `cli.labelOfADecisionsTool`.
@@ -2735,7 +2735,7 @@ markers is the web form's guess, which the API leaves to the caller.
 
 *Applies to: `--label` of `decisions create`*
 
-IDs and names alike are looked up among the project's labels; an unknown one
+IDs and names alike are looked up among the area's labels; an unknown one
 is exit 2, two of one scope exit 9 with `labelsShareAScope`, nothing written.
 One decision takes its labels by a request each after it is written, since
 Minka takes none with it yet; a label put on that way would silently displace
@@ -2844,7 +2844,7 @@ refuses an unknown type, `forwards` and a type in capitals with
 `toolTypeUnknown`, whose message names the types it takes; the CLI keeps no
 list of them. **Why:** Minka owns the set of addable types as it owns the
 column roles (C-146), and a type a newer Minka adds works without a new minka.
-**Implemented as:** `cli.newToolsAddCmd`, see [Projects](stable/projects.md#tools).
+**Implemented as:** `cli.newToolsAddCmd`, see [Areas](stable/areas.md#tools).
 
 <a id="c-188"></a>
 ## C-188 — A tool moves `--after` or `--before` one other tool, or to the front
@@ -2857,30 +2857,30 @@ request. Only the neighbour given is sent. **Why:** Minka places by the
 previous tool alone where both are named, so a second flag would be ignored
 without a word; the front is how dragging a tile on the page ends.
 **Implemented as:** `cli.newToolsMoveCmd`, `api.MoveProjectToolInput`, see
-[Projects](stable/projects.md#tools).
+[Areas](stable/areas.md#tools).
 
 <a id="c-189"></a>
-## C-189 — The commands on a tool take its project as well
+## C-189 — The commands on a tool take its area as well
 
 *Applies to: `tools rename`, `tools move`, `tools trash`*
 
-They take `<projectId> <toolId>`, the two IDs of the address. **Why:** the
-address of every type names the project, and finding it from the tool alone
+They take `<areaId> <toolId>`, the two IDs of the address. **Why:** the
+address of every type names the area, and finding it from the tool alone
 would cost a read per type before every write.
-**Implemented as:** `cli.newToolsCmd`, `api.projectToolPath`, see
-[Projects](stable/projects.md#tools).
+**Implemented as:** `cli.newToolsCmd`, `api.areaToolPath`, see
+[Areas](stable/areas.md#tools).
 
 <a id="c-190"></a>
-## C-190 — Setting up a project tells an older Minka from a missing project
+## C-190 — Setting up an area tells an older Minka from a missing area
 
-*Applies to: `projects create`, `people add`, `people remove`, `tools …`*
+*Applies to: `areas create`, `people add`, `people remove`, `tools …`*
 
-A 404 without Minka's JSON body says that the host cannot set up projects
-yet, or for `tools list` that it cannot list the tools of a project yet; one
+A 404 without Minka's JSON body says that the host cannot set up areas
+yet, or for `tools list` that it cannot list the tools of an area yet; one
 with it names, per command, what may not be there. **Why:** a hint that the
-project is missing would tell a member they are none, as for `projects edit`
+area is missing would tell a member they are none, as for `areas edit`
 (C-093).
-**Implemented as:** `cli.setupRefusal`, see [Projects](stable/projects.md#refusals).
+**Implemented as:** `cli.setupRefusal`, see [Areas](stable/areas.md#refusals).
 
 <a id="c-191"></a>
 ## C-191 — A profile is one account, under a name of its own
@@ -2977,7 +2977,7 @@ see [Rich text](stable/rich-text.md#decisions-blocks).
 A marker with an unknown or doubled attribute, no tool, a value not in double
 quotes or not an identifier is exit 1 (`usage`) with the form and where the
 IDs come from; an identifier in capitals is lowercased and an empty filter
-left out. Whether the IDs name what the project has is Minka's
+left out. Whether the IDs name what the area has is Minka's
 (`decisionBlockInvalid`, exit 9). **Why:** sent on, the marker would stand in
 the text as visible source, where a misplaced tiles marker only loses a shape.
 **Implemented as:** `markdown.Result.Refusal`, `cli.markdownToHTML`.
@@ -3265,3 +3265,57 @@ A 409 `coordinatorNotesChanged` is exit 9 with the notes as they stand as
 and their text alone on standard output in the text view. **Why:** an agent
 merges and retries from the error itself, and one shape for both kinds of
 notes is one thing to learn. **Implemented as:** `cli.app.coordinatorNotesFailure`.
+
+<a id="c-223"></a>
+## C-223 — An address of the areas a host does not have is asked at `/projects`
+
+*Applies to: every request to `/areas…`*
+
+A 404 that is no JSON is sent once more to the former address, a write too,
+since no handler ran; where Minka answered is kept for the process. A file is
+never resent: `GET /areas` settles the spelling before it, once, and a
+failure there ends the command. **Why:** an older Minka knows the former
+addresses alone, and a file is still being read when an early answer comes.
+Ends with the alias. **Implemented as:** `api.Client.exchange`, `settleTheSpelling`.
+
+<a id="c-224"></a>
+## C-224 — A query names the area as `areaId` and as `projectId`
+
+*Applies to: `search --area`*
+
+Both names carry the same value. **Why:** a Minka passes over a name it does
+not know and would answer unnarrowed without a word, which is a wrong answer
+nobody sees. Ends with the alias. **Implemented as:** `api.areaQuery`.
+
+<a id="c-225"></a>
+## C-225 — `data` carries `areaId` and `area` on every Minka
+
+*Applies to: every answer, the body of a refusal included*
+
+An object that names the area by `projectId` or `project` alone gets the new
+name in front, at any depth; the former names stay as sent and are never
+added. An answer that needs nothing passes byte for byte. **Why:** a script
+reads one name on every Minka, and `data` stays the resource otherwise
+(C-002). Ends with the alias. **Implemented as:** `api.withAreaNames`, `jsonfields.WithNames`.
+
+<a id="c-226"></a>
+## C-226 — `meta.apiCode` names an area refusal in the "area" spelling
+
+*Applies to: the twelve codes that name an area*
+
+Whichever spelling the server answered, the code reads `areaArchived` and so
+on; hints are matched against that one. **Why:** a Minka that answers both
+spellings sends the former code everywhere, and a script that keyed on it
+would break on the day a server drops it, not on a release of the CLI. Ends
+with the alias. **Implemented as:** `api.areaCode`, `api.errorFromResponse`.
+
+<a id="c-227"></a>
+## C-227 — `projects` and `--project` still name the area
+
+*Applies to: `areas …`, every command with `--area`*
+
+The group has the alias `projects`; `--project` is a hidden flag beside
+`--area`, and both with different values are exit 1. `import basecamp
+--project` is Basecamp's and no alias. **Why:** scripts and skills written
+for the former names keep working until their authors have changed them.
+Ends with the alias. **Implemented as:** `cli.areaFlag`, `cli.app.newAreasCmd`.

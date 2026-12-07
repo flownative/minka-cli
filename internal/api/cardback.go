@@ -37,7 +37,7 @@ func (c *Client) CardBackFile(ctx context.Context, cardID, fileID string) (Resul
 	return request[CardBackFile](ctx, c, http.MethodGet, cardBackPath(cardID)+"/"+url.PathEscape(fileID), nil)
 }
 
-// AttachToCardBack puts an upload of the card's project on its back, one the
+// AttachToCardBack puts an upload of the card's area on its back, one the
 // person of the token stored and nothing holds yet. Under a name the back has
 // already, it becomes that file's next version.
 func (c *Client) AttachToCardBack(ctx context.Context, cardID, blobID string) (Result[CardBackFile], error) {

@@ -13,11 +13,11 @@ import (
 )
 
 // The versions of a document and the files of an upload are the team's alone,
-// so a client of the project meets the same 404 as somebody outside it, even
+// so a client of the area meets the same 404 as somebody outside it, even
 // where the document or upload is shown to them.
 const (
-	documentVersionsNotFoundHint = "There is no such document or version, the document is a draft, it belongs to a project you are not a member of, or you are a client of the project: the versions are the team's alone, also of a document shown to clients."
-	uploadVersionsNotFoundHint   = "There is no such upload, it belongs to a project you are not a member of, or you are a client of the project: the versions are the team's alone, also of an upload shown to clients."
+	documentVersionsNotFoundHint = "There is no such document or version, the document is a draft, it belongs to an area you are not a member of, or you are a client of the area: the versions are the team's alone, also of a document shown to clients."
+	uploadVersionsNotFoundHint   = "There is no such upload, it belongs to an area you are not a member of, or you are a client of the area: the versions are the team's alone, also of an upload shown to clients."
 )
 
 func (a *app) newDocsVersionsCmd() *cobra.Command {
@@ -39,9 +39,9 @@ with "docs versions show <documentId> <versionId>".
 Nothing here is paged and nothing is cut. author is null for a version written
 before Minka kept who wrote it.
 
-The versions are the team's alone: a client of the project gets exit 2
+The versions are the team's alone: a client of the area gets exit 2
 (not_found), even for a document shown to clients. A document in the archive,
-below an archived folder or in an archived project still has its versions read.
+below an archived folder or in an archived area still has its versions read.
 "docs versions restore" makes an earlier version the newest one.`,
 		Args: requireArgs("documentId"),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -77,7 +77,7 @@ carries no name and no address: it reads as "[attachment]" in the body, and
 the file itself shows only in the list of files below it.
 
 The IDs come from docs versions list. A version of another document is not
-found, and neither is any version for a client of the project: the versions
+found, and neither is any version for a client of the area: the versions
 are the team's alone.`,
 		Args: requireArgs("documentId", "versionId"),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -119,7 +119,7 @@ when. The current one is the file it shows now. An earlier file is fetched
 with "uploads download <blobId>", where <blobId> is file.id of its line.
 
 Nothing here is paged and nothing is cut. The versions and the earlier files
-are the team's alone: a client of the project gets exit 2 (not_found), even
+are the team's alone: a client of the area gets exit 2 (not_found), even
 for an upload shown to clients.`,
 		Args: requireArgs("uploadId"),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -153,10 +153,10 @@ The title and the description stay, and the file the upload showed stays with
 it as an earlier version, listed by docs uploads versions list.
 
 Minka takes the file in two requests, as docs uploads create does: the file is
-stored in the project of the upload first, and then given to the upload. Given
-a file, the command does both. It reads the upload for its project and its
+stored in the area of the upload first, and then given to the upload. Given
+a file, the command does both. It reads the upload for its area and its
 versions before the file travels, so an upload that is not there, or whose
-versions you may not see as a client of the project, costs no transfer, and
+versions you may not see as a client of the area, costs no transfer, and
 neither does one in the archive or below an archived folder: that exits 9
 before the file travels. A step that fails ends the run, and nothing after it
 is sent.
@@ -164,7 +164,7 @@ is sent.
 Where the file was stored and the second step was refused, the error hands
 over the stored file under "data": give --blob <blobId> with its id in place
 of the file to try again without sending it anew. --blob also takes a file
-stored earlier in the project with "uploads create --project".
+stored earlier in the area with "uploads create --area".
 
 A file goes into one place only. One that stands in an upload, a text or an
 earlier version is refused with fileInUse — an earlier file of this same
@@ -245,12 +245,12 @@ whole second.
 						Hint:    "It can be read; it takes no file until it is brought back, which is done in Minka on the web.",
 					}
 				}
-				// A client of the project reads the upload and may not give it
+				// A client of the area reads the upload and may not give it
 				// a file; the versions tell, before the file travels.
 				if _, err := s.client.UploadVersions(a.ctx, uploadID); err != nil {
 					return versionsRefusal(s, err, uploadVersionsNotFoundHint)
 				}
-				uploaded, err := s.client.UploadToProject(a.ctx, upload.Value.ProjectID, file.filename, file.mediaType, file.content, file.size)
+				uploaded, err := s.client.UploadToArea(a.ctx, upload.Value.AreaID, file.filename, file.mediaType, file.content, file.size)
 				if err != nil {
 					return storeRefusal(s, err)
 				}
@@ -295,7 +295,7 @@ whole second.
 }
 
 // versionsRefusal classifies a failed read of versions, whose 404 also
-// answers a client of the project.
+// answers a client of the area.
 func versionsRefusal(s *session, err error, notFoundHint string) *Error {
 	e := s.fail(err)
 	if e.Code == CodeNotFound {
@@ -315,7 +315,7 @@ func uploadVersionRefusal(a *app, s *session, err error, blobID string, stored *
 	case e.APICode == apiCodeFileUnknown && stored != nil:
 		e.Hint = "The file was stored in this same run, so it has not been swept, and storing it again is not the remedy. Minka says no more about why it did not take it: try once more with --blob " + blobID + "."
 	case e.APICode == apiCodeFileUnknown:
-		e.Hint = "Minka tells no cause apart: the file may have been swept after standing in nothing (such a file is kept for at least seven days and may go any time after), never have been stored, belong to another project, or be somebody else's. The one remedy worth trying is to store it again: give the file itself in place of --blob."
+		e.Hint = "Minka tells no cause apart: the file may have been swept after standing in nothing (such a file is kept for at least seven days and may go any time after), never have been stored, belong to another area, or be somebody else's. The one remedy worth trying is to store it again: give the file itself in place of --blob."
 	case e.APICode == apiCodeFileInUse && stored != nil:
 		e.Hint = "The file stands in an upload, a text or an earlier version already, and a file goes into one place only, so naming it again cannot help. Running the command again stores the file anew."
 	case e.APICode == apiCodeFileInUse:

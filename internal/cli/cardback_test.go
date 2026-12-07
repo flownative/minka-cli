@@ -24,7 +24,7 @@ func withAnAttachment(e *testEnv) {
 }
 
 func withAFileOnTheBack(e *testEnv, fileID, blobID, name, contentType string, content []byte) {
-	e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: blobID, Circle: e.fixture.Project.ID, Filename: name,
+	e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: blobID, Circle: e.fixture.Area.ID, Filename: name,
 		ContentType: contentType, Content: content, Size: len(content), UploaderID: e.fixture.Bruno.ID})
 	card := e.fixture.CardInTriage
 	card.BackFiles = append(card.BackFiles, &fakeapi.CardBackFile{ID: fileID, Filename: name,
@@ -65,7 +65,8 @@ func TestAFileGoesOnTheBackInOneCommand(t *testing.T) {
 	want := []string{
 		"GET /api/v1/cards/" + card.ID,
 		"GET /api/v1/cards/" + card.ID + "/attachments",
-		"POST /api/v1/projects/" + e.fixture.Project.ID + "/uploads",
+		"GET /api/v1/areas", // where the host knows the areas, before the file leaves
+		"POST /api/v1/areas/" + e.fixture.Area.ID + "/uploads",
 		"POST /api/v1/cards/" + card.ID + "/attachments",
 	}
 	if strings.Join(sent, "\n") != strings.Join(want, "\n") {
@@ -174,7 +175,7 @@ func TestARefusedSecondStepHandsTheStoredFileOver(t *testing.T) {
 
 func TestAStoredFileIsPutOnTheBackByItsID(t *testing.T) {
 	e := newTestEnv(t)
-	e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Project.ID, Filename: "notes.txt",
+	e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Area.ID, Filename: "notes.txt",
 		ContentType: "text/plain", Content: []byte("Four hundred."), Size: 13, UploaderID: e.fixture.Bruno.ID})
 
 	env, r := e.runJSON("", "cards", "notes", "attachments", "create", e.fixture.CardInTriage.ID, "--blob", storedBlobID)

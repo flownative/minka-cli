@@ -33,7 +33,7 @@ is the person the agent acts for.`,
 				data:    me.Raw,
 				summary: fmt.Sprintf("%s <%s>", me.Value.Name, me.Value.EmailAddress),
 				breadcrumbs: []Breadcrumb{
-					{Action: "projects", Cmd: "minka projects list", Description: "List your projects"},
+					{Action: "areas", Cmd: "minka areas list", Description: "List your areas"},
 				},
 				text: func(w io.Writer) {
 					fmt.Fprintf(w, "%s <%s>\nID: %s\n", me.Value.Name, me.Value.EmailAddress, me.Value.ID)
@@ -56,87 +56,91 @@ is the person the agent acts for.`,
 	}
 }
 
-func (a *app) newProjectsCmd() *cobra.Command {
-	return group("projects", "List and start projects, rename and describe them", a.newProjectsListCmd(), a.newProjectsCreateCmd(), a.newProjectsEditCmd())
+func (a *app) newAreasCmd() *cobra.Command {
+	areas := group("areas", "List and start areas, rename and describe them", a.newAreasListCmd(), a.newAreasCreateCmd(), a.newAreasEditCmd())
+	// An older Minka calls an area a project, and a script written for it
+	// calls the group by that name.
+	areas.Aliases = []string{"projects"}
+	return areas
 }
 
-func (a *app) newProjectsListCmd() *cobra.Command {
+func (a *app) newAreasListCmd() *cobra.Command {
 	var archived bool
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List the projects you are a member of",
-		Long: `Lists the projects in use that you are a member of. Every project carries
+		Short: "List the areas you are a member of",
+		Long: `Lists the areas in use that you are a member of. Every area carries
 its status, "active" or "archived".
 
---archived lists the archived ones instead. An archived project can still be
+--archived lists the archived ones instead. An archived area can still be
 read, but nothing is written in it: every write exits 9 with meta.apiCode
-projectArchived. Its cards are not among "cards mine".`,
+areaArchived. Its cards are not among "cards mine".`,
 		Args: requireArgs(),
 		RunE: func(*cobra.Command, []string) error {
 			s, err := a.session()
 			if err != nil {
 				return err
 			}
-			projects, err := s.client.Projects(a.ctx, archived)
+			areas, err := s.client.Areas(a.ctx, archived)
 			if err != nil {
 				return s.fail(err)
 			}
 
 			// A host that does not know the filter ignores it and lists the
-			// projects in use, which must not be passed off as archived.
+			// areas in use, which must not be passed off as archived.
 			if archived {
-				for _, project := range projects.Value {
-					if project.Status != "archived" {
+				for _, area := range areas.Value {
+					if area.Status != "archived" {
 						return &Error{
 							Code:    CodeAPI,
-							Message: s.host + " does not tell archived projects apart yet",
-							Hint:    "Its Minka is older than this minka expects and may not know archived projects yet.",
+							Message: s.host + " does not tell archived areas apart yet",
+							Hint:    "Its Minka is older than this minka expects and may not know archived areas yet.",
 						}
 					}
 				}
 			}
 
-			singular, several, none := "project", "projects", "No projects."
+			singular, several, none := "area", "areas", "No areas."
 			if archived {
-				singular, several, none = "archived project", "archived projects", "No archived projects."
+				singular, several, none = "archived area", "archived areas", "No archived areas."
 			}
 			return a.ok(success{
-				data:    projects.Raw,
-				summary: plural(len(projects.Value), singular, several),
+				data:    areas.Raw,
+				summary: plural(len(areas.Value), singular, several),
 				breadcrumbs: []Breadcrumb{
-					{Action: "boards", Cmd: "minka boards list <projectId>", Description: "List the boards of a project"},
+					{Action: "boards", Cmd: "minka boards list <areaId>", Description: "List the boards of an area"},
 				},
 				text: func(w io.Writer) {
-					if len(projects.Value) == 0 {
+					if len(areas.Value) == 0 {
 						fmt.Fprintln(w, none)
 						return
 					}
-					// The column of the category is left out where no project is filed
+					// The column of the category is left out where no area is filed
 					// under one, which is always so for a client.
-					filed := slices.ContainsFunc(projects.Value, func(project api.Project) bool { return project.Category != nil })
+					filed := slices.ContainsFunc(areas.Value, func(area api.Area) bool { return area.Category != nil })
 					table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 					if filed {
 						fmt.Fprintln(table, "ID\tNAME\tSTATUS\tCATEGORY")
 					} else {
 						fmt.Fprintln(table, "ID\tNAME\tSTATUS")
 					}
-					for _, project := range projects.Value {
+					for _, area := range areas.Value {
 						if !filed {
-							fmt.Fprintf(table, "%s\t%s\t%s\n", project.ID, project.Name, project.Status)
+							fmt.Fprintf(table, "%s\t%s\t%s\n", area.ID, area.Name, area.Status)
 							continue
 						}
 						category := "-"
-						if project.Category != nil {
-							category = *project.Category
+						if area.Category != nil {
+							category = *area.Category
 						}
-						fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", project.ID, project.Name, project.Status, category)
+						fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", area.ID, area.Name, area.Status, category)
 					}
 					_ = table.Flush()
 				},
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&archived, "archived", false, "List the archived projects instead of the ones in use")
+	cmd.Flags().BoolVar(&archived, "archived", false, "List the archived areas instead of the ones in use")
 	return cmd
 }
 
@@ -152,7 +156,7 @@ func (a *app) newBoardsCmd() *cobra.Command {
 }
 
 // namesField says whether a JSON object carries a field at all, null
-// included: a board leaves some out for a client of its project.
+// included: a board leaves some out for a client of its area.
 func namesField(raw json.RawMessage, name string) bool {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
@@ -164,9 +168,9 @@ func namesField(raw json.RawMessage, name string) bool {
 
 func (a *app) newBoardsListCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "list <projectId>",
-		Short: "List the boards of a project",
-		Args:  requireArgs("projectId"),
+		Use:   "list <areaId>",
+		Short: "List the boards of an area",
+		Args:  requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -223,7 +227,7 @@ them out.
 human owner or admin of the organization writes, printed as it is stored,
 with its version, writer and time; "none written yet" where there is none.
 It describes how work on this board is done and grants nobody any right. A
-client of the project is not shown it.`,
+client of the area is not shown it.`,
 		Args: requireArgs("boardId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
@@ -285,7 +289,7 @@ stands for the end. Such a run says so in a notice and still exits 0; a card tha
 left the archive in that moment reads exactly like the end, and cards behind it
 were then not read.
 
-An unknown board, or one of a project you are not a member of, exits 2
+An unknown board, or one of an area you are not a member of, exits 2
 (not_found). A --before that names no card in the archive of this board exits 9
 (validation) with meta.apiCode archivedCardsBeforeUnknown: somebody took that
 card back onto the board or into the trash. A run that ends that way hands over
@@ -430,7 +434,7 @@ func archiveRefusal(s *session, err error, boardID string) *Error {
 	case e.APICode == api.CodeArchivedCardsBeforeUnknown:
 		e.Hint = "The card --before names does not lie in the archive of this board: somebody took it back onto the board or into the trash while the archive was being read. Read the archive again from the beginning with: minka boards archive " + boardID
 	case e.Code == CodeNotFound:
-		e.Hint = "There is no such board, or it belongs to a project you are not a member of. List the boards of a project with: minka boards list <projectId>"
+		e.Hint = "There is no such board, or it belongs to an area you are not a member of. List the boards of an area with: minka boards list <areaId>"
 	}
 	return e
 }

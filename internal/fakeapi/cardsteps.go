@@ -31,7 +31,7 @@ func (s *Server) seenCard(id string, reader *Person) (*Board, *Column, *Card, bo
 func (s *Server) seenCardByShortIdentifier(named string, reader *Person) string {
 	identifier := strings.ToUpper(named)
 	for _, board := range s.Boards {
-		if s.visibleProject(board.ProjectID, reader) == nil {
+		if s.visibleArea(board.AreaID, reader) == nil {
 			continue
 		}
 		for _, column := range board.Columns {
@@ -76,7 +76,7 @@ func (s *Server) linkedCard(id string, reader *Person) (resource map[string]any,
 	}
 	return map[string]any{
 		"kind": "card", "id": card.ID, "shortId": nullable(card.ShortID), "title": card.Title,
-		"projectId": board.ProjectID, "boardId": board.ID,
+		"areaId": board.AreaID, "boardId": board.ID,
 		"column":      map[string]any{"id": column.ID, "type": column.Type, "title": columnTitle(column), "customTitle": column.CustomTitle},
 		"columnColor": shownColor(column), "assignees": assignees, "appUrl": s.cardURL(board, card),
 	}, card.Title, column.Type == "done"
@@ -90,13 +90,13 @@ func (s *Server) linkedTodo(id string, reader *Person) (resource map[string]any,
 		return map[string]any{"kind": "todo"}, "", false
 	}
 	return map[string]any{
-		"kind": "todo", "id": todo.ID, "title": todo.Title, "projectId": tool.ProjectID, "toolId": tool.ID,
+		"kind": "todo", "id": todo.ID, "title": todo.Title, "areaId": tool.AreaID, "toolId": tool.ID,
 		"listId": list.ID, "completed": todo.CompletedAt != nil, "appUrl": s.todoURL(tool, todo),
 	}, todo.Title, todo.CompletedAt != nil
 }
 
-// stepResources names everybody on a step, somebody who left the project
-// included, as Minka reads them without asking about the project. A card step
+// stepResources names everybody on a step, somebody who left the area
+// included, as Minka reads them without asking about the area. A card step
 // reads as its card stands for the reader, a to-do step as its to-do does.
 func (s *Server) stepResources(card *Card, reader *Person) []any {
 	list := []any{}
@@ -216,7 +216,7 @@ func (s *Server) addCardStep(w http.ResponseWriter, board *Board, column *Column
 // to-do are refused first, then the shape of the name, then a to-do the person
 // may not see; a to-do that is a step already is 200 with that step and
 // nothing written, unless nothing may be written on the card at all. The
-// to-do may be of any project the person sees it in.
+// to-do may be of any area the person sees it in.
 func (s *Server) addTodoStep(w http.ResponseWriter, board *Board, column *Column, card *Card, archived bool, fields map[string]any, person *Person) {
 	if _, namesTitle := fields["title"]; namesTitle {
 		unprocessable(w, "stepTitleAndTodo", "A step is either a title or a to-do, not both.")
@@ -290,10 +290,10 @@ func (s *Server) makeStepIntoCard(w http.ResponseWriter, r *http.Request, person
 	if !validTitle(w, "card", "a card", title) {
 		return
 	}
-	project := s.projectOf(board)
+	area := s.areaOf(board)
 	for _, id := range step.AssigneeIDs {
-		if !slices.Contains(project.MemberIDs, id) {
-			notAProjectMember(w)
+		if !slices.Contains(area.MemberIDs, id) {
+			notAnAreaMember(w)
 			return
 		}
 	}

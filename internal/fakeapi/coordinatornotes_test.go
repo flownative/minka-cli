@@ -34,7 +34,7 @@ func expecting(updatedAt string) string {
 // nor a conflict, whatever was expected. A conflict hands over the notes as
 // they stand.
 func TestTheFakeWritesTheNotesOnlyAgainstTheVersionThatWasRead(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	claimAs(t, s, f, f.AgentToken, "minka-a")
 
 	got, empty := consoleAnswer(t, s, f.AgentToken, "GET", notesPath(f), "")
@@ -79,7 +79,7 @@ func TestTheFakeWritesTheNotesOnlyAgainstTheVersionThatWasRead(t *testing.T) {
 
 // The last twenty versions are kept, the newest first.
 func TestTheFakeKeepsTheLastTwentyVersions(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	claimAs(t, s, f, f.AgentToken, "minka-a")
 	updatedAt := ""
 	for version := 1; version <= CoordinatorNotesVersionsKept+2; version++ {
@@ -94,16 +94,16 @@ func TestTheFakeKeepsTheLastTwentyVersions(t *testing.T) {
 
 // The refusals of a write come in the order of the server: the board and the
 // console, the writer, the body field by field, the expectation, an empty
-// text, the session, and only then the project and the claim, which come
+// text, the session, and only then the area and the claim, which come
 // before the text in force and before a newer version.
 func TestTheFakeRefusesAWriteOfTheNotesInTheOrderOfTheServer(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[ankeToken] = f.Anke.ID
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	bot := &Person{ID: newID(), Name: "Deploy bot", Kind: "bot"}
 	s.People[bot.ID] = bot
 	s.Tokens["minka_pat_bot"] = bot.ID
-	f.Project.MemberIDs = append(f.Project.MemberIDs, bot.ID)
+	f.Area.MemberIDs = append(f.Area.MemberIDs, bot.ID)
 	claimAs(t, s, f, f.AgentToken, "minka-a")
 	firstAt := writeNotes(t, s, f, `{"body":"Plan","expectedUpdatedAt":null,"session":"minka-a"}`)
 
@@ -156,7 +156,7 @@ func TestTheFakeRefusesAWriteOfTheNotesInTheOrderOfTheServer(t *testing.T) {
 	}
 
 	// Without a live claim the agent reads and writes nothing; in an archived
-	// project the project is named before the claim.
+	// area the area is named before the claim.
 	if got, _ := answerTo(t, s, f.AgentToken, "DELETE", "/api/v1/boards/"+f.Board.ID+"/coordinator", ""); got != "204" {
 		t.Fatalf("release: %s", got)
 	}
@@ -166,19 +166,19 @@ func TestTheFakeRefusesAWriteOfTheNotesInTheOrderOfTheServer(t *testing.T) {
 	if got, _ := consoleAnswer(t, s, f.AgentToken, "PUT", notesPath(f), `{"body":"a","expectedUpdatedAt":null,"session":"minka-a"}`); got != "422 coordinatorNotesClaimMissing" {
 		t.Errorf("writing without a claim: %s", got)
 	}
-	f.Project.Archived = true
-	if got, _ := consoleAnswer(t, s, f.AgentToken, "PUT", notesPath(f), `{"body":"a","expectedUpdatedAt":null,"session":"minka-a"}`); got != "422 projectArchived" {
-		t.Errorf("writing into an archived project: %s", got)
+	f.Area.Archived = true
+	if got, _ := consoleAnswer(t, s, f.AgentToken, "PUT", notesPath(f), `{"body":"a","expectedUpdatedAt":null,"session":"minka-a"}`); got != "422 areaArchived" {
+		t.Errorf("writing into an archived area: %s", got)
 	}
 	if got, _ := consoleAnswer(t, s, f.AgentToken, "GET", notesPath(f)+"/history", ""); got != "200" {
-		t.Errorf("reading in an archived project: %s", got)
+		t.Errorf("reading in an archived area: %s", got)
 	}
 }
 
 // Empty notes before the first version are the text in force: asked for,
 // they write no version.
 func TestTheFakeWritesNoVersionForEmptyNotesBeforeTheFirst(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	claimAs(t, s, f, f.AgentToken, "minka-a")
 	got, notes := consoleAnswer(t, s, f.AgentToken, "PUT", notesPath(f), `{"body":"","expectedUpdatedAt":"2020-01-01T00:00:00Z","allowEmpty":true,"session":"minka-a"}`)
 	if got != "200" || notes["updatedAt"] != nil || len(f.Board.Consoles[f.Bruno.ID].Notes) != 0 {
@@ -191,7 +191,7 @@ func TestTheFakeWritesNoVersionForEmptyNotesBeforeTheFirst(t *testing.T) {
 // of the claiming session; a renewal notes nothing, and the next session
 // takes over from the last. The session taken over from writes no more.
 func TestTheFakeNamesTheNotesInAClaimAndNotesATakeover(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	claim := func(token, session string) map[string]any {
 		t.Helper()
 		got, answer := answerTo(t, s, token, "PUT", "/api/v1/boards/"+f.Board.ID+"/coordinator", `{"session":"`+session+`"}`)
@@ -276,7 +276,7 @@ func TestTheFakeNamesTheNotesInAClaimAndNotesATakeover(t *testing.T) {
 // A human whose agents never claimed the board has no console: their own
 // sessions take over without a line, and no console is opened for it.
 func TestTheFakeNotesNoTakeoverOfAHumanWithoutAConsole(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	claimAs(t, s, f, f.Token, "bruno-1")
 	claimAs(t, s, f, f.Token, "bruno-2")
 	if got, entry := answerTo(t, s, f.Token, "GET", "/api/v1/boards/"+f.Board.ID, ""); got != "200" || entry["coordinator"].(map[string]any)["session"] != "bruno-2" {
@@ -290,7 +290,7 @@ func TestTheFakeNotesNoTakeoverOfAHumanWithoutAConsole(t *testing.T) {
 // A Minka from before the notes knows none of their addresses, names none in
 // a claim and notes no takeover.
 func TestTheFakeOfAMinkaWithoutTheNotes(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.KnowsNoCoordinatorNotes = true
 	claimAs(t, s, f, f.AgentToken, "minka-a")
 	got, answer := answerTo(t, s, f.AgentToken, "PUT", "/api/v1/boards/"+f.Board.ID+"/coordinator", `{"session":"minka-b"}`)

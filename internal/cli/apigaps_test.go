@@ -70,25 +70,25 @@ func TestAReplyIsShownWithWhatItAnswers(t *testing.T) {
 	}
 }
 
-func TestAChatOfAProjectIsShownByItsID(t *testing.T) {
+func TestAChatOfAnAreaIsShownByItsID(t *testing.T) {
 	e := newTestEnv(t)
 	chat := e.fixture.Chat
 
 	env, r := e.runJSON("", "chats", "show", chat.ID)
 	expectCode(t, r, ExitOK)
 	data := decode(t, env.Data)
-	project, _ := data["project"].(map[string]any)
-	if data["id"] != chat.ID || data["name"] != "Planung" || data["projectId"] != e.fixture.Project.ID || project["name"] != e.fixture.Project.Name {
+	area, _ := data["area"].(map[string]any)
+	if data["id"] != chat.ID || data["name"] != "Planung" || data["areaId"] != e.fixture.Area.ID || area["name"] != e.fixture.Area.Name {
 		t.Errorf("data %s", env.Data)
 	}
-	if len(env.Breadcrumbs) != 2 || env.Breadcrumbs[0].Cmd != "minka messages list "+chat.ID || env.Breadcrumbs[1].Cmd != "minka chats list "+e.fixture.Project.ID {
+	if len(env.Breadcrumbs) != 2 || env.Breadcrumbs[0].Cmd != "minka messages list "+chat.ID || env.Breadcrumbs[1].Cmd != "minka chats list "+e.fixture.Area.ID {
 		t.Errorf("breadcrumbs %v", env.Breadcrumbs)
 	}
 
 	// A private conversation answers at the addresses of its messages, not here.
 	env, r = e.runJSON("", "chats", "show", e.fixture.Conversation.ID)
 	expectCode(t, r, ExitNotFound)
-	for _, cause := range []string{"minka conversations list", "in the trash", "client of the project"} {
+	for _, cause := range []string{"minka conversations list", "in the trash", "client of the area"} {
 		if !strings.Contains(env.Hint, cause) {
 			t.Errorf("hint %q does not name %q", env.Hint, cause)
 		}
@@ -104,27 +104,27 @@ func TestAToDosToolIsShownByItsID(t *testing.T) {
 	env, r := e.runJSON("", "todolists", "tool", f.Todos.ID)
 	expectCode(t, r, ExitOK)
 	data := decode(t, env.Data)
-	if data["id"] != f.Todos.ID || data["title"] != f.Todos.Title || data["projectId"] != f.Project.ID {
+	if data["id"] != f.Todos.ID || data["title"] != f.Todos.Title || data["areaId"] != f.Area.ID {
 		t.Errorf("data %s", env.Data)
 	}
 	if len(env.Breadcrumbs) == 0 || env.Breadcrumbs[0].Cmd != "minka todolists list "+f.Todos.ID {
 		t.Errorf("breadcrumbs %v", env.Breadcrumbs)
 	}
 
-	// A tool the project no longer names is still read at its own address.
+	// A tool the area no longer names is still read at its own address.
 	_, r = e.runJSON("", "todolists", "tool", f.TodosOutOfUse.ID)
 	expectCode(t, r, ExitOK)
 
 	env, r = e.runJSON("", "todolists", "tool", f.OtherTodos.ID)
 	expectCode(t, r, ExitNotFound)
-	if !strings.Contains(env.Hint, "minka todolists tools <projectId>") || !strings.Contains(env.Hint, "in the trash") {
+	if !strings.Contains(env.Hint, "minka todolists tools <areaId>") || !strings.Contains(env.Hint, "in the trash") {
 		t.Errorf("hint %q does not say where the tools are listed, or that one may be in the trash", env.Hint)
 	}
 }
 
 // Every kind of tool is read by its ID alone in the group of what it holds,
-// with the project it stands in; one of a project the person is no member of
-// is not there, and the hint says where the tools of a project are listed.
+// with the area it stands in; one of an area the person is no member of
+// is not there, and the hint says where the tools of an area are listed.
 func TestEveryKindOfToolIsShownByItsID(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
@@ -140,16 +140,16 @@ func TestEveryKindOfToolIsShownByItsID(t *testing.T) {
 			env, r := e.runJSON("", c.group, "tool", c.id)
 			expectCode(t, r, ExitOK)
 			data := decode(t, env.Data)
-			if data["id"] != c.id || data["title"] != c.title || data["projectId"] != f.Project.ID {
+			if data["id"] != c.id || data["title"] != c.title || data["areaId"] != f.Area.ID {
 				t.Errorf("data %s", env.Data)
 			}
-			if len(env.Breadcrumbs) != 2 || env.Breadcrumbs[0].Cmd != c.holds || env.Breadcrumbs[1].Cmd != "minka "+c.group+" tools "+f.Project.ID {
+			if len(env.Breadcrumbs) != 2 || env.Breadcrumbs[0].Cmd != c.holds || env.Breadcrumbs[1].Cmd != "minka "+c.group+" tools "+f.Area.ID {
 				t.Errorf("breadcrumbs %v", env.Breadcrumbs)
 			}
 
 			env, r = e.runJSON("", c.group, "tool", c.other)
 			expectCode(t, r, ExitNotFound)
-			if !strings.Contains(env.Hint, "minka "+c.group+" tools <projectId>") || !strings.Contains(env.Hint, "client of the project") || !strings.Contains(env.Hint, "in the trash") {
+			if !strings.Contains(env.Hint, "minka "+c.group+" tools <areaId>") || !strings.Contains(env.Hint, "client of the area") || !strings.Contains(env.Hint, "in the trash") {
 				t.Errorf("hint %q", env.Hint)
 			}
 		})

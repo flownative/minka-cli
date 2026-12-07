@@ -74,7 +74,7 @@ func TestTheRefusalsOfALockSayWhatToDo(t *testing.T) {
 			e.server.Tokens["minka_pat_client"] = e.fixture.Client.ID
 			e.vars["MINKA_TOKEN"] = "minka_pat_client"
 			return e.fixture.DocumentInFolder.ID
-		}, ExitNotFound, "", []string{"a client of the project meets the same", "it is a draft"}},
+		}, ExitNotFound, "", []string{"a client of the area meets the same", "it is a draft"}},
 		{"a draft", "unlock", func(e *testEnv) string { return e.fixture.DraftDocument.ID }, ExitNotFound, "", []string{"Only the team locks"}},
 		{"in the archive", "lock", func(e *testEnv) string { return e.fixture.ArchivedDocument.ID }, ExitValidation, apiCodeDocumentArchived, []string{"minka docs unarchive " + "{id}"}},
 	} {

@@ -1,7 +1,7 @@
 ---
 name: minka
 description: >
-  Work with a Minka instance through the minka CLI: list projects and boards,
+  Work with a Minka instance through the minka CLI: list areas and boards,
   read a board with its columns and cards, show a card with description and
   comments, create and edit cards, move, hold and complete them, comment on them,
   read and write chat messages, and say which cards you are working on right
@@ -73,24 +73,27 @@ references listed under "Where the rest stands".
   through). After a
   failed write, read the card back before trying again: the change may have
   reached the server. A 404 (`not_found`) means the thing does not exist,
-  belongs to a project the token's person is not in, or its project is in the
+  belongs to an area the token's person is not in, or its area is in the
   trash.
-- Exit 9 with `meta.apiCode` `projectArchived` means the project is archived:
+- An area is what Minka called a project. An older Minka still says so; the
+  CLI says "area" to you on every Minka: `areaId` and `area` in `--json`,
+  `areaArchived` and its like in `meta.apiCode`.
+- Exit 9 with `meta.apiCode` `areaArchived` means the area is archived:
   it can be read, nothing can be written, and trying again does not help. Tell
   the person; putting it back in use is done in Minka on the web.
 - Say what you have in hand: `minka work start <card>` when you begin on a
   card and `minka work stop <card>` when you are done with it. It shows on the
   board only while `minka heartbeat` keeps reporting it, which the mod of
   `minka setup` or `minka hooks install` does once and for all.
-- Before you work in a project, look up the decisions in force there:
-  `minka decisions tools <projectId> --json` names its Decisions tools and
+- Before you work in an area, look up the decisions in force there:
+  `minka decisions tools <areaId> --json` names its Decisions tools and
   `minka decisions list <toolId> --holds --json` lists what holds, each with
   its reason. Work within them; where your work would go against one, say so
   to the person instead of going ahead
   ([references/decisions.md](references/decisions.md)).
 - Search before you ask a person or create a card or a document: `minka
   search <term> --json` finds what you may read across Minka, and `--kind`
-  and `--project` narrow it ([references/search.md](references/search.md)).
+  and `--area` narrow it ([references/search.md](references/search.md)).
 - To wait for news — a card moved, a comment, an assignment — never poll a
   board: run `minka notifications wait --json` (in Claude Code with
   `run_in_background`), which exits when something arrives. Waiting marks
@@ -119,14 +122,14 @@ references listed under "Where the rest stands".
 - When a comment, a description or a message points at another card, write it
   as `#MNK-1`; point at any other entry by pasting its bare address, the
   `appUrl` that `--json` gives for it. Only these forms become a reference:
-  Minka links it, and in a project the page of the card, post, to-do, to-do
+  Minka links it, and in an area the page of the card, post, to-do, to-do
   list, document, file, check-in question or event named lists it among what
   points at it (on the web; a chat or a chat line lists nothing, and nothing
   written in a private conversation is listed anywhere). Never write `MNK-1`
   without `#`, never a Markdown link with words of its own such as
   `[MNK-1](https://<host>/go/card/MNK-1)`, and never a title alone: each of
   them stays plain text or a plain link, and nothing points back. Example:
-  `Blocked by #MNK-AS; the spec is in https://<host>/projects/…/posts/…/<postId>`.
+  `Blocked by #MNK-AS; the spec is in https://<host>/areas/…/posts/…/<postId>`.
   See [references/texts.md](references/texts.md), "Pointing at a card or
   another record", for every kind of address. Outside Minka, in a commit or a
   pull request, a card is named by its short address and one comment by its
@@ -196,7 +199,7 @@ Validation codes in `meta.apiCode`: `cardTitleMissing`, `cardTitleTooLong`,
 `cardDescriptionNotReadable`, `cardDescriptionHasInvisibleCharacters`,
 `commentMissing`, `commentTooLong`, `commentHasControlCharacters` (line
 breaks and tabs are fine), `commentNotReadable`,
-`commentHasInvisibleCharacters`, `cardDueDateNotADate`, `personNotAProjectMember`, `personIdMissing`,
+`commentHasInvisibleCharacters`, `cardDueDateNotADate`, `personNotAnAreaMember`, `personIdMissing`,
 `stepMissing`, `stepTooLong`, `stepHasControlCharacters`, `stepCompletedMissing`,
 `stepDueDateNotADate`, `stepPlaceUnknown`, `stepCardUnknown`,
 `stepCardIsThisCard`, `stepTitleAndCard`, `stepIsACard`, `cardArchived`,
@@ -204,7 +207,7 @@ breaks and tabs are fine), `commentNotReadable`,
 `chatMessageNotReadable`, `chatMessageDraftNotAnIdentifier`, `chatMessagesLimitNotANumber`,
 `chatReadSeqMissing`, `nothingToChange`, `columnIdMissing`, `onHoldEnabledMissing`,
 `columnHasNoOnHoldArea`, `systemColumnHasNoOnHoldArea`, `malformedBody`,
-`unsupportedMediaType`, `projectArchived`,
+`unsupportedMediaType`, `areaArchived`,
 `coordinatorSessionInvalid`, `cursorUnknown`, `notificationsWaitInvalid`,
 `notificationsLimitInvalid`.
 
@@ -218,7 +221,7 @@ them.
 
 That is not all of them: Minka has a code for every refusal of every endpoint,
 far more than the CLI can meet, and the list above holds the ones that come up
-most. Codes of their own stand where their subject is described — projects,
+most. Codes of their own stand where their subject is described — areas,
 cards on hold, people and assignments, steps, the working notes on the back of
 a card, due dates, reactions and uploads. Read the code you got, do not expect
 it in a list.
@@ -295,8 +298,8 @@ When you see it, run `minka skill install` and read the skill again.
 ```bash
 minka auth status --json
 minka me --json
-minka projects list [--archived] --json
-minka boards list <projectId> --json
+minka areas list [--archived] --json
+minka boards list <areaId> --json
 minka boards show <boardId> --json
 minka cards mine [--board <boardId>] [--column <column>] --json
 minka cards next --board <boardId> --json
@@ -305,8 +308,8 @@ minka cards create --board <boardId> --title "Title" [--column <column>] [--assi
 minka cards edit <cardId> [--title "New"] [--due YYYY-MM-DD] [--description - < body.md] --json
 minka cards move <cardId> --column <column> [--on-hold] [--top | --bottom | --after <cardId> | --before <cardId>] --json
 minka cards done <cardId> --json
-minka people list <projectId> --json
-minka tools list <projectId> --json  # every tool of the project, of every type
+minka people list <areaId> --json
+minka tools list <areaId> --json  # every tool of the area, of every type
 minka cards assign <cardId> <person> --json
 minka cards unassign <cardId> <person> --json
 minka cards notes show <cardId> --json
@@ -336,7 +339,7 @@ minka notifications mark-read <notificationId> --json
 minka work start <card> [--session <id>] --json
 minka work stop [<card>] [--all] [--session <id>] --json
 minka work list [--session <id>] --json
-minka search <term>... [--kind board|posts|todos|files|calendar|decisions|chat|conversation]... [--project <projectId>] [--limit N] --json
+minka search <term>... [--kind board|posts|todos|files|calendar|decisions|chat|conversation]... [--area <areaId>] [--limit N] --json
 minka search <term>... (--folder <folderId> | --tool <toolId> | both) [--limit N] --json
 ```
 
@@ -354,12 +357,12 @@ they stand at its top. Read the one you need, not all of them.
 | How to work on a board: the roles of the columns, the board's conventions, taking up a card, asking a person, handing over | [references/working-on-a-board.md](references/working-on-a-board.md) |
 | Waiting for news instead of polling, a line of the bell, coordinating a board, the coordination notes one session hands over to the next with (`boards coordinator notes show`, `boards coordinator notes set`, `boards coordinator notes history`) | [references/waiting-and-coordinating.md](references/waiting-and-coordinating.md) |
 | The coordinator console, the direct line between you and the person you coordinate a board for: what to write there and what not, reading it and marking it read, and the mirror that writes your closing messages there by itself (`boards console show`, `boards console write`, `boards console mark-read`, `boards console mirror`) | [references/coordinator-console.md](references/coordinator-console.md) |
-| Your own cards and the trash, projects, starting one, its members and its tools (`projects create`, `people add`, `people remove`, `tools …`), boards and short identifiers, columns and their commands, cards on hold, the archive of a board, people, assignments and subscribers, steps, due dates | [references/cards.md](references/cards.md) |
+| Your own cards and the trash, areas, starting one, its members and its tools (`areas create`, `people add`, `people remove`, `tools …`), boards and short identifiers, columns and their commands, cards on hold, the archive of a board, people, assignments and subscribers, steps, due dates | [references/cards.md](references/cards.md) |
 | The back of a card: how to keep the working notes, their commands, the attachments | [references/working-notes.md](references/working-notes.md) |
-| Labels of a project, board or Docs & Files tool, putting them on cards, documents and uploads, scopes such as `Priority::High`, filtering Files by label | [references/labels.md](references/labels.md) |
+| Labels of an area, board or Docs & Files tool, putting them on cards, documents and uploads, scopes such as `Priority::High`, filtering Files by label | [references/labels.md](references/labels.md) |
 | Descriptions and comments in detail, reactions, naming somebody in a text, pointing at a card or another record, callouts, diagrams, link tiles and variables, a list of decisions in a document or post | [references/texts.md](references/texts.md) |
 | Saying which cards you are working on: `work`, `heartbeat`, the mod | [references/work-and-heartbeat.md](references/work-and-heartbeat.md) |
-| Chats of a project and private conversations | [references/chats.md](references/chats.md) |
+| Chats of an area and private conversations | [references/chats.md](references/chats.md) |
 | Putting a file into a text, fetching a file back | [references/files.md](references/files.md) |
 | Searching everything you may read with `minka search`: narrowing it, reading a hit, opening what it leads to | [references/search.md](references/search.md) |
 | Docs & Files: documents, uploads, folders, versions, locking a document, books and the order set by hand, the trash and the archive of a tool, reading a whole book or folder as files with `minka docs export` | [references/docs-and-files.md](references/docs-and-files.md) |

@@ -1890,7 +1890,7 @@ therefore read from the source and never guessed (C-055).
   carries no word of its own, because a
   second truth about one record is one truth too many. Where the source offers
   one, it is counted (`visibilityLeftToTheContainer`).
-- **A client is no member of a project in Minka**, which leaves the memberships
+- **A client is no member of an area in Minka**, which leaves the memberships
   of the bundle that are a client's out of the import. The run says how many
   (`clientMemberships`), and a `notice` with them. For the same reason no
   question is ever said to be asked of a client: Minka drops such a person from

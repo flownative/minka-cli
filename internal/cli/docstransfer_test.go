@@ -10,22 +10,22 @@ import (
 	"github.com/flownative/minka-cli/internal/fakeapi"
 )
 
-// onTheTeamOfTheOtherProject lets the signed-in person reach the Docs & Files
-// tool of the other project as one of its team.
-func onTheTeamOfTheOtherProject(e *testEnv) {
-	e.fixture.OtherProject.MemberIDs = append(e.fixture.OtherProject.MemberIDs, e.fixture.Bruno.ID)
+// onTheTeamOfTheOtherArea lets the signed-in person reach the Docs & Files
+// tool of the other area as one of its team.
+func onTheTeamOfTheOtherArea(e *testEnv) {
+	e.fixture.OtherArea.MemberIDs = append(e.fixture.OtherArea.MemberIDs, e.fixture.Bruno.ID)
 }
 
-// A document moves into a tool of another project with --tool: the ID goes
+// A document moves into a tool of another area with --tool: the ID goes
 // out in lowercase beside the place, the summary names where it stands now,
-// and a notice says what the move did besides. A label of the old project
-// comes off, one of the new project stays.
-func TestADocumentMovesIntoAToolOfAnotherProject(t *testing.T) {
+// and a notice says what the move did besides. A label of the old area
+// comes off, one of the new area stays.
+func TestADocumentMovesIntoAToolOfAnotherArea(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	onTheTeamOfTheOtherProject(e)
-	oldLabel := e.server.AddLabel(f.Project.ID, "", "Urgent", "red")
-	newLabel := e.server.AddLabel(f.OtherProject.ID, f.OtherFiles.ID, "Filed", "blue")
+	onTheTeamOfTheOtherArea(e)
+	oldLabel := e.server.AddLabel(f.Area.ID, "", "Urgent", "red")
+	newLabel := e.server.AddLabel(f.OtherArea.ID, f.OtherFiles.ID, "Filed", "blue")
 	e.server.PutLabelOn(f.Document.ID, oldLabel)
 	e.server.PutLabelOn(f.Document.ID, newLabel)
 
@@ -37,19 +37,19 @@ func TestADocumentMovesIntoAToolOfAnotherProject(t *testing.T) {
 	if value, given := body["folderId"]; !given || value != nil {
 		t.Fatalf("body %v: the top level goes out as null", body)
 	}
-	if env.Summary != "Moved document How the stage goes up to the top of Secret documents in project Secret" {
+	if env.Summary != "Moved document How the stage goes up to the top of Secret documents in area Secret" {
 		t.Fatalf("summary %q", env.Summary)
 	}
 	if env.Notice != intoAnotherToolNotice {
 		t.Fatalf("notice %q", env.Notice)
 	}
 	data := decode(t, env.Data)
-	if data["id"] != f.Document.ID || data["toolId"] != f.OtherFiles.ID || data["projectId"] != f.OtherProject.ID {
+	if data["id"] != f.Document.ID || data["toolId"] != f.OtherFiles.ID || data["areaId"] != f.OtherArea.ID {
 		t.Fatalf("data %s", env.Data)
 	}
 	labels, _ := data["labels"].([]any)
 	if len(labels) != 1 || labels[0].(map[string]any)["id"] != newLabel.ID {
-		t.Fatalf("labels %v: only the label of the new project stays", labels)
+		t.Fatalf("labels %v: only the label of the new area stays", labels)
 	}
 	if !slices.Contains(f.OtherFiles.Documents, f.Document) || slices.Contains(f.Files.Documents, f.Document) {
 		t.Fatal("the document did not change its tool")
@@ -61,16 +61,16 @@ func TestADocumentMovesIntoAToolOfAnotherProject(t *testing.T) {
 
 // A folder takes everything in it along into the other tool, the place it
 // stood in drops it from its order, and the folder arrives hidden from
-// clients. Its file moves to the other project with it.
+// clients. Its file moves to the other area with it.
 func TestAFolderMovesIntoAnotherToolWithEverythingInIt(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	onTheTeamOfTheOtherProject(e)
+	onTheTeamOfTheOtherArea(e)
 	f.Folder.ShownToClients = true
 	runOK(t, e, "docs", "order", f.Files.ID, "manual")
 
 	env := runOK(t, e, "docs", "folders", "move", f.Folder.ID, "--tool", f.OtherFiles.ID, "--top-level")
-	if env.Summary != "Moved folder Plans to the top of Secret documents in project Secret" || env.Notice != intoAnotherToolNotice {
+	if env.Summary != "Moved folder Plans to the top of Secret documents in area Secret" || env.Notice != intoAnotherToolNotice {
 		t.Fatalf("summary %q, notice %q", env.Summary, env.Notice)
 	}
 	if !slices.Contains(f.OtherFiles.Documents, f.DocumentInFolder) || !slices.Contains(f.OtherFiles.Uploads, f.FilesUpload) || slices.Contains(f.Files.Folders, f.Folder) {
@@ -83,8 +83,8 @@ func TestAFolderMovesIntoAnotherToolWithEverythingInIt(t *testing.T) {
 		t.Fatal("the place it left keeps it in its order")
 	}
 	for _, file := range e.server.Uploads {
-		if file.ID == f.FilesUpload.BlobID && file.Circle != f.OtherProject.ID {
-			t.Fatalf("the file of the upload stays in project %s", file.Circle)
+		if file.ID == f.FilesUpload.BlobID && file.Circle != f.OtherArea.ID {
+			t.Fatalf("the file of the upload stays in area %s", file.Circle)
 		}
 	}
 }
@@ -94,7 +94,7 @@ func TestAFolderMovesIntoAnotherToolWithEverythingInIt(t *testing.T) {
 func TestAnEntryArrivesOnTopOfItsKindOrAtTheEndOfAnOrderByHand(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	onTheTeamOfTheOtherProject(e)
+	onTheTeamOfTheOtherArea(e)
 
 	runOK(t, e, "docs", "move", f.Document.ID, "--tool", f.OtherFiles.ID, "--top-level")
 	if f.OtherFiles.Documents[0] != f.Document {
@@ -115,7 +115,7 @@ func TestToolNamingTheOwnToolMovesWithinIt(t *testing.T) {
 	f := e.fixture
 
 	env := runOK(t, e, "docs", "move", f.Document.ID, "--tool", f.Files.ID, "--folder", f.Folder.ID)
-	if f.Document.FolderID != f.Folder.ID || env.Summary != "Moved document How the stage goes up to Plans in Documents in project Test-Projekt" {
+	if f.Document.FolderID != f.Folder.ID || env.Summary != "Moved document How the stage goes up to Plans in Documents in area Test-Projekt" {
 		t.Fatalf("summary %q", env.Summary)
 	}
 
@@ -163,24 +163,24 @@ func TestARefusedMoveIntoAnotherToolSaysWhatToDo(t *testing.T) {
 		code    string
 		hint    []string
 	}{
-		"a tool of a project one is not on the team of": {func(e *testEnv) []string {
+		"a tool of an area one is not on the team of": {func(e *testEnv) []string {
 			return []string{"docs", "move", e.fixture.Document.ID, "--tool", e.fixture.OtherFiles.ID, "--top-level"}
-		}, apiCodeToolUnknown, []string{"on the team of", "minka docs tools <projectId>"}},
+		}, apiCodeToolUnknown, []string{"on the team of", "minka docs tools <areaId>"}},
 		"a folder of the entry's own tool": {func(e *testEnv) []string {
-			onTheTeamOfTheOtherProject(e)
+			onTheTeamOfTheOtherArea(e)
 			return []string{"docs", "move", e.fixture.Document.ID, "--tool", e.fixture.OtherFiles.ID, "--folder", e.fixture.Folder.ID}
 		}, apiCodeFolderUnknown, []string{"no folder of the tool --tool names", "every folder of another tool is none"}},
-		"an archived target project": {func(e *testEnv) []string {
-			onTheTeamOfTheOtherProject(e)
-			e.fixture.OtherProject.Archived = true
+		"an archived target area": {func(e *testEnv) []string {
+			onTheTeamOfTheOtherArea(e)
+			e.fixture.OtherArea.Archived = true
 			return []string{"docs", "move", e.fixture.Document.ID, "--tool", e.fixture.OtherFiles.ID, "--top-level"}
-		}, apiCodeProjectArchived, []string{"the one of the tool --tool names"}},
+		}, apiCodeAreaArchived, []string{"the one of the tool --tool names"}},
 		"a file shared with what stays": {func(e *testEnv) []string {
-			onTheTeamOfTheOtherProject(e)
+			onTheTeamOfTheOtherArea(e)
 			f := e.fixture
 			f.Files.Uploads = append(f.Files.Uploads, &fakeapi.FilesUpload{ID: "0199aaaa-0000-7000-8000-000000000001", Title: "copy.pdf", BlobID: f.FilesUpload.BlobID, CreatorID: f.Bruno.ID})
 			return []string{"docs", "uploads", "move", f.FilesUpload.ID, "--tool", f.OtherFiles.ID, "--top-level"}
-		}, apiCodeEntrySharesFiles, []string{"within its project only", "does not say which file"}},
+		}, apiCodeEntrySharesFiles, []string{"within its area only", "does not say which file"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newTestEnv(t)
@@ -212,7 +212,7 @@ func TestNeighboursAcrossToolsIsNamed(t *testing.T) {
 func TestAMinkaThatMovesWithinToolsOnlyIsNamed(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	onTheTeamOfTheOtherProject(e)
+	onTheTeamOfTheOtherArea(e)
 	e.server.MovesWithinToolsOnly = true
 
 	env, r := e.runJSON("", "docs", "move", f.DocumentInFolder.ID, "--tool", f.OtherFiles.ID, "--top-level")

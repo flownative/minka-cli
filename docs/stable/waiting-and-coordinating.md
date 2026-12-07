@@ -29,11 +29,11 @@ included, as 422 `notificationsWaitInvalid`, a `limit` outside 1 to 200 as
 number, one with a sign or a leading zero, or one beyond where the bell stands
 — as `cursorUnknown`. A request with a `wait` of more than 0 is a sign of life
 of every entry the person still holds on a board they still see as one of
-the team — a member of its project, archived or not, who is no client —
+the team — a member of its area, archived or not, who is no client —
 before its position is read; nobody else's entry is renewed, and a request
 with a `wait` of 0 renews nothing. Reading the list marks nothing read, and
 reactions are not listed. The lines are those the bell shows. A row the person
-may no longer see — no member of the project any more, the project archived,
+may no longer see — no member of the area any more, the area archived,
 the tool or the item in the trash, the item archived, hidden from a client —
 is left out before `limit` counts and does not move the cursor, and so is a
 reaction. A card in a column in the trash is none of these: the column keeps
@@ -74,17 +74,17 @@ coordinates a board with one session at a time, and only that person sees and
 removes the entry. `GET /boards/{id}` carries `coordinator`, the reader's own
 entry: `{person: {id, name, kind}, session, since, lastSeenAt, expiresAt}`, or
 null where the reader holds none or it has expired; nobody else's is named.
-For a client of the project, who cannot coordinate, the field is left out, not
+For a client of the area, who cannot coordinate, the field is left out, not
 null. `PUT /boards/{id}/coordinator` with `{"session": …}` (1 to 64
 characters, none of them a control or format character, taken as written and
 not trimmed, else 422 `coordinatorSessionInvalid`) claims or renews the own
 entry and answers 200 with it, bare; another session of the same person takes
 it over, and `since` starts anew. Nobody else's entry plays a part: the claim
 is never refused for one, and Minka answers no `coordinatorTaken`. Only then
-is a claim in an archived project refused with `projectArchived`. `DELETE`
-removes the own entry, in an archived project as well, and answers 204 also
-where there is none. A client of the project and somebody outside it get 404
-on both, and so does a claim on a board in the archive of a project in use.
+is a claim in an archived area refused with `areaArchived`. `DELETE`
+removes the own entry, in an archived area as well, and answers 204 also
+where there is none. A client of the area and somebody outside it get 404
+on both, and so does a claim on a board in the archive of an area in use.
 An entry expires 4 hours after its last sign of life, a claim or a wait.
 
 `GET /me/cards` takes `boardId` and `columnId`, each optional and each by
@@ -189,14 +189,14 @@ prints one line each, what it is about and then Minka's `summary`.
 
 Waiting marks nothing read: the bell on the web still counts what a wait
 printed. `notifications show <notificationId>` hands over the line as Minka
-sent it (C-002) and marks nothing; its text view says the title, the project,
+sent it (C-002) and marks nothing; its text view says the title, the area,
 whether it is read, the moment, the ID and the address on the web.
 `notifications mark-read <notificationId>` marks it read and hands over
 `{unreadCount}` as Minka sent it; a line already read stays as it was.
 `notifications count` hands over `{unreadCount}`. The ID is the `id` of a line
 a wait printed, taken in any case and sent in lowercase. A 404 exits 2 with a
-hint that names the reasons Minka has for it. Neither writes into a project:
-a line is one's own, and one of an archived project is not found at all.
+hint that names the reasons Minka has for it. Neither writes into an area:
+a line is one's own, and one of an archived area is not found at all.
 
 ## Coordinating
 
@@ -209,8 +209,8 @@ longer than 64 characters, or with a control or format character — is refused
 as usage before a request. Blanks and umlauts are part of a name, at either
 end as well, as Minka takes it untrimmed: `--session "Planung März"`. The
 session of a wait is another thing: it names a position on this machine and
-never leaves it. A claim in an archived project exits 9 with
-`projectArchived`.
+never leaves it. A claim in an archived area exits 9 with
+`areaArchived`.
 
 The claim's answer carries, beside the entry, `columns` (in board order, each
 `id`, `type`, `title`, `role`) and `conventions`; the text view lists the
@@ -260,7 +260,7 @@ card is usually the one that has waited longest; whoever wants a card taken up
 sooner moves it down. Where Minka names none (body `null`), it exits 0 with
 `data` null and says that nothing is released; a board without a `ready`
 column (409 `boardHasNoReadyColumn`) is the same answer with a notice. A board
-of an archived project releases nothing, as `cards mine` lists none of its
+of an archived area releases nothing, as `cards mine` lists none of its
 cards. A board that is not there, not the caller's or in the trash is Minka's
 own 404 (exit 2). A Minka
 without the address answers with a page of its web, a 404 that is no JSON:

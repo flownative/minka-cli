@@ -1,6 +1,6 @@
 # Check-ins
 
-A **question** of a Check-ins tool asks chosen members of the project on a
+A **question** of a Check-ins tool asks chosen members of the area on a
 schedule; each person asked gets a reminder and answers it. `checkins …` reads
 and writes the questions, `checkins answers …` the answers, and `checkins
 reminders` lists what you were asked and have not answered.
@@ -8,7 +8,7 @@ reminders` lists what you were asked and have not answered.
 ## Commands
 
 ```bash
-minka checkins tools <projectId> --json
+minka checkins tools <areaId> --json
 minka checkins tool <toolId> --json
 minka checkins list <toolId> --json
 minka checkins show <questionId> --json
@@ -25,7 +25,7 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
 
 ## Reading
 
-- `checkins tools <projectId>` lists the Check-ins tools in use, `checkins
+- `checkins tools <areaId>` lists the Check-ins tools in use, `checkins
   tool <toolId>` one tool by its ID alone;
   `checkins list <toolId>` their questions, the oldest first; `checkins show
   <questionId>` one question with `schedule` (`rhythm`, `weekdays`, `timeOfDay`,
@@ -41,10 +41,10 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
   last answerId>`). `--limit` is 1 to 100, 50 unless given.
 - `checkins answers show <answerId>` gives the answer with `bodySource`, its
   files and its comments.
-- `checkins reminders` lists your open reminders across all projects, the one
+- `checkins reminders` lists your open reminders across all areas, the one
   asked last first: per question only the latest day it asked you for, open
   until an answer of yours belongs to that day or a later one. Paused
-  questions and archived projects are not among them. **At most 100, and no
+  questions and archived areas are not among them. **At most 100, and no
   page beyond**: a list that long says in the `notice` there may be more; those
   are the ones asked earlier, and answering some brings them into view.
 
@@ -58,10 +58,10 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
   as `mon,wed,fri`. `--time` holds in the time zone of each person asked. The
   question starts on your today.
 - `--ask` on `checkins create` takes an ID, `me`, an e-mail address or a name;
-  a name or an address is looked up among the members of the project the tool
-  stands in. Only members of the project who may see the question can be asked:
-  anybody else, a client of the project or an agent working for one included,
-  is exit 9 `personNotAProjectMember`.
+  a name or an address is looked up among the members of the area the tool
+  stands in. Only members of the area who may see the question can be asked:
+  anybody else, a client of the area or an agent working for one included,
+  is exit 9 `personNotAnAreaMember`.
 - `checkins edit` changes only what you give; the start day never changes.
   **`--weekday` and `--ask` are the whole set.** The weekdays not given are the
   question's own, so `--rhythm weekly` on a question asked Monday to Friday
@@ -72,11 +72,11 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
   `notice`; for an older question those lie in the past.
 - An edit without `--ask` leaves the people asked as they are. `--ask` takes
   off only people shown in `asked` and not named again: a member who left the
-  project and a client the question is not shown to stay asked, so the people
+  area and a client the question is not shown to stay asked, so the people
   read from `checkins show` and named back take nobody off.
 - Only a member who may see the question can be asked. A question set up here
-  is shown to no client, so naming a client of the project, or an agent
-  working for one, is exit 9 `personNotAProjectMember` and nothing is written.
+  is shown to no client, so naming a client of the area, or an agent
+  working for one, is exit 9 `personNotAnAreaMember` and nothing is written.
   Should somebody named still be missing from `asked`, the `notice` names them
   as not asked.
 - `checkins pause` and `checkins resume` succeed twice as well. The days a
@@ -86,7 +86,7 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
 
 - `checkins answers create <questionId> -` answers as the account of the
   token; the text is Markdown with every line break kept, as for a comment.
-  Anybody in the project may answer, as often as they like, the same day too.
+  Anybody in the area may answer, as often as they like, the same day too.
 - `--asked-for <day>` ties the answer to a reminder: give `askedFor` of
   `checkins reminders`. A day the question was not put to you for is exit 9
   `answerDayNotAsked`. Without it the answer belongs to the day of the latest
@@ -103,19 +103,19 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
 What Minka says, in this order. First exit 2 for a tool, a question or an
 answer that is not there, somebody else's answer included, whatever the
 request says. For a new question then the wording, the weekdays, the time and
-the rhythm, then `questionNobodyAsked`, then `projectArchived`, then
-`personNotAProjectMember`. For an edit the wording, the schedule, then
-`questionNobodyAsked`, `projectArchived` and `personNotAProjectMember`. For an
+the rhythm, then `questionNobodyAsked`, then `areaArchived`, then
+`personNotAnAreaMember`. For an edit the wording, the schedule, then
+`questionNobodyAsked`, `areaArchived` and `personNotAnAreaMember`. For an
 answer `answerDayNotADate`, then the text (`answerTooLong`,
 `answerNotReadable`, `answerMissing`), then `answerDayNotAsked`, then
-`projectArchived`. Pausing or resuming a question of an archived project is
-`projectArchived` whatever state it is in.
+`areaArchived`. Pausing or resuming a question of an archived area is
+`areaArchived` whatever state it is in.
 
 ## Codes of this part
 
 `questionTitleMissing`, `questionTitleTooLong`,
 `questionTitleHasControlCharacters`, `questionWeekdaysMissing`,
 `questionTimeInvalid`, `questionScheduleInvalid`, `questionNobodyAsked`,
-`personNotAProjectMember`, `answerDayNotADate`, `answerDayNotAsked`,
+`personNotAnAreaMember`, `answerDayNotADate`, `answerDayNotAsked`,
 `answerMissing`, `answerTooLong`, `answerNotReadable`, `answersBeforeUnknown`
-(a `--before` that is no answer to the question), `projectArchived`, all exit 9.
+(a `--before` that is no answer to the question), `areaArchived`, all exit 9.

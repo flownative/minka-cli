@@ -43,7 +43,7 @@ func (s *Server) registerTodoItemRoutes(mux *http.ServeMux) {
 
 // addTodo puts a to-do at the end of a list, or of one of its groups. Once the
 // list is found, what the body says is held, the notes last, and only after
-// the write refused does the server ask why: the project, the archive of the
+// the write refused does the server ask why: the area, the archive of the
 // list, the group, the people, in that order.
 func (s *Server) addTodo(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, list := s.visibleTodoList(r.PathValue("listId"), person)
@@ -187,7 +187,7 @@ func (s *Server) updateTodo(w http.ResponseWriter, r *http.Request, person *Pers
 }
 
 // completeTodo ticks a to-do off. One done already is answered like one
-// ticked off now, unless the project or the list says why nothing may be
+// ticked off now, unless the area or the list says why nothing may be
 // written at all.
 func (s *Server) completeTodo(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, list, todo := s.visibleTodo(r.PathValue("todoId"), person)
@@ -290,7 +290,7 @@ func (s *Server) moveTodo(w http.ResponseWriter, r *http.Request, person *Person
 	writeJSON(w, http.StatusOK, s.todoResource(tool, target, todo))
 }
 
-// removeTodo puts a to-do into the trash of its project.
+// removeTodo puts a to-do into the trash of its area.
 func (s *Server) removeTodo(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, list, todo := s.visibleTodo(r.PathValue("todoId"), person)
 	if todo == nil {
@@ -397,7 +397,7 @@ func (s *Server) addSubtask(w http.ResponseWriter, r *http.Request, person *Pers
 // updateSubtask changes any of line, assignee, day and whether it is done.
 // What the body leaves out stays, and null takes the assignee or the day off.
 // The to-do is looked up before the body, the subtask only after it. Asking
-// for what the subtask says already writes nothing, which an archived project
+// for what the subtask says already writes nothing, which an archived area
 // or list answers the way it answers a write.
 func (s *Server) updateSubtask(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, list, todo := s.visibleTodo(r.PathValue("todoId"), person)
@@ -540,7 +540,7 @@ func (s *Server) removeSubtask(w http.ResponseWriter, r *http.Request, person *P
 }
 
 // myTodos lists the open to-dos the person is assigned to or holds an open
-// subtask of, across the projects in use, ordered by project, due day with
+// subtask of, across the areas in use, ordered by area, due day with
 // those without one last, and title; a page at a time, the next one "after"
 // the last to-do of this one, compared as that to-do stands now. Nothing in
 // the answer says whether a page is the last.
@@ -551,17 +551,17 @@ func (s *Server) myTodos(w http.ResponseWriter, r *http.Request, person *Person)
 	}
 	var boundary *assignedTodo
 	if after := strings.ToLower(r.URL.Query().Get("after")); after != "" {
-		boundary = s.todoOfAProjectOf(after, person)
+		boundary = s.todoOfAnAreaOf(after, person)
 		if boundary == nil {
-			unprocessable(w, "todosAfterUnknown", "The page starts after a to-do of one of your projects, named by its id.")
+			unprocessable(w, "todosAfterUnknown", "The page starts after a to-do of one of your areas, named by its id.")
 			return
 		}
 	}
 
 	var mine []assignedTodo
 	for _, tool := range s.readableTodosTools() {
-		project := s.visibleProject(tool.ProjectID, person)
-		if project == nil || project.Archived || project.TemplateLibrary {
+		area := s.visibleArea(tool.AreaID, person)
+		if area == nil || area.Archived || area.TemplateLibrary {
 			continue
 		}
 		for _, list := range tool.Lists {
@@ -569,7 +569,7 @@ func (s *Server) myTodos(w http.ResponseWriter, r *http.Request, person *Person)
 				continue
 			}
 			for _, todo := range countedTodos(list) {
-				one := assignedTodo{project, tool, list, todo}
+				one := assignedTodo{area, tool, list, todo}
 				if todo.CompletedAt == nil && (slices.Contains(todo.AssigneeIDs, person.ID) || len(openSubtasksOf(todo, person.ID)) > 0) &&
 					(boundary == nil || compareAssigned(one, *boundary) > 0) {
 					mine = append(mine, one)
@@ -590,10 +590,10 @@ func (s *Server) myTodos(w http.ResponseWriter, r *http.Request, person *Person)
 		}
 		todos = append(todos, map[string]any{
 			"id": one.todo.ID, "title": one.todo.Title,
-			"project": map[string]any{"id": one.project.ID, "name": one.project.Name},
-			"tool":    map[string]any{"id": one.tool.ID, "title": one.tool.Title},
-			"list":    map[string]any{"id": one.list.ID, "title": one.list.Title},
-			"dueOn":   one.todo.DueOn, "isOverdue": s.isOverdue(one.todo.DueOn, false),
+			"area":  map[string]any{"id": one.area.ID, "name": one.area.Name},
+			"tool":  map[string]any{"id": one.tool.ID, "title": one.tool.Title},
+			"list":  map[string]any{"id": one.list.ID, "title": one.list.Title},
+			"dueOn": one.todo.DueOn, "isOverdue": s.isOverdue(one.todo.DueOn, false),
 			"isAssigned": slices.Contains(one.todo.AssigneeIDs, person.ID),
 			"assignees":  s.peopleOnTodo(one.tool, one.todo.AssigneeIDs), "subtasks": subtasks,
 			"commentCount": len(one.todo.Comments), "appUrl": s.todoURL(one.tool, one.todo),
@@ -605,37 +605,37 @@ func (s *Server) myTodos(w http.ResponseWriter, r *http.Request, person *Person)
 // assignedTodo is a to-do with where it stands, the way the page of somebody's
 // tasks orders it.
 type assignedTodo struct {
-	project *Project
-	tool    *TodosTool
-	list    *TodoList
-	todo    *Todo
+	area *Area
+	tool *TodosTool
+	list *TodoList
+	todo *Todo
 }
 
 func compareAssigned(one, other assignedTodo) int {
 	return cmp.Or(
-		strings.Compare(one.project.Name, other.project.Name),
-		strings.Compare(one.project.ID, other.project.ID),
+		strings.Compare(one.area.Name, other.area.Name),
+		strings.Compare(one.area.ID, other.area.ID),
 		strings.Compare(dayOrLast(one.todo.DueOn), dayOrLast(other.todo.DueOn)),
 		strings.Compare(one.todo.Title, other.todo.Title),
 		strings.Compare(one.todo.ID, other.todo.ID),
 	)
 }
 
-// todoOfAProjectOf finds a to-do a page of somebody's to-dos may start after:
-// one of a project they are a member of, done, in the trash or not.
-func (s *Server) todoOfAProjectOf(todoID string, person *Person) *assignedTodo {
+// todoOfAnAreaOf finds a to-do a page of somebody's to-dos may start after:
+// one of an area they are a member of, done, in the trash or not.
+func (s *Server) todoOfAnAreaOf(todoID string, person *Person) *assignedTodo {
 	if !uuidPattern.MatchString(todoID) {
 		return nil
 	}
 	for _, tool := range s.TodosTools {
-		project := s.visibleProject(tool.ProjectID, person)
-		if project == nil {
+		area := s.visibleArea(tool.AreaID, person)
+		if area == nil {
 			continue
 		}
 		for _, list := range tool.Lists {
 			for _, todo := range list.Todos {
 				if todo.ID == todoID {
-					return &assignedTodo{project, tool, list, todo}
+					return &assignedTodo{area, tool, list, todo}
 				}
 			}
 		}
@@ -753,7 +753,7 @@ func (s *Server) isTodoIn(todoID, listID, groupID string) bool {
 }
 
 // visibleTodo finds a to-do out of the trash, in a list in use or in the
-// archive and in no group in the trash, of a project the person is a member of.
+// archive and in no group in the trash, of an area the person is a member of.
 func (s *Server) visibleTodo(todoID string, person *Person) (*TodosTool, *TodoList, *Todo) {
 	if !uuidPattern.MatchString(todoID) {
 		return nil, nil, nil
@@ -764,7 +764,7 @@ func (s *Server) visibleTodo(todoID string, person *Person) (*TodosTool, *TodoLi
 				if todo.ID != todoID {
 					continue
 				}
-				if todo.Trashed || list.Trashed || todo.GroupID != "" && groupOf(list, todo.GroupID) == nil || s.visibleProject(tool.ProjectID, person) == nil ||
+				if todo.Trashed || list.Trashed || todo.GroupID != "" && groupOf(list, todo.GroupID) == nil || s.visibleArea(tool.AreaID, person) == nil ||
 					!s.showsTheList(list, person) {
 					return nil, nil, nil
 				}
@@ -854,17 +854,17 @@ func todoPlaceField(w http.ResponseWriter, fields map[string]any, name string) (
 }
 
 // allMembers refuses the write where somebody named is no member of the
-// project of the tool.
+// area of the tool.
 func (s *Server) allMembers(w http.ResponseWriter, tool *TodosTool, ids []string) bool {
 	return s.allMembersBut(w, tool, ids, nil)
 }
 
 // allMembersBut refuses the write where somebody named is no member of the
-// project, except those the to-do carries already, who stay as they are.
+// area, except those the to-do carries already, who stay as they are.
 func (s *Server) allMembersBut(w http.ResponseWriter, tool *TodosTool, ids, carried []string) bool {
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	for _, id := range ids {
-		if !slices.Contains(carried, id) && !slices.Contains(project.MemberIDs, id) {
+		if !slices.Contains(carried, id) && !slices.Contains(area.MemberIDs, id) {
 			todoPersonNotAMember(w)
 			return false
 		}
@@ -873,7 +873,7 @@ func (s *Server) allMembersBut(w http.ResponseWriter, tool *TodosTool, ids, carr
 }
 
 func todoPersonNotAMember(w http.ResponseWriter) {
-	unprocessable(w, "personNotAProjectMember", "Only a member of the project can be named on a to-do or a subtask.")
+	unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be named on a to-do or a subtask.")
 }
 
 // changedPeople is the set of people a to-do carries after a change to the
@@ -970,13 +970,13 @@ func (s *Server) isOverdue(dueOn *string, completed bool) bool {
 	return !completed && dueOn != nil && *dueOn < s.now.UTC().Format("2006-01-02")
 }
 
-// peopleOnTodo names the people of a to-do who are members of its project:
+// peopleOnTodo names the people of a to-do who are members of its area:
 // somebody who left is still on it and shows nowhere.
 func (s *Server) peopleOnTodo(tool *TodosTool, ids []string) []any {
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	people := []any{}
 	for _, id := range ids {
-		if slices.Contains(project.MemberIDs, id) {
+		if slices.Contains(area.MemberIDs, id) {
 			people = append(people, s.personReference(id))
 		}
 	}
@@ -985,7 +985,7 @@ func (s *Server) peopleOnTodo(tool *TodosTool, ids []string) []any {
 
 func (s *Server) subtaskResource(tool *TodosTool, subtask *Subtask) map[string]any {
 	var assignee any
-	if subtask.AssigneeID != "" && slices.Contains(s.projectWithID(tool.ProjectID).MemberIDs, subtask.AssigneeID) {
+	if subtask.AssigneeID != "" && slices.Contains(s.areaWithID(tool.AreaID).MemberIDs, subtask.AssigneeID) {
 		assignee = s.personReference(subtask.AssigneeID)
 	}
 	return map[string]any{
@@ -1009,15 +1009,15 @@ func (s *Server) todoResource(tool *TodosTool, list *TodoList, todo *Todo) map[s
 	}
 	comments := []any{}
 	for _, comment := range todo.Comments {
-		comments = append(comments, s.commentResource(tool.ProjectID, s.todoURL(tool, todo), comment))
+		comments = append(comments, s.commentResource(tool.AreaID, s.todoURL(tool, todo), comment))
 	}
 	return map[string]any{
-		"id": todo.ID, "projectId": tool.ProjectID, "toolId": tool.ID, "listId": list.ID, "groupId": nullable(todo.GroupID),
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": todo.ID, "areaId": tool.AreaID, "toolId": tool.ID, "listId": list.ID, "groupId": nullable(todo.GroupID),
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"list": map[string]any{"id": list.ID, "title": list.Title}, "group": group,
 		"title": todo.Title, "completed": todo.CompletedAt != nil, "completedAt": timestampOrNil(todo.CompletedAt),
 		"completedByName": completedBy,
-		"notes":           todo.Notes, "notesSource": s.sourceOf(tool.ProjectID, todo.Notes), "attachments": s.attachmentsIn(tool.ProjectID, todo.Notes),
+		"notes":           todo.Notes, "notesSource": s.sourceOf(tool.AreaID, todo.Notes), "attachments": s.attachmentsIn(tool.AreaID, todo.Notes),
 		"startsOn": todo.StartsOn, "dueOn": todo.DueOn, "isOverdue": s.isOverdue(todo.DueOn, todo.CompletedAt != nil),
 		"series":    seriesReference(todo),
 		"assignees": s.peopleOnTodo(tool, todo.AssigneeIDs), "notified": s.peopleOnTodo(tool, todo.NotifiedIDs),

@@ -11,7 +11,7 @@ import (
 // A card becomes a step by its ID or its short identifier in any case, reads
 // as it stands, and a second time is 200 without a second step.
 func TestACardBecomesAStepAndReadsAsItStands(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	child := f.CardInDoing
 	child.ShortID = "MNK-1A"
 	child.AssigneeIDs = []string{f.Anke.ID}
@@ -57,7 +57,7 @@ func TestACardBecomesAStepAndReadsAsItStands(t *testing.T) {
 // before that answers with the whole card.
 func TestANewStepAnswersAsItselfOrWithItsCard(t *testing.T) {
 	for _, olderMinka := range []bool{false, true} {
-		s, f := New(t)
+		s, f := newSpeakingArea(t)
 		s.AnswersANewStepWithItsCard = olderMinka
 		path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps"
 
@@ -90,7 +90,7 @@ func TestAnOlderMinkaAnswersANewStepWithTheCard(t *testing.T) {
 		"without renaming a step": func(s *Server) { s.NeitherRenamesNorMovesSteps = true },
 		"answering with its card": func(s *Server) { s.AnswersANewStepWithItsCard = true },
 	} {
-		s, f := New(t)
+		s, f := newSpeakingArea(t)
 		older(s)
 		got, answer := answerTo(t, s, f.Token, "POST", "/api/v1/cards/"+f.CardInTriage.ID+"/steps", `{"title":"Measure"}`)
 		if _, isACard := answer["steps"]; got != "201" || !isACard || answer["id"] != f.CardInTriage.ID {
@@ -102,7 +102,7 @@ func TestAnOlderMinkaAnswersANewStepWithTheCard(t *testing.T) {
 // A short identifier under a former prefix of its board still names its
 // card, which carries its current one.
 func TestAFormerPrefixStillNamesTheCard(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.CardInDoing.ShortID = "NEW-12"
 	f.Board.FormerPrefixes = []string{"OLD"}
 
@@ -122,7 +122,7 @@ func TestAFormerPrefixStillNamesTheCard(t *testing.T) {
 // Minka refuses words beside a card, then a card nobody can see by that
 // name, then the card itself; only then is the archive told.
 func TestACardStepIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps"
 	for body, want := range map[string]string{
 		`{"cardId":"` + f.CardInDoing.ID + `","title":"x"}`: "422 stepTitleAndCard",
@@ -150,7 +150,7 @@ func TestACardStepIsRefusedInMinkasOrder(t *testing.T) {
 // A child the reader may not see is only a card, and the reader misses a
 // parent they may not see.
 func TestAnUnseenChildIsOnlyACard(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	step := &Step{ID: newID(), CardID: f.OtherCard.ID}
 	f.CardInTriage.Steps = []*Step{step}
 
@@ -168,7 +168,7 @@ func TestAnUnseenChildIsOnlyACard(t *testing.T) {
 // A card step takes no change of its own, refused before the body is read;
 // it moves and comes off as any step, and the child stays.
 func TestACardStepIsNeitherTickedNorRenamed(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	words := &Step{ID: newID(), Title: "Measure"}
 	linked := &Step{ID: newID(), CardID: f.CardInDoing.ID}
 	f.CardInTriage.Steps = []*Step{words, linked}
@@ -193,7 +193,7 @@ func TestACardStepIsNeitherTickedNorRenamed(t *testing.T) {
 // A step made into a card is a new card in Triage with the step's people and
 // day, named by Location; the step keeps its place and points at it.
 func TestAStepIsMadeIntoACard(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	due := "2026-12-01"
 	step := &Step{ID: newID(), Title: "Measure the place", AssigneeIDs: []string{f.Anke.ID}, DueOn: &due, Completed: true}
 	f.CardInTriage.Steps = []*Step{step}
@@ -218,7 +218,7 @@ func TestAStepIsMadeIntoACard(t *testing.T) {
 // Words too long for a title are cut with an ellipsis and kept whole in the
 // description; words refused as a title leave everything as it was.
 func TestTheWordsOfAStepAsACard(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	long := &Step{ID: newID(), Title: strings.Repeat("a", 250)}
 	hidden := &Step{ID: newID(), Title: "Deploy ‮fix"}
 	f.CardInTriage.Steps = []*Step{long, hidden}
@@ -237,7 +237,7 @@ func TestTheWordsOfAStepAsACard(t *testing.T) {
 // An older Minka passes over the card and asks for words, and has no address
 // to make a step into a card.
 func TestAMinkaWithoutCardSteps(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.KnowsNoCardSteps = true
 	step := &Step{ID: newID(), Title: "Measure"}
 	f.CardInTriage.Steps = []*Step{step}
@@ -261,7 +261,7 @@ func TestAMinkaWithoutCardSteps(t *testing.T) {
 // The card itself is refused before the archive is told, so an archived
 // parent answers it as any parent does.
 func TestTheCardItselfIsRefusedBeforeTheArchive(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.PutInTheArchive(f.CardInTriage)
 	got, _ := answerTo(t, s, f.Token, "POST", "/api/v1/cards/"+f.CardInTriage.ID+"/steps", `{"cardId":"`+f.CardInTriage.ID+`"}`)
 	if got != "422 stepCardIsThisCard" {
@@ -272,7 +272,7 @@ func TestTheCardItselfIsRefusedBeforeTheArchive(t *testing.T) {
 // A child in the archive names nobody, as on the board, and a step in words
 // carries card as null.
 func TestAnArchivedChildNamesNobodyAndWordsCarryNoCard(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	child := f.CardInDoing
 	child.AssigneeIDs = []string{f.Anke.ID}
 	f.CardInTriage.Steps = []*Step{{ID: newID(), Title: "Measure"}, {ID: newID(), CardID: child.ID}}
@@ -290,10 +290,10 @@ func TestAnArchivedChildNamesNobodyAndWordsCarryNoCard(t *testing.T) {
 }
 
 // Making a step into a card names the new card in Location, and somebody on
-// the step who may not be on a card of the project refuses it with nothing
+// the step who may not be on a card of the area refuses it with nothing
 // written.
 func TestMakeCardNamesItsCardAndRefusesAStranger(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	step := &Step{ID: newID(), Title: "Measure"}
 	stranger := &Step{ID: newID(), Title: "Lights", AssigneeIDs: []string{f.Stranger.ID}}
 	f.CardInTriage.Steps = []*Step{step, stranger}
@@ -316,7 +316,7 @@ func TestMakeCardNamesItsCardAndRefusesAStranger(t *testing.T) {
 
 	cards := len(f.Triage.Cards)
 	got, _ := answerTo(t, s, f.Token, "POST", path+stranger.ID+"/card", "")
-	if got != "422 personNotAProjectMember" || len(f.Triage.Cards) != cards || f.CardInTriage.Steps[1].CardID != "" {
+	if got != "422 personNotAnAreaMember" || len(f.Triage.Cards) != cards || f.CardInTriage.Steps[1].CardID != "" {
 		t.Errorf("a stranger on the step: %s", got)
 	}
 }

@@ -23,9 +23,9 @@ const conventionsHelp = `"How we work here" is a Markdown text per board on how 
 kept in versions with writer and time. It describes how work on the board is
 done and nothing more: it grants no rights and widens nobody's permissions.
 
-Only a human owner or admin of the organization who is on the project's team
+Only a human owner or admin of the organization who is on the area's team
 writes it. Everybody else, agents always whatever their role, is refused with
-exit 4 (forbidden) and meta.apiCode notAllowedToWriteConventions. A client of the project
+exit 4 (forbidden) and meta.apiCode notAllowedToWriteConventions. A client of the area
 neither reads nor writes it.`
 
 func (a *app) newBoardsConventionsCmd() *cobra.Command {
@@ -46,7 +46,7 @@ writer, the version and the time, the Markdown as stored, and an end marker.
 Invisible format characters, such as bidi overrides, are shown as <U+XXXX>,
 with a notice. data is the conventions field of the board as Minka sent it,
 with text, updatedAt, updatedBy and version, or null where nobody has written
-any yet. A client of the project is not shown them: data is null then as
+any yet. A client of the area is not shown them: data is null then as
 well, and a notice says so.
 
 ` + conventionsHelp,
@@ -73,7 +73,7 @@ well, and a notice says so.
 			switch {
 			case !namesField(board.Raw, "conventions"):
 				summary = board.Value.Title + " does not show you how its team works"
-				notices = append(notices, "the board does not show you its conventions, as for a client of its project")
+				notices = append(notices, "the board does not show you its conventions, as for a client of its area")
 			case conventions != nil:
 				summary = fmt.Sprintf("How the team works on %s, version %d by %s", board.Value.Title, conventions.Version, conventions.UpdatedBy.Name)
 			}
@@ -162,13 +162,13 @@ func conventionsRefusal(s *session, err error) *Error {
 	e := s.fail(err)
 	switch {
 	case e.APICode == apiCodeNotAllowedToWriteConventions:
-		e.Hint = "Only a human owner or admin of the organization who is on the project's team writes how the team works on a board; agents are refused always, whatever their role. Nothing was written. Ask such a person to write it."
+		e.Hint = "Only a human owner or admin of the organization who is on the area's team writes how the team works on a board; agents are refused always, whatever their role. Nothing was written. Ask such a person to write it."
 	case e.APICode == "conventionsHaveInvisibleCharacters":
 		e.Hint = "Nothing was written. " + invisibleCharactersHint
 	case e.APICode == apiCodeConventionsInvalid:
 		e.Hint = "The conventions take at most 20,000 characters and no control characters but tabs and line breaks."
 	case e.Code == CodeNotFound:
-		e.Hint = "The board does not exist, lies in the trash, or belongs to a project you are not on the team of; a client of the project neither reads nor writes its conventions."
+		e.Hint = "The board does not exist, lies in the trash, or belongs to an area you are not on the team of; a client of the area neither reads nor writes its conventions."
 	}
 	return e
 }

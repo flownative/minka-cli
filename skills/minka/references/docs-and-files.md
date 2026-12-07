@@ -8,7 +8,7 @@ three go into the trash and the archive, come back and move.
 ## Commands
 
 ```bash
-minka docs tools <projectId> --json
+minka docs tools <areaId> --json
 minka docs tool <toolId> --json
 minka docs list <toolId> [--folder <folderId>] --json
 minka docs list <toolId> --archived --json
@@ -58,9 +58,9 @@ minka docs comments unreact (--document <documentId> | --upload <uploadId>) <com
 
 ## Reading
 
-- `docs tools <projectId>` lists the tools of a project; a project can have
+- `docs tools <areaId>` lists the tools of an area; an area can have
   more than one. `docs tool <toolId>` gives one tool by its ID alone as `{id,
-  projectId, project {id, name}, title, appUrl}`.
+  areaId, area {id, name}, title, appUrl}`.
 - `docs list <toolId>` lists what stands at the top, `--folder <folderId>`
   what stands in a folder. It reaches **one folder deep**: to go further, call
   it again with a folder of the answer. Nothing is paged and nothing is cut,
@@ -89,7 +89,7 @@ minka docs comments unreact (--document <documentId> | --upload <uploadId>) <com
 tool by what they say, `--folder <folderId>` those of a folder and everything
 beneath it. Use it rather than walking `docs list` and reading every document
 when you look for a passage of a long text, such as a chapter of a handbook.
-`minka docs tools <projectId> --json` gives the IDs of the tools of a project,
+`minka docs tools <areaId> --json` gives the IDs of the tools of an area,
 `minka docs list <toolId> --json` the folders. A document hit names the
 heading of its match in `section`, and its `appUrl` opens the document there;
 in the body of `docs show`, the section is the heading named in
@@ -109,17 +109,17 @@ in the body of `docs show`, the section is the heading named in
   `notifyIdsMissing`. Both are **your input to change** — name people, or choose
   the audience that takes them — and the `hint` says which flag. `--notify`
   takes an ID, `me`, an e-mail address or a name; a name or an address is
-  looked up among the members of the project the tool stands in.
+  looked up among the members of the area the tool stands in.
 - **`personCannotSeeIt` is not your input to fix.** The person you named exists,
-  is a member of the project, and simply may not be told: they work with the
-  project as a client, or are an agent working for a client. Such a person is
+  is a member of the area, and simply may not be told: they work with the
+  area as a client, or are an agent working for a client. Such a person is
   told only about a document in a folder shown to clients, in a tool shown to
   clients, and only the topmost folder above the document counts. Nothing was
   written, and **sending the same request again will be refused again, however
   often you try**. The only thing that gets the document written is to **name
   somebody else**; which tools and folders clients are shown is decided in
   Minka on the web. The people are met one at a time in the order you gave them,
-  and of one person `personNotAProjectMember` is answered before this, so a list
+  and of one person `personNotAnAreaMember` is answered before this, so a list
   holding both is answered for whichever name comes first.
 - A person named more than once is told once.
 - A body can hold callouts, Mermaid diagrams, link tiles and a block of
@@ -133,19 +133,19 @@ in the body of `docs show`, the section is the heading named in
 
 - `docs uploads create <file> --tool <toolId>` puts a file of this machine on
   top of the tool, or of `--folder <folderId>`. Minka takes it in two requests
-  — the file is stored in the project of the tool, then put into the tool — and
-  the command does both. It reads the tool for its project first, so a tool you
+  — the file is stored in the area of the tool, then put into the tool — and
+  the command does both. It reads the tool for its area first, so a tool you
   cannot open exits 2 **before the file travels**. `data` is the upload, as
-  `docs uploads show` gives it. You need no `--project`: an old script that
-  still gives one keeps working where it names the tool's project, gets a
+  `docs uploads show` gives it. You need no `--area`: an old script that
+  still gives one keeps working where it names the tool's area, gets a
   `notice` that it is no longer needed, and exits 2 where it names another.
 - A step that fails ends the run, and nothing after it goes out. Where the file
   was stored and the second step was refused, the error's `data` is the stored
   file and the `hint` names `--blob <blobId>`: **try again with `--blob`
   instead of the file**, and it does not travel a second time.
 - `docs uploads create --blob <blobId> --tool <toolId>` puts in a file stored
-  earlier — by `uploads create --project` or by a run that failed at the
-  second step. `--project`, `--name` and `--content-type` belong to storing a
+  earlier — by `uploads create --area` or by a run that failed at the
+  second step. `--area`, `--name` and `--content-type` belong to storing a
   file and exit 1 beside `--blob`.
 - Without `--title` the upload is named after the file. **`--title ""` exits 1
   before anything goes out**, because Minka would refuse it only after the file
@@ -155,7 +155,7 @@ in the body of `docs show`, the section is the heading named in
   `--audience` or `--notify` for an upload. You are subscribed to your own
   upload.
 - **`fileUnknown` tells no cause apart.** The file may have been swept after
-  standing in nothing, never stored, be of another project, or be somebody
+  standing in nothing, never stored, be of another area, or be somebody
   else's. With `--blob` the one remedy worth trying is to store it again:
   give the file itself in place of `--blob`. Where the same run stored it a
   moment ago it cannot have been swept, and the `hint` says so instead.
@@ -190,10 +190,10 @@ in the body of `docs show`, the section is the heading named in
   moves, the archive and the trash stay open.
 - Locking one that is locked already is `documentLocked`, unlocking one that
   is not `documentNotLocked`, both exit 9 and nothing written.
-- **The team's alone**: a client of the project gets exit 2, as for a document
+- **The team's alone**: a client of the area gets exit 2, as for a document
   that is not there or a draft. A document in the archive, itself or through a
-  folder above it, is `documentArchived`; an archived project
-  `projectArchived`, before every other code.
+  folder above it, is `documentArchived`; an archived area
+  `areaArchived`, before every other code.
 - A Minka without the address exits 2 and the error says the host cannot lock
   or unlock a document.
 
@@ -210,11 +210,11 @@ in the body of `docs show`, the section is the heading named in
 - `docs uploads versions list <uploadId>` lists every file an upload showed,
   oldest first; `current` is the one it shows now. An earlier file is fetched
   with `uploads download <blobId>`, `<blobId>` being `file.id` of its line.
-- **The versions are the team's alone.** A client of the project gets exit 2,
+- **The versions are the team's alone.** A client of the area gets exit 2,
   also for a document or upload it is shown, and so does an earlier file it
   did not store itself.
 - Nothing is paged. A document in the archive, below an archived folder or in
-  an archived project still has its versions read.
+  an archived area still has its versions read.
 - `docs versions restore <documentId> <versionId>` writes what an earlier
   version said, title and body, as the **newest** version and answers with the
   document. Nothing is removed and nobody is told. A version that says what the
@@ -227,7 +227,7 @@ in the body of `docs show`, the section is the heading named in
   the upload and its versions first, so an upload you cannot reach — or reach
   only as a client — exits 2 **before the file travels**, and one in the
   archive or below an archived folder exits 9 there. Then it stores the file in
-  the upload's project and gives it to the upload. A refused second step hands
+  the upload's area and gives it to the upload. A refused second step hands
   over the stored file in `data`, and `--blob <blobId>` takes that step alone.
   **On a 409 `uploadChanged` `data` is the upload as it stands instead**, and
   the stored file is named only in the `hint`, with its `--blob`.
@@ -319,13 +319,13 @@ Each kind has the same five writes in its own group — `docs …` for a
 document, `docs uploads …` for an upload, `docs folders …` for a folder — so
 an ID is never read as the wrong kind:
 
-- **`delete`** puts it into the trash of the project, from the tool or from its
+- **`delete`** puts it into the trash of the area, from the tool or from its
   archive; a folder takes everything in it along. It then reads like one that
   never was (exit 2). `data` is `{id, deleted: true}`.
 - **`restore`** brings back what went into the trash **by itself**, to where it
   stood, and answers with it. What went in with its folder comes back with the
   folder, and one whose folder lies in the trash or the archive comes back once
-  the folder does: exit 2. `trash list <projectId>` shows `restorable` and
+  the folder does: exit 2. `trash list <areaId>` shows `restorable` and
   `blockedBy` for each line, and a draft (listed to its author) comes back on
   the web only.
 - **`archive`** puts it into the archive of its tool; `unarchive` brings it
@@ -341,16 +341,16 @@ an ID is never read as the wrong kind:
   and a folder cannot go into itself or one below it (`folderIntoItself`).
   Where it stands already, nothing is written and the answer is the same.
 - **`move --tool <toolId>`** moves it into another Docs & Files tool, also of
-  another project: `--folder` then names a folder of **that** tool
+  another area: `--folder` then names a folder of **that** tool
   (`folderUnknown` otherwise), `--top-level` its top. It keeps its ID and goes
   with everything inside it, its versions and comments, and lands as above.
   There it is **hidden from clients** until someone shows it on the web,
-  whoever is not a member of that project is taken off it, and **labels that
-  belong to neither that project nor that tool come off**; a `notice` says so. Only the
-  team of both projects may: a tool out of reach is exit 9 `toolUnknown`, a
-  client of the entry's project exit 2. Across projects, one that shares a file
+  whoever is not a member of that area is taken off it, and **labels that
+  belong to neither that area nor that tool come off**; a `notice` says so. Only the
+  team of both areas may: a tool out of reach is exit 9 `toolUnknown`, a
+  client of the entry's area exit 2. Across areas, one that shares a file
   with something that stays is exit 9 `entrySharesFiles`: it moves within its
-  project only, and Minka does not say which file. `--after`/`--before` do not
+  area only, and Minka does not say which file. `--after`/`--before` do not
   go with `--tool` (exit 1). A Minka that does not move between tools yet
   answers every folder of another tool with `folderUnknown`, and with
   `--top-level` moves the entry to the top of its own tool: exit 7, the answer
@@ -358,12 +358,12 @@ an ID is never read as the wrong kind:
 - What stands **below an archived folder** is not put into the trash on its
   own: `delete` exits 9 `folderArchived`. Bring the folder back, or put the
   folder itself away.
-- **Who may:** the team may do all of it. A client of the project puts into
+- **Who may:** the team may do all of it. A client of the area puts into
   the trash and the archive **only what they made**, may make, rename and move,
   and **brings nothing back** — no `restore`, no `unarchive`, no version: each
   answers exit 2, as for something that is not there.
 - `docs folders show <folderId>` reads a folder by its ID alone, without its
-  tool: `data` as `docs list --folder` reads it, with `projectId`, `project`,
+  tool: `data` as `docs list --folder` reads it, with `areaId`, `area`,
   `parent` (the folder it stands in, `null` at the top) and `updatedAt` (its
   last rename). An older Minka has no such address: exit 2, and the hint names
   `docs list <toolId> --folder`.
@@ -374,10 +374,10 @@ an ID is never read as the wrong kind:
   and no answer says whether it counted. `docs folders edit <folderId> --title`
   renames one; `--title ""` exits 9 `folderTitleMissing`.
 - `docs list <toolId> --archived` lists the archive of the tool from any
-  folder, the one archived last first, as `{id, projectId, kind, title,
+  folder, the one archived last first, as `{id, areaId, kind, title,
   archivedAt, archivedBy, archivedWithAFolderAbove, appUrl}`. `kind` is
   `folder`, `document` or `upload`. Not paged; not with `--folder`.
-- A write in an archived project exits 9 `projectArchived`, a `move` to where
+- A write in an archived area exits 9 `areaArchived`, a `move` to where
   the entry stands already and one into an archived folder included.
 
 ## Books and the order of a place
@@ -466,7 +466,7 @@ minka docs export <folderId> --out handbook --json
   moved, writes only files whose content changed, removes the files of pages
   gone from Minka (and their emptied directories), and keeps a page's name
   while its title gives it. `data.written`, `data.removed`, `data.unchanged`
-  and `data.documentsRead` say what happened. A client of the project is told
+  and `data.documentsRead` say what happened. A client of the area is told
   no versions, so every page is read again.
 - Every edit makes a version; a maintenance rewrite of the stored texts on
   the host does not, and a page kept from before stays as it was read. After
@@ -502,7 +502,7 @@ removing anything for good. All of it is done in Minka on the web.
 `documentTitleHasControlCharacters`, `documentBodyTooLong`,
 `documentBodyNotReadable`, `decisionBlockInvalid`, `documentLocked`,
 `documentNotLocked`,
-`documentAudienceMissing`, `personNotAProjectMember`,
+`documentAudienceMissing`, `personNotAnAreaMember`,
 `personCannotSeeIt` (a person to replace, not input to fix), `notifyIdsMissing`,
 `notifyIdsWithoutChosenAudience`,
 `folderUnknown`, `folderArchived`, `documentArchived`, `uploadArchived`,

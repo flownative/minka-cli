@@ -1,7 +1,7 @@
 # Reminders
 
 A reminder is Minka's "Remind me": a note of one person to themselves that an
-item, a comment or a line of a project chat is to come back at a moment. It is
+item, a comment or a line of an area chat is to come back at a moment. It is
 private. Whoever holds the token sets, reads and takes away only their own, an
 agent its own as well. These are not the reminders of check-ins, which
 `checkins reminders` lists ([Check-ins](checkins.md)).
@@ -21,7 +21,7 @@ itself (C-113):
 |---|---|
 | `card`, `post`, `todo`, `todoList`, `document`, `upload`, `question`, `answer`, `event`, `forward` | the item |
 | `comment` | a comment, on whichever of these it stands |
-| `chatMessage` | a line of a project chat |
+| `chatMessage` | a line of an area chat |
 
 Minka compares the kind in its own spelling and answers any other word with
 the same 404 as a thing that is not there. The CLI therefore takes the kind in
@@ -83,13 +83,13 @@ away alike; Minka records which it was and shows it nowhere. Without
 says so. The outcome is not checked here: Minka refuses one it does not know
 before it looks for the reminder.
 
-## No write into a project
+## No write into an area
 
 A reminder is the person's own and is set and taken away in an archived
-project as well: Minka asks for no status of the project, and an archived
+area as well: Minka asks for no status of the area, and an archived
 card, post, list, document or upload can be reminded of. The three
-commands are on the list of commands that write into no project, so the test
-of archived projects does not expect `projectArchived` of them.
+commands are on the list of commands that write into no area, so the test
+of archived areas does not expect `areaArchived` of them.
 
 ## The order of the refusals
 
@@ -97,7 +97,7 @@ After 406, 401 and a `__` argument, which every address has:
 
 - **`set`**: the item first — an ID that is none, a kind other than the one of
   the ID, a thing that is not there or not seen (not a member, hidden from a
-  client, in the trash or in a trashed tool or project) are all 404 —, then the
+  client, in the trash or in a trashed tool or area) are all 404 —, then the
   body: 415, then 400 `malformedBody` for `preset` or `remindAt` not a string
   and for both, then `reminderPresetUnknown`, `reminderTimeMissing`,
   `reminderTimeNotAMoment` and `reminderTimeGone`.

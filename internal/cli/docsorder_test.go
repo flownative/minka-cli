@@ -176,7 +176,7 @@ func TestARefusedOrderSaysWhatToDo(t *testing.T) {
 	}
 }
 
-// A client of the project puts away only what they made and brings nothing
+// A client of the area puts away only what they made and brings nothing
 // back, and every 404 says so beside what else it can mean.
 func TestAClientIsToldWhatOnlyTheTeamDoes(t *testing.T) {
 	e := newTestEnv(t)
@@ -334,7 +334,7 @@ func TestTheTrashNamesHowAnEntryOfDocsAndFilesComesBack(t *testing.T) {
 	e := newTestEnv(t)
 	runOK(t, e, "docs", "delete", e.fixture.Document.ID)
 
-	env := runOK(t, e, "trash", "list", e.fixture.Project.ID)
+	env := runOK(t, e, "trash", "list", e.fixture.Area.ID)
 	if crumbFor(t, env.Breadcrumbs, "restore-document") != "minka docs restore <documentId>" {
 		t.Fatalf("breadcrumbs %v", env.Breadcrumbs)
 	}
@@ -343,7 +343,7 @@ func TestTheTrashNamesHowAnEntryOfDocsAndFilesComesBack(t *testing.T) {
 			t.Fatalf("breadcrumbs %v name a kind the trash does not hold", env.Breadcrumbs)
 		}
 	}
-	text := e.run("", "trash", "list", e.fixture.Project.ID, "--styled")
+	text := e.run("", "trash", "list", e.fixture.Area.ID, "--styled")
 	if !strings.Contains(text.stdout, "document  "+e.fixture.Document.ID) || !strings.Contains(text.stdout, "yes") {
 		t.Fatalf("text output:\n%s", text.stdout)
 	}

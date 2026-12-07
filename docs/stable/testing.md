@@ -22,6 +22,12 @@ codes and error codes, checked in the same order, with the byte-identical 401
 and 404 bodies. It records the requests, so a test sees what really went out
 (C-005).
 
+The fake speaks "area" and, set by its `Spelling`, answers as one of three
+kinds of Minka: one that says both, which is what a test gets that sets
+nothing, one that says "project" alone and one that says "area" alone. The
+tests of its own handlers run against the last, so that they read an answer
+as the handler wrote it ([Areas](areas.md)).
+
 When the API changes, the fake is adapted first, then the CLI. What the fake
 does not mirror belongs as a sentence in the status, so that nobody assumes a
 certainty that does not exist.
@@ -68,7 +74,7 @@ apply to it, see [Live check](../guides/live-check.md).
   else, at the wrong address.
 - A rule that holds for every command of a kind is tested against a list the
   command tree is held against, so that a new command cannot go untested:
-  every command is known to write into a project or not.
+  every command is known to write into an area or not.
 - Which input takes an ID, the tree test tells by its name: a position whose
   name ends in `Id`, a flag whose help says "ID", or a name on the list of
   ID flags. A flag read by a lookup of its own that says none of this slips

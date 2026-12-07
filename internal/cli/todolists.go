@@ -19,11 +19,11 @@ const (
 	apiCodeTodoPlaceUnknown    = "todoPlaceUnknown"
 )
 
-const todoListNotFoundHint = "There is no such list, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. The lists of a tool are listed with: minka todolists list <toolId>, and those in its archive with --archived."
+const todoListNotFoundHint = "There is no such list, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. The lists of a tool are listed with: minka todolists list <toolId>, and those in its archive with --archived."
 
 // todoGroupNotFoundHint names the one place a group goes quiet in that a list
 // does not: the archive of its list, where the list itself is still read.
-const todoGroupNotFoundHint = "There is no such group, it is in the trash, it belongs to a project you are not a member of, or its list lies in the archive: a group of an archived list is at no address until the list is back, with minka todolists unarchive <listId>."
+const todoGroupNotFoundHint = "There is no such group, it is in the trash, it belongs to an area you are not a member of, or its list lies in the archive: a group of an archived list is at no address until the list is back, with minka todolists unarchive <listId>."
 
 const todoListDescriptionHelp = `The description is Markdown by default and is sent as HTML, the way the
 description of a card is. Use --description - to read it from stdin.
@@ -59,19 +59,19 @@ var todoListComments = commentedKind{
 		if err != nil {
 			return commentedItem{}, err
 		}
-		return commentedItem{projectID: list.Value.ProjectID, closed: closedIf(list.Value.Archived), comments: list.Value.Comments}, nil
+		return commentedItem{areaID: list.Value.AreaID, closed: closedIf(list.Value.Archived), comments: list.Value.Comments}, nil
 	},
 	refusal: todoListRefusal,
 }
 
 func (a *app) newTodoListsToolsCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "tools <projectId>",
-		Short: "List the To-dos tools of a project",
-		Long: `Lists the To-dos tools of a project that are in use, in the order of the
-project page. A project can have more than one. The lists of one are read with
+		Use:   "tools <areaId>",
+		Short: "List the To-dos tools of an area",
+		Long: `Lists the To-dos tools of an area that are in use, in the order of the
+area page. An area can have more than one. The lists of one are read with
 "todolists list <toolId>".`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -120,7 +120,7 @@ themselves: "todolists show <listId>" reads them.`,
 			if err != nil {
 				e := s.fail(err)
 				if e.Code == CodeNotFound {
-					e.Hint = "There is no such To-dos tool, or it belongs to a project you are not a member of. List the tools of a project with: minka todolists tools <projectId>"
+					e.Hint = "There is no such To-dos tool, or it belongs to an area you are not a member of. List the tools of an area with: minka todolists tools <areaId>"
 				}
 				return e
 			}
@@ -211,7 +211,7 @@ func (a *app) newTodoListsCreateCmd() *cobra.Command {
 			if err != nil {
 				e := s.fail(err)
 				if e.Code == CodeNotFound {
-					e.Hint = "There is no such To-dos tool, or it belongs to a project you are not a member of. List the tools of a project with: minka todolists tools <projectId>"
+					e.Hint = "There is no such To-dos tool, or it belongs to an area you are not a member of. List the tools of an area with: minka todolists tools <areaId>"
 				}
 				return e
 			}
@@ -293,7 +293,7 @@ A list in the archive takes no change: exit 9 with todoListArchived.`,
 					return todoListRefusal(s, err, args[0])
 				}
 				// A list of the archive takes no description at all.
-				dropped, err := a.guardOverFiles(s, current.Value.ProjectID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.DescriptionSource, current.Value.Description), *input.Description, dropAttachments,
+				dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.DescriptionSource, current.Value.Description), *input.Description, dropAttachments,
 					"the description has %s, and the new description would drop them",
 					"Change descriptionSource from todolists show --json and send it back with --description-format html, or give --drop-attachments.")
 				if err != nil {
@@ -400,11 +400,11 @@ func (a *app) newTodoListsDeleteCmd() *cobra.Command {
 		Use:     "delete <listId>",
 		Aliases: []string{"trash"},
 		Short:   "Move a to-do list to the trash",
-		Long: `Moves a list into the trash of its project, its groups and its to-dos with it,
+		Long: `Moves a list into the trash of its area, its groups and its to-dos with it,
 from the page of its tool or from its archive.
 
 A list in the trash reads like one that never existed: showing, changing or
-deleting it again exits with 2 (not_found). "trash list <projectId>" shows it,
+deleting it again exits with 2 (not_found). "trash list <areaId>" shows it,
 and it comes back from there in Minka on the web.`,
 		Args: requireArgs("listId"),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -473,7 +473,7 @@ func renderTodoLists(w io.Writer, lists []api.TodoListItem, archived bool) {
 
 func renderTodoList(w io.Writer, list api.TodoList) {
 	fmt.Fprintf(w, "# %s\n", list.Title)
-	fmt.Fprintf(w, "List: %s\nTool: %s (%s)\nProject: %s (%s)\n", list.ID, list.Tool.Title, list.ToolID, list.Project.Name, list.ProjectID)
+	fmt.Fprintf(w, "List: %s\nTool: %s (%s)\nArea: %s (%s)\n", list.ID, list.Tool.Title, list.ToolID, list.Area.Name, list.AreaID)
 	if list.Archived {
 		fmt.Fprintln(w, "Archived: yes, in the archive of its tool")
 	}

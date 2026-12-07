@@ -7,12 +7,12 @@ import (
 	"net/url"
 )
 
-// The calendars of a project and their events. A timed event carries two
+// The calendars of an area and their events. A timed event carries two
 // moments in UTC, an all-day one a first and a last day; a series is one
 // event with a schedule, and a span of days lists it once with the times it
 // takes place at there. Nothing of it is guarded: the last write wins.
 
-// Calendar is one calendar of a project.
+// Calendar is one calendar of an area.
 type Calendar struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
@@ -62,10 +62,10 @@ type EventOccurrence struct {
 // and with the times it takes place at in the span. Its own time is that of
 // the event, for a series its first occurrence, which may lie before the span.
 type EventLine struct {
-	ID        string `json:"id"`
-	ProjectID string `json:"projectId"`
-	Title     string `json:"title"`
-	AllDay    bool   `json:"allDay"`
+	ID     string `json:"id"`
+	AreaID string `json:"areaId"`
+	Title  string `json:"title"`
+	AllDay bool   `json:"allDay"`
 	EventTime
 	Schedule     *RepetitionSchedule `json:"schedule"` // nil for an event that does not repeat
 	TimeZone     *string             `json:"timeZone"` // the zone a timed series keeps its clock time in
@@ -78,7 +78,7 @@ type EventLine struct {
 }
 
 // EventSpan is every event with an occurrence between two days, both
-// included, and beside them the to-dos and cards of the project due on those
+// included, and beside them the to-dos and cards of the area due on those
 // days where the calendar's Content shows them. The days are those of the
 // person of the token, in TimeZone.
 type EventSpan struct {
@@ -93,31 +93,31 @@ type EventSpan struct {
 // DatedItem is something due on a day that a calendar shows beside its
 // events. Kind is "todo", "card" or, on My calendar only, "step"; ToolID is
 // the To-dos tool or the board, CardID the card of a step. PlaceTitle names
-// the list of a to-do, the board of a card, the card of a step. Project is
+// the list of a to-do, the board of a card, the card of a step. Area is
 // there on My calendar only.
 type DatedItem struct {
-	ID         string            `json:"id"`
-	Kind       string            `json:"kind"`
-	ProjectID  string            `json:"projectId"`
-	ToolID     string            `json:"toolId"`
-	CardID     *string           `json:"cardId"`
-	Title      string            `json:"title"`
-	DueOn      string            `json:"dueOn"`
-	PlaceTitle string            `json:"placeTitle"`
-	AppURL     string            `json:"appUrl"`
-	Project    *ProjectReference `json:"project,omitempty"`
+	ID         string         `json:"id"`
+	Kind       string         `json:"kind"`
+	AreaID     string         `json:"areaId"`
+	ToolID     string         `json:"toolId"`
+	CardID     *string        `json:"cardId"`
+	Title      string         `json:"title"`
+	DueOn      string         `json:"dueOn"`
+	PlaceTitle string         `json:"placeTitle"`
+	AppURL     string         `json:"appUrl"`
+	Area       *AreaReference `json:"area,omitempty"`
 }
 
 // MyEventLine is an event of My calendar, which gathers several calendars and
-// so names its calendar and project.
+// so names its calendar and area.
 type MyEventLine struct {
 	EventLine
-	ToolID  string           `json:"toolId"`
-	Project ProjectReference `json:"project"`
+	ToolID string        `json:"toolId"`
+	Area   AreaReference `json:"area"`
 }
 
 // MyCalendar is what is on the calendar of the person of the token between
-// two days, both included, across their projects that are not archived: the
+// two days, both included, across their areas that are not archived: the
 // events they take part in, and the to-dos, cards and steps assigned to them
 // that are due.
 type MyCalendar struct {
@@ -130,13 +130,13 @@ type MyCalendar struct {
 
 // Event is one event read by itself.
 type Event struct {
-	ID        string            `json:"id"`
-	ProjectID string            `json:"projectId"`
-	ToolID    string            `json:"toolId"`
-	Project   ProjectReference  `json:"project"`
-	Tool      CalendarReference `json:"tool"`
-	Title     string            `json:"title"`
-	AllDay    bool              `json:"allDay"`
+	ID     string            `json:"id"`
+	AreaID string            `json:"areaId"`
+	ToolID string            `json:"toolId"`
+	Area   AreaReference     `json:"area"`
+	Tool   CalendarReference `json:"tool"`
+	Title  string            `json:"title"`
+	AllDay bool              `json:"allDay"`
 	EventTime
 	Schedule          *RepetitionSchedule `json:"schedule"`
 	TimeZone          *string             `json:"timeZone"`
@@ -206,13 +206,13 @@ func eventPath(eventID string) string {
 	return "/events/" + url.PathEscape(eventID)
 }
 
-// Calendars lists the calendars of a project that are in use, in the order
-// of the project page.
-func (c *Client) Calendars(ctx context.Context, projectID string) (Result[[]Calendar], error) {
-	return request[[]Calendar](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/calendars", nil)
+// Calendars lists the calendars of an area that are in use, in the order
+// of the area page.
+func (c *Client) Calendars(ctx context.Context, areaID string) (Result[[]Calendar], error) {
+	return request[[]Calendar](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/calendars", nil)
 }
 
-// Calendar reads a calendar by its identifier alone, with its project.
+// Calendar reads a calendar by its identifier alone, with its area.
 func (c *Client) Calendar(ctx context.Context, toolID string) (Result[CalendarDetails], error) {
 	return request[CalendarDetails](ctx, c, http.MethodGet, calendarPath(toolID), nil)
 }

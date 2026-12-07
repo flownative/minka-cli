@@ -11,7 +11,7 @@ import (
 // exactly the keys Minka hands out, follows the to-do's tick, and a second
 // time is 200 without a second step.
 func TestATodoBecomesAStepAndReadsAsItStands(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	todo := f.LooseTodo
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps"
 
@@ -22,7 +22,7 @@ func TestATodoBecomesAStepAndReadsAsItStands(t *testing.T) {
 	want := map[string]any{
 		"id": f.CardInTriage.Steps[0].ID, "title": todo.Title, "completed": false, "assignees": []any{}, "dueOn": nil, "card": nil,
 		"todo": map[string]any{
-			"kind": "todo", "id": todo.ID, "title": todo.Title, "projectId": f.Project.ID, "toolId": f.Todos.ID,
+			"kind": "todo", "id": todo.ID, "title": todo.Title, "areaId": f.Area.ID, "toolId": f.Todos.ID,
 			"listId": f.TodoList.ID, "completed": false, "appUrl": s.todoURL(f.Todos, todo),
 		},
 	}
@@ -52,7 +52,7 @@ func TestATodoBecomesAStepAndReadsAsItStands(t *testing.T) {
 // then words beside a to-do, the shape of the name, and a to-do the person
 // may not see; only then is the archive told.
 func TestATodoStepIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps"
 	trashed := *f.DoneTodo
 	trashed.ID, trashed.Trashed = newID(), true
@@ -89,20 +89,20 @@ func TestATodoStepIsRefusedInMinkasOrder(t *testing.T) {
 	}
 }
 
-// The to-do of another project the person is a member of becomes a step, and
+// The to-do of another area the person is a member of becomes a step, and
 // so does one in a list in the archive and one that is done.
-func TestATodoOfAnotherProjectBecomesAStep(t *testing.T) {
-	s, f := New(t)
-	elsewhere := &Project{ID: newID(), Name: "Shopping", MemberIDs: []string{f.Bruno.ID}}
-	s.Projects = append(s.Projects, elsewhere)
+func TestATodoOfAnotherAreaBecomesAStep(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	elsewhere := &Area{ID: newID(), Name: "Shopping", MemberIDs: []string{f.Bruno.ID}}
+	s.Areas = append(s.Areas, elsewhere)
 	pegs := &Todo{ID: newID(), Title: "Buy pegs", CreatedAt: time.Now(), CreatorID: f.Bruno.ID}
-	s.TodosTools = append(s.TodosTools, &TodosTool{ID: newID(), ProjectID: elsewhere.ID, Title: "To-dos", Lists: []*TodoList{{ID: newID(), Title: "Camp", Todos: []*Todo{pegs}}}})
+	s.TodosTools = append(s.TodosTools, &TodosTool{ID: newID(), AreaID: elsewhere.ID, Title: "To-dos", Lists: []*TodoList{{ID: newID(), Title: "Camp", Todos: []*Todo{pegs}}}})
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps"
 
 	for _, c := range []struct {
 		name string
 		todo *Todo
-	}{{"another project", pegs}, {"a list in the archive", f.ArchivedListTodo}, {"a done to-do", f.DoneTodo}} {
+	}{{"another area", pegs}, {"a list in the archive", f.ArchivedListTodo}, {"a done to-do", f.DoneTodo}} {
 		got, step := answerTo(t, s, f.Token, "POST", path, `{"todoId":"`+c.todo.ID+`"}`)
 		linked, _ := step["todo"].(map[string]any)
 		if got != "201" || linked["id"] != c.todo.ID || step["completed"] != (c.todo.CompletedAt != nil) {
@@ -110,15 +110,15 @@ func TestATodoOfAnotherProjectBecomesAStep(t *testing.T) {
 		}
 	}
 	_, card := answerTo(t, s, f.Token, "GET", "/api/v1/cards/"+f.CardInTriage.ID, "")
-	if first := card["steps"].([]any)[0].(map[string]any)["todo"].(map[string]any); first["projectId"] != elsewhere.ID {
-		t.Errorf("the to-do does not name its own project: %v", first)
+	if first := card["steps"].([]any)[0].(map[string]any)["todo"].(map[string]any); first["areaId"] != elsewhere.ID {
+		t.Errorf("the to-do does not name its own area: %v", first)
 	}
 }
 
 // A to-do the reader may not see, and one in the trash for everybody, is only
 // a to-do: no title, no tick, even where the to-do was done.
 func TestAnUnseenOrTrashedTodoIsOnlyATodo(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	done := time.Now()
 	f.LooseTodo.CompletedAt = &done
 	f.LooseTodo.Trashed = true
@@ -142,7 +142,7 @@ func TestAnUnseenOrTrashedTodoIsOnlyATodo(t *testing.T) {
 // seen or not; it does not become a card, which the archive of the card is
 // told before; it moves and comes off as any step, and the to-do stays.
 func TestATodoStepIsNeitherTickedNorRenamedNorMadeACard(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	words := &Step{ID: newID(), Title: "Measure"}
 	linked := &Step{ID: newID(), TodoID: f.LooseTodo.ID}
 	unseen := &Step{ID: newID(), TodoID: f.OtherTodo.ID}
@@ -182,7 +182,7 @@ func TestATodoStepIsNeitherTickedNorRenamedNorMadeACard(t *testing.T) {
 // A Minka from before to-do steps passes over the to-do and asks for words,
 // and its steps carry no to-do.
 func TestAMinkaWithoutTodoSteps(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.KnowsNoTodoSteps = true
 	f.CardInTriage.Steps = []*Step{{ID: newID(), Title: "Measure"}}
 

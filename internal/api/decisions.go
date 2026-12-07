@@ -6,10 +6,10 @@ import (
 	"net/url"
 )
 
-// The Decisions tool of a project: what was decided, in a status of the
+// The Decisions tool of an area: what was decided, in a status of the
 // tool, with who decided, why, what led to it and what follows from it.
 
-// DecisionsTool is one Decisions tool of a project.
+// DecisionsTool is one Decisions tool of an area.
 type DecisionsTool struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
@@ -26,7 +26,7 @@ type DecisionStatus struct {
 	Role       *string `json:"role"`
 }
 
-// Decider is one of who decided: a member of the project, or a name given
+// Decider is one of who decided: a member of the area, or a name given
 // freely, never both.
 type Decider struct {
 	Person *PersonReference `json:"person"`
@@ -64,13 +64,13 @@ type DecisionStatusSetBy struct {
 
 // DecisionSubject is the event or card a decision applies to.
 type DecisionSubject struct {
-	Kind      string `json:"kind"` // "event" or "card"
-	ID        string `json:"id"`
-	ProjectID string `json:"projectId"`
-	ToolID    string `json:"toolId"`
-	Title     string `json:"title"`
-	InTrash   bool   `json:"inTrash"`
-	AppURL    string `json:"appUrl"`
+	Kind    string `json:"kind"` // "event" or "card"
+	ID      string `json:"id"`
+	AreaID  string `json:"areaId"`
+	ToolID  string `json:"toolId"`
+	Title   string `json:"title"`
+	InTrash bool   `json:"inTrash"`
+	AppURL  string `json:"appUrl"`
 }
 
 // DecisionEntry is one entry of the history or the consequences of a
@@ -81,7 +81,7 @@ type DecisionEntry struct {
 	Title     string  `json:"title"` // the target's title now, or a link's description
 	TargetID  *string `json:"targetId"`
 	CommentID *string `json:"commentId"`
-	ProjectID *string `json:"projectId"`
+	AreaID    *string `json:"areaId"`
 	AppURL    string  `json:"appUrl"`
 	Done      *bool   `json:"done"`    // a consequence done; nil in the history
 	ShortID   *string `json:"shortId"` // of a card or decision named, where it has one
@@ -90,7 +90,7 @@ type DecisionEntry struct {
 // DecisionLine is one decision as the list of its tool names it.
 type DecisionLine struct {
 	ID           string          `json:"id"`
-	ProjectID    string          `json:"projectId"`
+	AreaID       string          `json:"areaId"`
 	Title        string          `json:"title"` // the sentence that holds
 	Reason       *string         `json:"reason"`
 	Status       DecisionStatus  `json:"status"`
@@ -116,9 +116,9 @@ type DecisionLine struct {
 // Decision is one decision with everything said about it.
 type Decision struct {
 	ID          string                 `json:"id"`
-	ProjectID   string                 `json:"projectId"`
+	AreaID      string                 `json:"areaId"`
 	ToolID      string                 `json:"toolId"`
-	Project     ProjectReference       `json:"project"`
+	Area        AreaReference          `json:"area"`
 	Tool        DecisionsToolReference `json:"tool"`
 	Title       string                 `json:"title"`
 	Reason      *string                `json:"reason"`
@@ -235,10 +235,10 @@ func decisionsToolPath(toolID string) string {
 	return "/decisions-tools/" + url.PathEscape(toolID)
 }
 
-// DecisionsTools lists the Decisions tools of a project that are in use, in
-// the order of the project page.
-func (c *Client) DecisionsTools(ctx context.Context, projectID string) (Result[[]DecisionsTool], error) {
-	return request[[]DecisionsTool](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/decisions", nil)
+// DecisionsTools lists the Decisions tools of an area that are in use, in
+// the order of the area page.
+func (c *Client) DecisionsTools(ctx context.Context, areaID string) (Result[[]DecisionsTool], error) {
+	return request[[]DecisionsTool](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/decisions", nil)
 }
 
 // DecisionsTool reads a Decisions tool by its identifier alone.

@@ -37,7 +37,7 @@ func answerTo(t *testing.T, s *Server, token, method, path, body string) (string
 // A file is put into a tool in the order Minka refuses: the tool, the file,
 // what the request says about the upload, and only then what the write meets.
 // A file that is not the writer's own or stands somewhere already is learnt
-// of last, after an archived project.
+// of last, after an archived area.
 func TestAFileGoesIntoAToolInTheOrderMinkaRefuses(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -47,23 +47,23 @@ func TestAFileGoesIntoAToolInTheOrderMinkaRefuses(t *testing.T) {
 	}{
 		{"no blob", nil, `{}`, "400 malformedBody"},
 		{"a blob that is no identifier", nil, `{"blobId":"plan.pdf"}`, "400 malformedBody"},
-		{"a swept blob in an archived project", func(s *Server, f *Fixture, file *Upload) {
+		{"a swept blob in an archived area", func(s *Server, f *Fixture, file *Upload) {
 			file.Swept = true
-			f.Project.Archived = true
-		}, `{"blobId":"BLOB","title":""}`, "422 projectArchived"},
+			f.Area.Archived = true
+		}, `{"blobId":"BLOB","title":""}`, "422 areaArchived"},
 		{"a swept blob", func(_ *Server, _ *Fixture, file *Upload) { file.Swept = true }, `{"blobId":"BLOB","title":""}`, "422 fileUnknown"},
-		{"a blob of another project", func(_ *Server, f *Fixture, file *Upload) { file.Circle = f.OtherProject.ID }, `{"blobId":"BLOB","title":""}`, "422 fileUnknown"},
+		{"a blob of another area", func(_ *Server, f *Fixture, file *Upload) { file.Circle = f.OtherArea.ID }, `{"blobId":"BLOB","title":""}`, "422 fileUnknown"},
 		{"an empty title", nil, `{"blobId":"BLOB","title":"  "}`, "422 uploadTitleMissing"},
 		{"a folder in the archive", nil, `{"blobId":"BLOB","folderId":"ARCHIVED"}`, "422 folderArchived"},
-		{"somebody else's blob in an archived project", func(_ *Server, f *Fixture, file *Upload) {
+		{"somebody else's blob in an archived area", func(_ *Server, f *Fixture, file *Upload) {
 			file.UploaderID = f.Anke.ID
-			f.Project.Archived = true
-		}, `{"blobId":"BLOB","folderId":"ARCHIVED"}`, "422 projectArchived"},
+			f.Area.Archived = true
+		}, `{"blobId":"BLOB","folderId":"ARCHIVED"}`, "422 areaArchived"},
 		{"somebody else's blob", func(_ *Server, f *Fixture, file *Upload) { file.UploaderID = f.Anke.ID }, `{"blobId":"BLOB"}`, "422 fileUnknown"},
-		{"an own blob in a text, in an archived project", func(_ *Server, f *Fixture, file *Upload) {
+		{"an own blob in a text, in an archived area", func(_ *Server, f *Fixture, file *Upload) {
 			file.StandsInAText = true
-			f.Project.Archived = true
-		}, `{"blobId":"BLOB"}`, "422 projectArchived"},
+			f.Area.Archived = true
+		}, `{"blobId":"BLOB"}`, "422 areaArchived"},
 		{"an own blob in a text", func(_ *Server, _ *Fixture, file *Upload) { file.StandsInAText = true }, `{"blobId":"BLOB"}`, "422 fileInUse"},
 		{"somebody else's blob in a text", func(_ *Server, f *Fixture, file *Upload) {
 			file.StandsInAText = true
@@ -76,8 +76,8 @@ func TestAFileGoesIntoAToolInTheOrderMinkaRefuses(t *testing.T) {
 		{"an own blob named in capitals", nil, `{"blobId":"UP"}`, "201"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s, f := New(t)
-			file := &Upload{ID: newID(), Circle: f.Project.ID, Filename: "plan.pdf", ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
+			s, f := newSpeakingArea(t)
+			file := &Upload{ID: newID(), Circle: f.Area.ID, Filename: "plan.pdf", ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
 			s.Uploads = append(s.Uploads, file)
 			if c.prepare != nil {
 				c.prepare(s, f, file)
@@ -97,9 +97,9 @@ func TestAFileGoesIntoAToolInTheOrderMinkaRefuses(t *testing.T) {
 // A change of an upload keeps its file whatever is sent, empties the
 // description on null as on an empty string, and keeps what it is not given.
 func TestAChangeOfAnUploadKeepsItsFile(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	upload := f.FilesUpload
-	other := &Upload{ID: newID(), Circle: f.Project.ID, Filename: "other.pdf", ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
+	other := &Upload{ID: newID(), Circle: f.Area.ID, Filename: "other.pdf", ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
 	s.Uploads = append(s.Uploads, other)
 	path := "/api/v1/files-uploads/" + upload.ID
 
@@ -141,7 +141,7 @@ func TestAChangeOfAnUploadKeepsItsFile(t *testing.T) {
 // back: each answers with the code of the entry. An entry outside the folder
 // keeps taking all of it.
 func TestCommentsBelowAnArchivedFolderAreRefusedAsOnAnArchivedEntry(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	thumbsUp := func() []*Reaction { return []*Reaction{{Content: "👍", PersonIDs: []string{f.Bruno.ID}}} }
 	upload := f.FilesUpload
 	upload.FolderID = f.ArchivedFolder.ID
@@ -193,7 +193,7 @@ func TestCommentsBelowAnArchivedFolderAreRefusedAsOnAnArchivedEntry(t *testing.T
 // somebody else's comment as well. A comment never written is not found
 // before anything the request says is looked at.
 func TestACommentUnderAnArchivedEntryIsRefusedInTheOrderMinkaAsks(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	document := f.DocumentBelowTheArchivedFolder
 	others := &Comment{ID: newID(), AuthorID: f.Anke.ID, Body: "<p>Mine</p>", CreatedAt: document.CreatedAt}
 	document.Comments = []*Comment{others}
@@ -238,8 +238,8 @@ func TestAnUploadIsNamedAfterItsFileWithinTheLengthOfATitle(t *testing.T) {
 		// The cut leaves a space at the end, which the trim of a title takes.
 		strings.Repeat("a", 199) + " " + strings.Repeat("b", 50): strings.Repeat("a", 199),
 	} {
-		s, f := New(t)
-		file := &Upload{ID: newID(), Circle: f.Project.ID, Filename: filename, ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
+		s, f := newSpeakingArea(t)
+		file := &Upload{ID: newID(), Circle: f.Area.ID, Filename: filename, ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
 		s.Uploads = append(s.Uploads, file)
 		got, answer := answerTo(t, s, f.Token, http.MethodPost, "/api/v1/files-tools/"+f.Files.ID+"/uploads", `{"blobId":"`+file.ID+`"}`)
 		if got != "201" || answer["title"] != want {
@@ -250,7 +250,7 @@ func TestAnUploadIsNamedAfterItsFileWithinTheLengthOfATitle(t *testing.T) {
 
 // A refused title names the entry with its article, as Minka's messages do.
 func TestATitleRefusalNamesTheEntryWithItsArticle(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	upload, document := "/api/v1/files-uploads/"+f.FilesUpload.ID, "/api/v1/documents/"+f.Document.ID
 	long := strings.Repeat("a", maxTitleLength+1)
 	for _, c := range []struct{ path, body, want string }{

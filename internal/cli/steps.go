@@ -17,7 +17,7 @@ const stepHelp = `A step is given by its ID, by its position in the list startin
 its text. A number always means a position. A text has to match exactly one
 step, ignoring case.`
 
-const stepPeopleHint = "Only a member of the project who sees the board can be on a step. The members are listed by: minka people list <projectId>"
+const stepPeopleHint = "Only a member of the area who sees the board can be on a step. The members are listed by: minka people list <areaId>"
 
 // apiCodeStepCompletedMissing is how a Minka that takes only a tick refuses a
 // change of a step that does not tick it.
@@ -42,7 +42,7 @@ const (
 	apiCodeStepMissing        = "stepMissing"
 )
 
-const stepCardUnknownHint = "No card you can see goes by that name: it does not exist, is in the trash or in a project you are not a member of. Name the card by its ID, its short identifier such as MNK-1A or #MNK-1A, or its address on this host."
+const stepCardUnknownHint = "No card you can see goes by that name: it does not exist, is in the trash or in an area you are not a member of. Name the card by its ID, its short identifier such as MNK-1A or #MNK-1A, or its address on this host."
 
 const cardStepsUnknownHint = "Its Minka is older than this minka expects and does not know a card as the step of another yet. Until it is updated, name the card in the text of a step or in a comment."
 
@@ -141,7 +141,7 @@ Minka that knows no card steps yet is exit 2 (not_found).
 
 --todo makes a to-do the step instead of a text: the step then reads as that
 to-do stands, with its title, and it is done when the to-do is. Name the to-do
-by its ID; a to-do has no short identifier. It may be a to-do of any project
+by its ID; a to-do has no short identifier. It may be a to-do of any area
 you can see it in, in a list in the archive as well, and a step of several
 cards; it is a step of the same card at most once, and naming it again
 succeeds without a second step. A to-do you cannot see or one in the trash is
@@ -242,9 +242,9 @@ stepMissing. --due is a day as YYYY-MM-DD; --due "" takes it off.
 
 --assignee gives the WHOLE set of people: whoever is on the step and not named
 again is taken off. --no-assignees takes everybody off. ` + personHelp + ` Only a
-member of the project who sees the board can be put on a step: anybody else
+member of the area who sees the board can be put on a step: anybody else
 refuses the whole write with 9 (validation) and meta.apiCode
-personNotAProjectMember, and nothing is written, the text neither.
+personNotAnAreaMember, and nothing is written, the text neither.
 
 A card in the archive of its board takes no change: exit 9 with cardArchived.
 A step that is a card or a to-do carries nothing of its own: exit 9 with
@@ -291,7 +291,7 @@ card or the to-do.
 				return err
 			}
 			if len(assignees) > 0 {
-				people := newProjectPeople(a, s, func() (string, error) { return card.Value.ProjectID, nil })
+				people := newAreaPeople(a, s, func() (string, error) { return card.Value.AreaID, nil })
 				ids, err := people.resolve(assignees)
 				if err != nil {
 					return err
@@ -487,7 +487,7 @@ func textPassedOver(now api.Step, input api.UpdateStepInput, card json.RawMessag
 func stepRefusal(s *session, err error) *Error {
 	e := s.fail(err)
 	switch e.APICode {
-	case apiCodePersonNotAProjectMember:
+	case apiCodePersonNotAnAreaMember:
 		e.Hint = stepPeopleHint
 	case apiCodeCardArchived:
 		e.Hint = "The card lies in the archive of its board. Bring it back with: minka cards unarchive <cardId>"

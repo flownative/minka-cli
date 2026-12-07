@@ -14,7 +14,7 @@ const subtaskHelp = `A subtask is given by its ID, by its position under the to-
 or by its text. A number always means a position. A text has to match exactly
 one subtask, ignoring case.`
 
-const subtaskNotFoundHint = "There is no such to-do or no such subtask on it: the to-do is in the trash, its list or its group is, or it belongs to a project you are not a member of. The subtasks of a to-do: minka todos subtasks list <todoId>"
+const subtaskNotFoundHint = "There is no such to-do or no such subtask on it: the to-do is in the trash, its list or its group is, or it belongs to an area you are not a member of. The subtasks of a to-do: minka todos subtasks list <todoId>"
 
 func (a *app) newSubtasksCmd() *cobra.Command {
 	return group("subtasks", "List, add, change, tick off, move and remove the subtasks of a to-do",
@@ -70,7 +70,7 @@ func (a *app) newSubtasksCreateCmd() *cobra.Command {
 		Short: "Add a subtask at the end of a to-do",
 		Long: `Adds a subtask at the end of a to-do. A subtask is one line of at most 500
 characters; give - as the text to read it from stdin. --assignee names one
-member of the project, who is told and follows the to-do. ` + personHelp + `
+member of the area, who is told and follows the to-do. ` + personHelp + `
 --due is a day, as YYYY-MM-DD.
 
 A to-do of a list in the archive takes no subtask: exit 9 (validation) with
@@ -89,12 +89,12 @@ todoListArchived.`,
 			}
 			input := api.CreateSubtaskInput{Title: text, DueOn: due}
 			if assignee != "" {
-				people := newProjectPeople(a, s, func() (string, error) {
+				people := newAreaPeople(a, s, func() (string, error) {
 					todo, err := s.client.Todo(a.ctx, args[0])
 					if err != nil {
 						return "", todoRefusal(s, err, todoHints{})
 					}
-					return todo.Value.ProjectID, nil
+					return todo.Value.AreaID, nil
 				})
 				ids, err := people.resolve([]string{assignee})
 				if err != nil {
@@ -167,7 +167,7 @@ stays as it is. --assignee "" and --due "" take the assignee or the day off.
 				return err
 			}
 			if input.AssigneeID != nil && *input.AssigneeID != "" {
-				people := newProjectPeople(a, s, func() (string, error) { return todo.ProjectID, nil })
+				people := newAreaPeople(a, s, func() (string, error) { return todo.AreaID, nil })
 				ids, err := people.resolve([]string{*input.AssigneeID})
 				if err != nil {
 					return err

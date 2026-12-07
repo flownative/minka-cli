@@ -40,7 +40,7 @@ type Notification struct {
 	Summary   string              `json:"summary"` // one line of plain text, in the person's language
 	Subject   NotificationSubject `json:"subject"`
 	Card      *NotificationCard   `json:"card"` // nil for anything but a card on a board
-	Project   *ProjectReference   `json:"project"`
+	Area      *AreaReference      `json:"area"`
 }
 
 // OccasionConventionsChanged is the occasion of a new version of how the team
@@ -123,7 +123,7 @@ type UnreadCount struct {
 type OneNotification struct {
 	ID            string `json:"id"`
 	Title         string `json:"title"` // plain text, the push's own sentence
-	Body          string `json:"body"`  // the project, empty for a private conversation
+	Body          string `json:"body"`  // the area, empty for a private conversation
 	AppURL        string `json:"appUrl"`
 	CreatedAt     string `json:"createdAt"`
 	Read          bool   `json:"read"`

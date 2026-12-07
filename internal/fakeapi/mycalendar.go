@@ -9,22 +9,22 @@ import (
 
 // datedItem is a to-do, a card or a step due on a day, as a span lists it
 // beside the events. Steps stand only on "My calendar", which also names the
-// project.
+// area.
 type datedItem struct {
-	id, kind, projectID, toolID string
-	cardID                      string // the card of a step, empty for the others
-	title, dueOn, placeTitle    string // the place is the list of a to-do, the board of a card, the card of a step
-	appURL                      string // a step opens its card
-	project                     *Project
+	id, kind, areaID, toolID string
+	cardID                   string // the card of a step, empty for the others
+	title, dueOn, placeTitle string // the place is the list of a to-do, the board of a card, the card of a step
+	appURL                   string // a step opens its card
+	area                     *Area
 }
 
 func (item datedItem) resource() map[string]any {
 	resource := map[string]any{
-		"id": item.id, "kind": item.kind, "projectId": item.projectID, "toolId": item.toolID, "cardId": nullable(item.cardID),
+		"id": item.id, "kind": item.kind, "areaId": item.areaID, "toolId": item.toolID, "cardId": nullable(item.cardID),
 		"title": item.title, "dueOn": item.dueOn, "placeTitle": item.placeTitle, "appUrl": item.appURL,
 	}
-	if item.project != nil {
-		resource["project"] = map[string]any{"id": item.project.ID, "name": item.project.Name}
+	if item.area != nil {
+		resource["area"] = map[string]any{"id": item.area.ID, "name": item.area.Name}
 	}
 	return resource
 }
@@ -60,15 +60,15 @@ func dueIn(dueOn *string, from, to string) bool {
 	return dueOn != nil && *dueOn >= from && *dueOn <= to
 }
 
-// datedItemsOfProject are the open to-dos and cards of a project due between
+// datedItemsOfArea are the open to-dos and cards of an area due between
 // two days, whoever they belong to, as a calendar of it shows them. What is
 // done, in the trash, in the archive, or in a list, group or column that is
 // not in use is left out, and so is a to-do of a list hidden from a client.
-// Whether the project is archived does not matter: a span is read there too.
-func (s *Server) datedItemsOfProject(projectID, from, to string, person *Person) []datedItem {
+// Whether the area is archived does not matter: a span is read there too.
+func (s *Server) datedItemsOfArea(areaID, from, to string, person *Person) []datedItem {
 	var items []datedItem
 	for _, tool := range s.readableTodosTools() {
-		if tool.ProjectID != projectID {
+		if tool.AreaID != areaID {
 			continue
 		}
 		for _, list := range tool.Lists {
@@ -83,7 +83,7 @@ func (s *Server) datedItemsOfProject(projectID, from, to string, person *Person)
 		}
 	}
 	for _, board := range s.Boards {
-		if board.ProjectID != projectID {
+		if board.AreaID != areaID {
 			continue
 		}
 		for _, column := range board.Columns {
@@ -98,23 +98,23 @@ func (s *Server) datedItemsOfProject(projectID, from, to string, person *Person)
 	return items
 }
 
-func (s *Server) datedTodo(tool *TodosTool, list *TodoList, todo *Todo, project *Project) datedItem {
+func (s *Server) datedTodo(tool *TodosTool, list *TodoList, todo *Todo, area *Area) datedItem {
 	return datedItem{
-		id: todo.ID, kind: "todo", projectID: tool.ProjectID, toolID: tool.ID, title: todo.Title, dueOn: *todo.DueOn,
-		placeTitle: list.Title, appURL: s.todoURL(tool, todo), project: project,
+		id: todo.ID, kind: "todo", areaID: tool.AreaID, toolID: tool.ID, title: todo.Title, dueOn: *todo.DueOn,
+		placeTitle: list.Title, appURL: s.todoURL(tool, todo), area: area,
 	}
 }
 
-func (s *Server) datedCard(board *Board, card *Card, project *Project) datedItem {
+func (s *Server) datedCard(board *Board, card *Card, area *Area) datedItem {
 	return datedItem{
-		id: card.ID, kind: "card", projectID: board.ProjectID, toolID: board.ID, title: card.Title, dueOn: *card.DueOn,
-		placeTitle: board.Title, appURL: s.cardURL(board, card), project: project,
+		id: card.ID, kind: "card", areaID: board.AreaID, toolID: board.ID, title: card.Title, dueOn: *card.DueOn,
+		placeTitle: board.Title, appURL: s.cardURL(board, card), area: area,
 	}
 }
 
 // myEvents is "My calendar" between two days of the reader: the events they
 // take part in and the open to-dos, cards and steps assigned to them that are
-// due, across the projects they are a member of and that are not archived.
+// due, across the areas they are a member of and that are not archived.
 // What a calendar chose to show does not matter here.
 func (s *Server) myEvents(w http.ResponseWriter, r *http.Request, person *Person) {
 	from, to, ok := readSpan(w, r)
@@ -130,7 +130,7 @@ func (s *Server) myEvents(w http.ResponseWriter, r *http.Request, person *Person
 	}
 	var listed []inSpan
 	for _, tool := range s.Calendars {
-		if project := s.visibleProject(tool.ProjectID, person); project == nil || project.Archived || s.visibleCalendar(tool.ID, person) == nil {
+		if area := s.visibleArea(tool.AreaID, person); area == nil || area.Archived || s.visibleCalendar(tool.ID, person) == nil {
 			continue
 		}
 		for _, event := range tool.Events {
@@ -154,7 +154,7 @@ func (s *Server) myEvents(w http.ResponseWriter, r *http.Request, person *Person
 	for _, one := range listed {
 		line := s.eventLineResource(one.tool, one.event, one.occurrences)
 		line["toolId"] = one.tool.ID
-		line["project"] = s.projectReference(one.tool.ProjectID)
+		line["area"] = s.areaReference(one.tool.AreaID)
 		events = append(events, line)
 	}
 
@@ -171,8 +171,8 @@ func (s *Server) myEvents(w http.ResponseWriter, r *http.Request, person *Person
 func (s *Server) myDatedItems(from, to string, person *Person) []datedItem {
 	var items []datedItem
 	for _, tool := range s.readableTodosTools() {
-		project := s.visibleProject(tool.ProjectID, person)
-		if project == nil || project.Archived {
+		area := s.visibleArea(tool.AreaID, person)
+		if area == nil || area.Archived {
 			continue
 		}
 		for _, list := range tool.Lists {
@@ -181,14 +181,14 @@ func (s *Server) myDatedItems(from, to string, person *Person) []datedItem {
 			}
 			for _, todo := range countedTodos(list) {
 				if todo.CompletedAt == nil && slices.Contains(todo.AssigneeIDs, person.ID) && dueIn(todo.DueOn, from, to) {
-					items = append(items, s.datedTodo(tool, list, todo, project))
+					items = append(items, s.datedTodo(tool, list, todo, area))
 				}
 			}
 		}
 	}
 	for _, board := range s.Boards {
-		project := s.visibleProject(board.ProjectID, person)
-		if project == nil || project.Archived {
+		area := s.visibleArea(board.AreaID, person)
+		if area == nil || area.Archived {
 			continue
 		}
 		for _, column := range board.Columns {
@@ -198,13 +198,13 @@ func (s *Server) myDatedItems(from, to string, person *Person) []datedItem {
 					continue
 				}
 				if slices.Contains(card.AssigneeIDs, person.ID) && dueIn(card.DueOn, from, to) {
-					items = append(items, s.datedCard(board, card, project))
+					items = append(items, s.datedCard(board, card, area))
 				}
 				for _, step := range card.Steps {
 					if !step.Completed && slices.Contains(step.AssigneeIDs, person.ID) && dueIn(step.DueOn, from, to) {
 						items = append(items, datedItem{
-							id: step.ID, kind: "step", projectID: board.ProjectID, toolID: board.ID, cardID: card.ID, title: step.Title,
-							dueOn: *step.DueOn, placeTitle: card.Title, appURL: s.cardURL(board, card), project: project,
+							id: step.ID, kind: "step", areaID: board.AreaID, toolID: board.ID, cardID: card.ID, title: step.Title,
+							dueOn: *step.DueOn, placeTitle: card.Title, appURL: s.cardURL(board, card), area: area,
 						})
 					}
 				}

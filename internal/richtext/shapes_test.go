@@ -6,9 +6,9 @@ import (
 	"github.com/flownative/minka-cli/internal/markdown"
 )
 
-const servedTileReference = `<minka-ref kind="document" id="01a0" title="Setup" href="https://minka.example/projects/p/files/t/01a0"></minka-ref>`
+const servedTileReference = `<minka-ref kind="document" id="01a0" title="Setup" href="https://minka.example/areas/p/files/t/01a0"></minka-ref>`
 
-const tileAddress = "https://minka.example/projects/p/files/t/01a0"
+const tileAddress = "https://minka.example/areas/p/files/t/01a0"
 
 // Each shape of a document as Minka serves it, read in the convention the
 // markdown package writes it back from.

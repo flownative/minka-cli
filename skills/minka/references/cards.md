@@ -1,17 +1,17 @@
-# Projects, boards and cards
+# Areas, boards and cards
 
 ## Commands
 
 ```bash
-minka projects create --name "Name" [--description - < about.txt] [--category <name>] --json
-minka projects edit <projectId> [--name "New name"] [--description - < about.txt] --json
-minka people add <projectId> <personId> --json
-minka people remove <projectId> <person> --json
-minka tools list <projectId> --json
-minka tools add <projectId> --type <type> --title "Title" --json
-minka tools rename <projectId> <toolId> --title "New" --json
-minka tools move <projectId> <toolId> [--after <toolId> | --before <toolId>] --json
-minka tools trash <projectId> <toolId> --json
+minka areas create --name "Name" [--description - < about.txt] [--category <name>] --json
+minka areas edit <areaId> [--name "New name"] [--description - < about.txt] --json
+minka people add <areaId> <personId> --json
+minka people remove <areaId> <person> --json
+minka tools list <areaId> --json
+minka tools add <areaId> --type <type> --title "Title" --json
+minka tools rename <areaId> <toolId> --title "New" --json
+minka tools move <areaId> <toolId> [--after <toolId> | --before <toolId>] --json
+minka tools trash <areaId> <toolId> --json
 minka boards archive <boardId> [--before <cardId>] [--limit <n>] [--all] --json
 minka cards archive <cardId> --json
 minka cards unarchive <cardId> --json
@@ -22,7 +22,7 @@ minka columns edit <column> [--board <boardId>] [--title "New"] [--color <colour
 minka columns move <column> --board <boardId> (--first | --after <column> | --before <column>) --json
 minka columns delete <column> [--board <boardId>] --json
 minka columns on-hold <column> [--board <boardId>] [--off] --json
-minka trash list <projectId> --json
+minka trash list <areaId> --json
 minka cards subscribe <cardId> <person> --json
 minka cards unsubscribe <cardId> <person> --json
 ```
@@ -30,9 +30,9 @@ minka cards unsubscribe <cardId> <person> --json
 ## Your own cards
 
 - `cards mine` lists the cards the account of the token is assigned to, across
-  every project it is a member of, as a bare array of the same cards
-  `cards show` gives. Each carries `project {id, name}` and `board {id, title}`
-  besides `projectId` and `boardId`.
+  every area it is a member of, as a bare array of the same cards
+  `cards show` gives. Each carries `area {id, name}` and `board {id, title}`
+  besides `areaId` and `boardId`.
 - `--board <boardId>` keeps the cards of one board, `--column <column>` those
   of one column, each by itself; an ID that matches nothing lists none. The
   column is its ID, or its type or title together with `--board`, looked up on
@@ -41,29 +41,29 @@ minka cards unsubscribe <cardId> <person> --json
   <boardId>` names the card Minka releases to you next: in the columns with
   the role `ready` from left to right, each from the bottom, the first of
   yours that is not on hold; `data` null when nothing is released for you,
-  always so in an archived project. A board in the trash is exit 2.
+  always so in an archived area. A board in the trash is exit 2.
   The bottom card is usually the one that has waited longest. Exit 2 with a
   message that the host does not name the next card means the Minka is too
   old; then read the board yourself.
   Exit 7 with a hint to list without the filters means this Minka cannot say
   where its cards stand: then read a card with `cards show` before taking it.
 - Cards in Done, cards completed in another column, cards in the trash, cards
-  in the archive of their board, cards of an archived project and cards of a
-  project that was left are not among them, so the list is what is still to
+  in the archive of their board, cards of an archived area and cards of an
+  area that was left are not among them, so the list is what is still to
   do. A card that is not in the list is therefore not necessarily done: it may
   have been archived.
-- The order is the order of the page: projects by name, then by `dueOn` with
+- The order is the order of the page: areas by name, then by `dueOn` with
   the overdue ones first and the ones without a date last.
 - It is the cheapest way to answer "what am I on?": one request instead of a
-  board per project.
+  board per area.
 - `cards delete` puts a card in the trash and `cards restore <cardId>` takes it
   back out, on top of the column it hung in. Only a card that is in the trash
   can be restored: a second restore, a card that was never trashed and a card
-  whose board or project is in the trash all exit 2.
+  whose board or area is in the trash all exit 2.
 - A card in the archive of its board goes into the trash from there, and a
   restore puts it back on the board, not into the archive: the restored card
   says `archived: false`.
-- `trash list <projectId>` says what was taken out of a project, the newest
+- `trash list <areaId>` says what was taken out of an area, the newest
   first and at most 200 (a `notice` says when there are more). Every entry is
   `{kind, id, title, toolType, board, column, trashedAt, trashedBy,
   restorable, blockedBy, appUrl}`.
@@ -81,53 +81,53 @@ minka cards unsubscribe <cardId> <person> --json
   `folder` or `archivedFolder` — the last one lies in an archive, not in the
   trash. A draft and everything else come back in the web only.
 
-## Projects
+## Areas
 
-- `projects list` gives the projects in use as `{id, name, description,
+- `areas list` gives the areas in use as `{id, name, description,
   status, appUrl}`; `status` is `active` or `archived`. `--archived` lists the
   archived ones instead.
-- An archived project stays readable under every address: boards, cards,
-  chats, people, trash. Every write into it exits 9 with `projectArchived`;
+- An archived area stays readable under every address: boards, cards,
+  chats, people, trash. Every write into it exits 9 with `areaArchived`;
   only `chats mark-read` still works. Somebody who is no member gets exit 2 as
   ever and does not learn that it is archived.
 - `messages create` is refused like every other write, also with a
-  `--client-message-id` that was sent before the project was archived.
-- A host whose Minka does not know archived projects yet makes `projects list
-  --archived` exit 7 rather than list projects in use as archived.
-- `projects edit <projectId>` renames a project (`--name`) or changes its
+  `--client-message-id` that was sent before the area was archived.
+- A host whose Minka does not know archived areas yet makes `areas list
+  --archived` exit 7 rather than list areas in use as archived.
+- `areas edit <areaId>` renames an area (`--name`) or changes its
   description (`--description`, `-` for stdin, `""` to clear it); at least one
   of the two, or exit 1 before any request. What is not given stays, even if
   somebody changed it meanwhile. The description is plain text: no Markdown is
-  converted, no mention or reference is made. The answer is the project as
-  `projects list` gives it. An empty name exits 9 with `projectNameMissing`;
-  `projectNameTooLong` (200 characters), `projectNameHasControlCharacters` and
-  `projectDescriptionTooLong` (2000) are the other refusals. Only the team may
-  edit: a client of the project gets exit 2 like an outsider. A host whose
+  converted, no mention or reference is made. The answer is the area as
+  `areas list` gives it. An empty name exits 9 with `areaNameMissing`;
+  `areaNameTooLong` (200 characters), `areaNameHasControlCharacters` and
+  `areaDescriptionTooLong` (2000) are the other refusals. Only the team may
+  edit: a client of the area gets exit 2 like an outsider. A host whose
   Minka is too old for the command also exits 2, with a hint that says so.
-  Rename a project only when you were asked to.
-- `projects create --name <name>` starts a project; `--description` and
+  Rename an area only when you were asked to.
+- `areas create --name <name>` starts an area; `--description` and
   `--category` (a name of the organization's list, any case) are optional. You
   are its first member, and an agent brings the person it acts for along. It
   has no tools yet. A client of the organization gets exit 4 with
   `organizationTeamOnly`, an unknown category exit 9 with
-  `projectCategoryUnknown`: the categories are kept on the web, and those your
-  projects are filed under show in `projects list`. `projects list` carries
-  `category`, null for none and always null for a client. Start a project only when you were asked to.
+  `areaCategoryUnknown`: the categories are kept on the web, and those your
+  areas are filed under show in `areas list`. `areas list` carries
+  `category`, null for none and always null for a client. Start an area only when you were asked to.
 
-## Members and tools of a project
+## Members and tools of an area
 
-- `people add <projectId> <personId>` adds somebody of the organization;
+- `people add <areaId> <personId>` adds somebody of the organization;
   somebody in already succeeds and the summary says so. Exit 9 with
-  `personNotAnOrganizationMember`, `principalNotAProjectMember` (add the
-  agent's human first), `agentRetired`, `projectWithoutClientAccess` or
-  `projectArchived`.
-- `people remove <projectId> <person>` takes somebody out, given by ID, e-mail
-  address or name as for `cards assign`, or with `me` leaves the project. Taking out a human takes out their agents too. The last
-  human of the team stays: exit 9 with `lastProjectMember`, and the hint names
-  the `people add` for this project. Taking out somebody
-  else is the team's, and is refused in an archived project.
-- `tools list <projectId>` lists every tool of every type in the order of the
-  project page: `position` from 1, `type`, `id`, `title`. The types are
+  `personNotAnOrganizationMember`, `principalNotAnAreaMember` (add the
+  agent's human first), `agentRetired`, `areaWithoutClientAccess` or
+  `areaArchived`.
+- `people remove <areaId> <person>` takes somebody out, given by ID, e-mail
+  address or name as for `cards assign`, or with `me` leaves the area. Taking out a human takes out their agents too. The last
+  human of the team stays: exit 9 with `lastAreaMember`, and the hint names
+  the `people add` for this area. Taking out somebody
+  else is the team's, and is refused in an archived area.
+- `tools list <areaId>` lists every tool of every type in the order of the
+  area page: `position` from 1, `type`, `id`, `title`. The types are
   `board`, `chat`, `posts`, `todos`, `checkins`, `files`, `forwards`,
   `calendar` and `decisions`.
 - `tools add` takes `--type` and `--title`, both required; the type is sent as
@@ -135,12 +135,12 @@ minka cards unsubscribe <cardId> <person> --json
   `toolTypeUnknown`; its message names the types it takes. The new tool goes
   at the end.
 - `tools move` puts the tool `--after` or `--before` another tool of the
-  project, or with neither in front; not both. The answer has the new
+  area, or with neither in front; not both. The answer has the new
   `position`.
 - `tools trash` puts the tool with all it holds into the trash; `trash list`
   shows it as kind `tool`. Only the web brings it back, so trash a tool only
   when you were asked to.
-- Only the team adds people and changes tools: a client of the project gets
+- Only the team adds people and changes tools: a client of the area gets
   exit 2 like an outsider, and can only take themselves out.
 
 ## Boards
@@ -161,7 +161,7 @@ minka cards unsubscribe <cardId> <person> --json
   the `id`, which stays when a board changes its prefix.
 - Exit 2 for a short identifier means that no card you can see goes by it: it
   does not exist, its board shows no short identifiers, the card is in the
-  trash or in a project you are not in, or two of your organizations use the
+  trash or in an area you are not in, or two of your organizations use the
   prefix. `cards restore` therefore needs the `id`, which `trash list` gives.
 - Column types: `triage` (landing zone for new cards), `column` (working
   columns), `not_now`, `done`.
@@ -213,15 +213,15 @@ minka cards unsubscribe <cardId> <person> --json
   column first without a word next to a system column or itself. Triage, Not
   now and Done exit 9 with `systemColumnCannotMove`.
 - `columns delete <column>` puts a working column into the trash of its
-  project, and its cards go with it: the cards standing in it cannot be read,
+  area, and its cards go with it: the cards standing in it cannot be read,
   moved or restored until the column is back, and only the web brings it back.
   A card of the column in the archive of the board stays readable. `trash list`
   names it with `kind` `column`. Triage, Not now and Done exit 9 with
   `systemColumnCannotBeRemoved`; deleting again exits 2.
 - Without `--board`, `<column>` has to be its ID; with it, a type or a title
-  works as well. Only the team changes columns: a client of the project gets
-  exit 2 like an outsider, whatever the write. An archived project exits 9
-  with `projectArchived`, a write that would change nothing included.
+  works as well. Only the team changes columns: a client of the area gets
+  exit 2 like an outsider, whatever the write. An archived area exits 9
+  with `areaArchived`, a write that would change nothing included.
 
 ## Cards on hold
 
@@ -261,7 +261,7 @@ minka cards unsubscribe <cardId> <person> --json
 - `cards archive <cardId>` puts a card away, `cards unarchive <cardId>` brings
   it back. Putting away a card that lies in the archive exits 9 with
   `cardArchived`, bringing back one that stands on its board exits 9 with
-  `cardNotArchived`, and an archived project exits 9 with `projectArchived`
+  `cardNotArchived`, and an archived area exits 9 with `areaArchived`
   before either. A card in the **trash** exits 2 (`not_found`) on both, and
   comes back with `cards restore` instead — the trash is not the archive.
 - A card brought back lands at the top of the column it was taken from, or in
@@ -277,7 +277,7 @@ minka cards unsubscribe <cardId> <person> --json
 
 - `boards archive <boardId> [--before <cardId>] [--limit <n>] [--all]` lists the
   cards a board has put away, the one put away last first. Each carries `id`,
-  `projectId`, `shortId`, `title`, `archivedAt`, `archivedBy`, `appUrl` and
+  `areaId`, `shortId`, `title`, `archivedAt`, `archivedBy`, `appUrl` and
   `shortUrl` — and nothing else: the card itself is read with
   `cards show <cardId>`.
 - A page holds 50 cards by default and **at most 100**. A larger `--limit` is
@@ -324,31 +324,31 @@ minka cards unsubscribe <cardId> <person> --json
   in the order they were assigned.
 - `<person>` is an ID, `me`, an e-mail address or a name (case-insensitive,
   it has to match one person; two people with that name give exit 8).
-- Only members of the card's project can be assigned; `minka people list
-  <projectId>` shows them. A UUID of somebody else gives exit 9 with
-  `meta.apiCode` `personNotAProjectMember`.
+- Only members of the card's area can be assigned; `minka people list
+  <areaId>` shows them. A UUID of somebody else gives exit 9 with
+  `meta.apiCode` `personNotAnAreaMember`.
 - Assigning somebody who is assigned already succeeds, and the summary says
   so. Taking off somebody who is not assigned succeeds as well, and people who
-  left the project can still be taken off.
+  left the area can still be taken off.
 - `cards create --assignee <person>` (repeatable) looks the people up first
   and creates the card together with them in one request. Somebody outside
-  the project leaves no card behind (exit 9, `personNotAProjectMember`).
+  the area leaves no card behind (exit 9, `personNotAnAreaMember`).
 - `cards create --label <label>` (repeatable) gives the card labels of its
-  board or project, by ID or name; see [Labels](labels.md).
+  board or area, by ID or name; see [Labels](labels.md).
 - New cards go to the top of their column.
 - A card read by itself carries `subscribers` as `{id, name}`, sorted by
   name: the people it notifies about comments, its due date and completion.
   Minka subscribes people by itself when they create a card, are assigned or
   comment. `cards subscribe <cardId> <person>` adds somebody, `cards
   unsubscribe` takes somebody off and keeps Minka from adding them again.
-  Both succeed when nothing changes; only project members can be named
-  (`personNotAProjectMember`, exit 9).
+  Both succeed when nothing changes; only area members can be named
+  (`personNotAnAreaMember`, exit 9).
 
 ## Steps
 
 - A card read by itself carries `steps` as `{id, title, completed, assignees,
   dueOn}` in the order it shows them; `assignees` in the order they were put
-  on, somebody who left the project included, `dueOn` as `YYYY-MM-DD` or null. The board carries only `stepCount` and
+  on, somebody who left the area included, `dueOn` as `YYYY-MM-DD` or null. The board carries only `stepCount` and
   `completedStepCount` per card; read the card for the steps themselves.
 - `<step>` is a step ID, its position starting at 1, or its text
   (case-insensitive; a number always means a position; a text on two steps
@@ -363,9 +363,9 @@ minka cards unsubscribe <cardId> <person> --json
   `cards steps create`; `--title ""` exits 9 with `stepMissing`. `--assignee` (repeatable) is the WHOLE set: whoever
   is on the step and not named again is taken off; `--no-assignees` takes
   everybody off. `--due YYYY-MM-DD`, `--due ""` takes the day off. A person is
-  an ID, `me`, an e-mail address or a name. Only a member of the project who
+  an ID, `me`, an e-mail address or a name. Only a member of the area who
   sees the board can be on a step: anybody else refuses the whole write with
-  `personNotAProjectMember` (exit 9), and nothing is written, the text
+  `personNotAnAreaMember` (exit 9), and nothing is written, the text
   neither. A day that is no
   day is `stepDueDateNotADate`, a card in the archive `cardArchived` (exit 9).
   A Minka without the people and the day of a step answers
@@ -388,7 +388,7 @@ minka cards unsubscribe <cardId> <person> --json
 - A step is words or another card. `cards steps create <cardId> --card
   <child>` attaches a card, named by its ID, its short identifier (`MNK-1A`
   or `#MNK-1A`) or its address on this host; the text and `--card` exclude
-  each other. The child can be on any board of any project you see, also in
+  each other. The child can be on any board of any area you see, also in
   the archive, and a step of several cards. It is a step of the same card at
   most once: attaching it again succeeds (the summary says it was a step
   already) without a second step. The card itself is `stepCardIsThisCard`, a
@@ -396,7 +396,7 @@ minka cards unsubscribe <cardId> <person> --json
 - A card step has no title, tick, due day or people of its own: its card
   carries them. Its `title` is the card's, `completed` says the card is in
   Done, `assignees` is `[]`, `dueOn` null, and `card` is `{kind, id, shortId,
-  title, projectId, boardId, column, columnColor, assignees, appUrl}` (no
+  title, areaId, boardId, column, columnColor, assignees, appUrl}` (no
   `shortUrl`; build it as `https://<host>/go/card/<shortId>`). A step in words
   has `card: null`. `cards steps edit`, `complete` and `reopen` on a card step
   are refused with `stepIsACard` (exit 9): change the card itself, and move it
@@ -421,14 +421,14 @@ minka cards unsubscribe <cardId> <person> --json
 - `cards steps create <cardId> --todo <todoId>` attaches a to-do, named by
   its ID alone (a to-do has no short identifier). A step is a text, a card or
   a to-do: `--todo` beside a text or beside `--card` is a usage error (exit
-  1), and nothing is sent. The to-do can be of any project you see it in,
+  1), and nothing is sent. The to-do can be of any area you see it in,
   also in an archived list, done or open, and a step of several cards. It is
   a step of the same card at most once: attaching it again succeeds (the
   summary says it was a step already) without a second step. A to-do you
   cannot see or one in the trash is `stepTodoUnknown` (exit 9).
 - A to-do step has no title, tick, due day or people of its own. Its `title`
   is the to-do's, `completed` says the to-do is done, `assignees` is `[]`,
-  `dueOn` null, `card` null, and `todo` is `{kind, id, title, projectId,
+  `dueOn` null, `card` null, and `todo` is `{kind, id, title, areaId,
   toolId, listId, completed, appUrl}`. Every other step has `todo: null`.
 - **Tick the to-do, not the step:** `minka todos complete <todoId>` (or
   `reopen`), and the step follows by itself. `cards steps edit`, `complete`

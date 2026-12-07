@@ -7,7 +7,7 @@ instance. Until then the status says it is checked against the fake only.
 
 | Instance | Account | Writing allowed |
 |---|---|---|
-| `dev.minka.flownative.com` | agent account "Claude", acts for Robert | anywhere in the project "Flownative HQ", and privately to Shaun |
+| `dev.minka.flownative.com` | agent account "Claude", acts for Robert | anywhere in the area "Flownative HQ", and privately to Shaun |
 | `minka.localbeach.net` | smoke account Bruno | only the board "API-3 Abnahme" and the chat "Chat1 Abnahme" in "Test-Projekt" |
 
 The chat "Sommerfest" on the local instance is Robert's demo and stays
@@ -22,8 +22,8 @@ real container, and the status names every such request.
 The default host is the test instance; the local one needs
 `--host https://minka.localbeach.net`.
 
-Anything beyond that — writing to another person, creating something in a
-project of others — is a decision of Robert or Shaun, not of the coordinator.
+Anything beyond that — writing to another person, creating something in an
+area of others — is a decision of Robert or Shaun, not of the coordinator.
 
 ## Procedure
 

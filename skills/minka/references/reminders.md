@@ -1,7 +1,7 @@
 # Reminders
 
 A **reminder** is Minka's "Remind me": a note to yourself that an item, a
-comment or a line of a project chat comes back at a moment. It is yours alone;
+comment or a line of an area chat comes back at a moment. It is yours alone;
 nobody else sees it, and your principal does not see yours. Not to be confused
 with `checkins reminders`, the check-ins you were asked.
 
@@ -15,7 +15,7 @@ minka reminders delete <kind> <item> [--outcome done|dismissed] --json
   that is there, due or not. `<kind>` says what `<item>` names: `card`,
   `post`, `todo`, `todoList`, `document`, `upload`, `question`, `answer`,
   `event` or `forward` for the item by its ID, `comment` for a comment by its
-  own ID, `chatMessage` for a line of a project chat by its own ID. A card
+  own ID, `chatMessage` for a line of an area chat by its own ID. A card
   may be named by its short identifier: `reminders set card MNK-1A --preset
   tomorrow`. The kind is taken in any case; a word that is no kind is exit 1
   before anything is sent.
@@ -40,8 +40,8 @@ minka reminders delete <kind> <item> [--outcome done|dismissed] --json
   `--outcome done` ticks it off, without it (or `dismissed`) it is waved away;
   both take it away alike. No reminder of that ID is exit 2; `reminders list`
   shows yours.
-- A reminder is not a write into the project: it works in an archived
-  project as well.
+- A reminder is not a write into the area: it works in an archived
+  area as well.
 
 ## Codes of this part
 

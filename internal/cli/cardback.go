@@ -23,11 +23,11 @@ const (
 // cardBackNotFoundHint says why the back of a card answers 404. Minka keeps
 // the whole back for the team, so a client meets a card it sees the front of
 // as missing here.
-const cardBackNotFoundHint = "There is no such card, or its back is not yours to see: the back of a card, its notes and its attachments, is the team's alone, and a client of the project gets this answer for a card whose front it sees. A card in the trash has no back to read."
+const cardBackNotFoundHint = "There is no such card, or its back is not yours to see: the back of a card, its notes and its attachments, is the team's alone, and a client of the area gets this answer for a card whose front it sees. A card in the trash has no back to read."
 
 // cardBackFileNotFoundHint adds the file itself and an older Minka, which has
 // no address for the files of a back at all.
-const cardBackFileNotFoundHint = "There is no such attachment on the back of this card, or the card or its back is not yours to see: the back is the team's alone, and a client of the project gets this answer. List what is there with minka cards notes attachments list <cardId>. A Minka older than the files on the back of a card (not in a release yet) answers this for every attachment."
+const cardBackFileNotFoundHint = "There is no such attachment on the back of this card, or the card or its back is not yours to see: the back is the team's alone, and a client of the area gets this answer. List what is there with minka cards notes attachments list <cardId>. A Minka older than the files on the back of a card (not in a release yet) answers this for every attachment."
 
 // cardBackHelp is the rule for the back of a card, said in the help of the
 // group so that whoever writes the back meets it where the commands are.
@@ -54,7 +54,7 @@ Research, concepts and screenshots go on the back as attachments, not into
 files on one machine. Name each attachment in the notes with one line of what
 it holds, so that whoever reads the back knows what to open.
 
-The back is the team's alone: a client of the project gets exit 2
+The back is the team's alone: a client of the area gets exit 2
 (not_found) for the notes and the attachments of a card whose front it sees.`
 
 func (a *app) newCardsNotesAttachmentsCmd() *cobra.Command {
@@ -116,7 +116,7 @@ already, the file becomes that attachment's next version: it keeps its ID and
 its address, and the earlier version is kept by Minka but no longer listed or
 served. Writing notifies nobody.
 
-Minka takes it in two requests: the file is stored in the project of the card
+Minka takes it in two requests: the file is stored in the area of the card
 first, and then put on the back. Given a file, the command does both. It reads
 the card and its back before the file travels, so a card that is not there,
 whose back is not yours, or that lies in the archive costs no transfer. A step
@@ -127,7 +127,7 @@ over the stored file under "data". Where the card was the reason, give --blob
 <blobId> with its id in place of the file to try again without sending it
 anew; where something took the upload in the meantime (uploadNotAttachable),
 run the command again, which stores the file anew. --blob also takes a file
-stored earlier in the project of the card with "uploads create --project". It
+stored earlier in the area of the card with "uploads create --area". It
 has to be one you stored and that nothing holds yet, or Minka refuses it with
 uploadNotAttachable.
 
@@ -184,7 +184,7 @@ uploadNotAttachable.
 				if err != nil {
 					return cardBackRefusal(s, err, cardBackNotFoundHint)
 				}
-				// A client of the project reads the front of the card and not
+				// A client of the area reads the front of the card and not
 				// its back; the back tells, before the file travels, and
 				// before the archive, as Minka asks.
 				if _, err := s.client.CardBackFiles(a.ctx, cardID); err != nil {
@@ -200,7 +200,7 @@ uploadNotAttachable.
 						Hint:    cardBackArchivedHint,
 					}
 				}
-				uploaded, err := s.client.UploadToProject(a.ctx, card.Value.ProjectID, file.filename, file.mediaType, file.content, file.size)
+				uploaded, err := s.client.UploadToArea(a.ctx, card.Value.AreaID, file.filename, file.mediaType, file.content, file.size)
 				if err != nil {
 					return storeRefusal(s, err)
 				}
@@ -623,9 +623,9 @@ func attachRefusal(s *session, err error, blobID string, stored *api.Result[api.
 	e := cardBackRefusal(s, err, cardBackNotFoundHint)
 	switch {
 	case e.APICode == apiCodeUploadNotAttachable && stored != nil:
-		e.Hint = "The file was stored in this same run as yours and in the project of the card, so something took it in the meantime, and a file goes into one place only. Running the command again stores the file anew."
+		e.Hint = "The file was stored in this same run as yours and in the area of the card, so something took it in the meantime, and a file goes into one place only. Running the command again stores the file anew."
 	case e.APICode == apiCodeUploadNotAttachable:
-		e.Hint = "The upload has to be one you stored in the project of this card, and nothing may hold it yet: no text, no upload of Docs & Files, no other back. Minka tells no cause apart, and one swept after standing in nothing for seven days or more reads the same. Give the file itself in place of --blob to store it anew."
+		e.Hint = "The upload has to be one you stored in the area of this card, and nothing may hold it yet: no text, no upload of Docs & Files, no other back. Minka tells no cause apart, and one swept after standing in nothing for seven days or more reads the same. Give the file itself in place of --blob to store it anew."
 	}
 	if stored == nil {
 		return e

@@ -29,7 +29,7 @@ func planReplacedByAnUpload(t *testing.T) (*testEnv, string) {
 	}
 
 	chapter.Trashed = true
-	file := &fakeapi.Upload{ID: pictureBlobID, Circle: f.Project.ID, Filename: "plan", ContentType: "application/octet-stream",
+	file := &fakeapi.Upload{ID: pictureBlobID, Circle: f.Area.ID, Filename: "plan", ContentType: "application/octet-stream",
 		Content: []byte("plan"), Size: 4, UploaderID: f.Bruno.ID}
 	e.server.Uploads = append(e.server.Uploads, file)
 	f.Files.Uploads = append(f.Files.Uploads, &fakeapi.FilesUpload{ID: otherToolsID, Title: "Plan", BlobID: file.ID, FolderID: f.Folder.ID,
@@ -91,7 +91,7 @@ func TestAChangeAfterAFailedRunIsStillSeen(t *testing.T) {
 	runOK(t, e, "docs", "export", f.Folder.ID, "--out", out)
 
 	// Another file in the same place, which is to be downloaded and is not.
-	newer := &fakeapi.Upload{ID: newToolsID, Circle: f.Project.ID, Filename: "Plan.PNG", ContentType: "image/png",
+	newer := &fakeapi.Upload{ID: newToolsID, Circle: f.Area.ID, Filename: "Plan.PNG", ContentType: "image/png",
 		Content: []byte("another picture"), Size: 15, UploaderID: f.Bruno.ID, StandsInAText: true, Swept: true}
 	e.server.Uploads = append(e.server.Uploads, newer)
 	b.tools.Edit(strings.Replace(b.tools.Body, b.picture.Handle(), newer.Handle(), 1))

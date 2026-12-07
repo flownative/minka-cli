@@ -159,7 +159,7 @@ entry and nobody else's; a Minka without entries per account names whoever
 coordinates the board, so the entry is shown as it came, never as yours. data
 is null where the board names none or the entry has expired.
 
-A client of the project cannot coordinate and is not shown an entry at all:
+A client of the area cannot coordinate and is not shown an entry at all:
 data is null then as well, and a notice says that the board does not show
 it.`,
 		Args: requireArgs("boardId"),
@@ -172,7 +172,7 @@ it.`,
 			if err != nil {
 				return s.fail(err)
 			}
-			// A board leaves the field out for a client of its project, which
+			// A board leaves the field out for a client of its area, which
 			// is not the same as naming no entry.
 			var fields map[string]json.RawMessage
 			_ = json.Unmarshal(board.Raw, &fields)
@@ -186,7 +186,7 @@ it.`,
 			switch {
 			case !named:
 				summary = board.Value.Title + " does not show you a coordinator"
-				notices = append(notices, "the board does not show you a coordinator, as for a client of its project, who cannot coordinate")
+				notices = append(notices, "the board does not show you a coordinator, as for a client of its area, who cannot coordinate")
 			case coordinator != nil:
 				// Named as it came, since a Minka without entries per account
 				// names whoever coordinates the board.

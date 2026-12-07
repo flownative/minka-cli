@@ -68,7 +68,7 @@ func (c *Client) MoveColumn(ctx context.Context, columnID string, input MoveColu
 	return request[Column](ctx, c, http.MethodPost, columnPath(columnID)+"/moves", input)
 }
 
-// DeleteColumn puts a working column into the trash of its project, its cards
+// DeleteColumn puts a working column into the trash of its area, its cards
 // with it.
 func (c *Client) DeleteColumn(ctx context.Context, columnID string) error {
 	_, err := request[struct{}](ctx, c, http.MethodDelete, columnPath(columnID), nil)

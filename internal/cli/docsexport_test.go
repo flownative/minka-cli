@@ -46,7 +46,7 @@ func newExportBook(t *testing.T) *exportBook {
 	book.IsBook = true
 	moment := f.DocumentInFolder.UpdatedAt
 
-	picture := &fakeapi.Upload{ID: pictureBlobID, Circle: f.Project.ID, Filename: "Plan.PNG", ContentType: "image/png",
+	picture := &fakeapi.Upload{ID: pictureBlobID, Circle: f.Area.ID, Filename: "Plan.PNG", ContentType: "image/png",
 		Content: onePixelPNG(), Size: len(onePixelPNG()), UploaderID: f.Bruno.ID, StandsInAText: true}
 	e.server.Uploads = append(e.server.Uploads, picture)
 
@@ -159,7 +159,7 @@ func TestABookIsExportedAsATreeOfFiles(t *testing.T) {
 	wantIndex := `---
 title: "Plans"
 id: "` + f.Folder.ID + `"
-appUrl: "` + e.server.URL + `/projects/` + f.Project.ID + `/files/` + f.Files.ID + `/folders/` + f.Folder.ID + `"
+appUrl: "` + e.server.URL + `/areas/` + f.Area.ID + `/files/` + f.Files.ID + `/folders/` + f.Folder.ID + `"
 kind: "book"
 order: "manual"
 book: "Plans"
@@ -186,7 +186,7 @@ bookId: "` + f.Folder.ID + `"
 	wantPage := `---
 title: "Tools"
 id: "` + toolsPageID + `"
-appUrl: "` + e.server.URL + `/projects/` + f.Project.ID + `/files/` + f.Files.ID + `/` + toolsPageID + `"
+appUrl: "` + e.server.URL + `/areas/` + f.Area.ID + `/files/` + f.Files.ID + `/` + toolsPageID + `"
 inNavigation: true
 updatedAt: "` + decode(t, runOK(t, e, "docs", "show", toolsPageID).Data)["updatedAt"].(string) + `"
 ---
@@ -196,7 +196,7 @@ updatedAt: "` + decode(t, runOK(t, e, "docs", "show", toolsPageID).Data)["update
 <a id="h-zugang-pruefen"></a>
 ## Zugang prüfen
 
-See [What the tent costs](../what-the-tent-costs.md#h-prices), <` + e.server.URL + `/projects/` + f.Project.ID + `/files/` + f.Files.ID + `/` + f.Document.ID + `> and [the other tools](tools-2.md#h-hammer).
+See [What the tent costs](../what-the-tent-costs.md#h-prices), <` + e.server.URL + `/areas/` + f.Area.ID + `/files/` + f.Files.ID + `/` + f.Document.ID + `> and [the other tools](tools-2.md#h-hammer).
 
 ![The plan](tools.assets/plan.png)
 

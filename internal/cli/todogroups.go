@@ -225,9 +225,9 @@ func (a *app) newTodoGroupsDeleteCmd() *cobra.Command {
 		Use:     "delete <groupId>",
 		Aliases: []string{"trash"},
 		Short:   "Move a group of a to-do list to the trash",
-		Long: `Moves a group into the trash of its project, and its to-dos with it: they leave
+		Long: `Moves a group into the trash of its area, and its to-dos with it: they leave
 the list and its counts. Deleting it again exits with 2 (not_found).
-"trash list <projectId>" shows it, and it comes back from there in Minka on
+"trash list <areaId>" shows it, and it comes back from there in Minka on
 the web.
 
 ` + todoGroupsReadHelp,

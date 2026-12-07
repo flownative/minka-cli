@@ -37,9 +37,9 @@ const (
 // What only the team may do answers a client as though nothing were there, so
 // every 404 of these writes names it beside what else it can mean.
 const (
-	folderNotFoundHint          = "There is no such folder, it or a folder above it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you."
-	onlyTheTeamBringsBack       = "Only the team brings anything back: a client of the project meets the same."
-	aClientPutsAwayOnlyTheirOwn = "A client of the project puts away only what they made."
+	folderNotFoundHint          = "There is no such folder, it or a folder above it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you."
+	onlyTheTeamBringsBack       = "Only the team brings anything back: a client of the area meets the same."
+	aClientPutsAwayOnlyTheirOwn = "A client of the area puts away only what they made."
 )
 
 // entryFacts is what the commands that put a tool in order say about an
@@ -47,7 +47,7 @@ const (
 type entryFacts struct {
 	id, title, toolID, toolTitle, appURL string
 	path                                 []api.FolderReference // down to the folder it stands in, empty at the top
-	projectName                          string                // empty where the answer names no project
+	areaName                             string                // empty where the answer names no area
 }
 
 // filesEntryKind is one kind of entry of a Docs & Files tool with the writes
@@ -73,7 +73,7 @@ var documentKind = filesEntryKind[api.Document]{
 	remove: (*api.Client).DeleteDocument, restore: (*api.Client).RestoreDocument,
 	archive: (*api.Client).ArchiveDocument, unarchive: (*api.Client).UnarchiveDocument, move: (*api.Client).MoveDocument,
 	facts: func(d api.Document) entryFacts {
-		return entryFacts{d.ID, d.Title, d.ToolID, d.Tool.Title, d.AppURL, d.Path, d.Project.Name}
+		return entryFacts{d.ID, d.Title, d.ToolID, d.Tool.Title, d.AppURL, d.Path, d.Area.Name}
 	},
 	breadcrumbs: documentBreadcrumbs,
 	notFound:    documentNotFoundHint,
@@ -84,7 +84,7 @@ var uploadKind = filesEntryKind[api.FilesUpload]{
 	remove: (*api.Client).DeleteFilesUpload, restore: (*api.Client).RestoreFilesUpload,
 	archive: (*api.Client).ArchiveFilesUpload, unarchive: (*api.Client).UnarchiveFilesUpload, move: (*api.Client).MoveFilesUpload,
 	facts: func(u api.FilesUpload) entryFacts {
-		return entryFacts{u.ID, u.Title, u.ToolID, u.Tool.Title, u.AppURL, u.Path, u.Project.Name}
+		return entryFacts{u.ID, u.Title, u.ToolID, u.Tool.Title, u.AppURL, u.Path, u.Area.Name}
 	},
 	breadcrumbs: uploadBreadcrumbs,
 	notFound:    uploadNotFoundHint,
@@ -109,8 +109,8 @@ func folderFacts(entries api.FilesEntries) entryFacts {
 	if len(entries.Path) > 1 {
 		facts.path = entries.Path[:len(entries.Path)-1]
 	}
-	if entries.Project != nil {
-		facts.projectName = entries.Project.Name
+	if entries.Area != nil {
+		facts.areaName = entries.Area.Name
 	}
 	return facts
 }
@@ -137,12 +137,12 @@ func (a *app) newDocsFoldersCmd() *cobra.Command {
 }
 
 func newEntryDeleteCmd[T any](a *app, k filesEntryKind[T]) *cobra.Command {
-	long := fmt.Sprintf(`Moves a %[1]s into the trash of its project, from the tool or from its
+	long := fmt.Sprintf(`Moves a %[1]s into the trash of its area, from the tool or from its
 archive, as removing it on the web does. The team may remove any %[1]s; a client
-of the project only one they made.
+of the area only one they made.
 
 A %[1]s in the trash reads like one that never existed: showing, changing or
-deleting it again exits with 2 (not_found). "trash list <projectId>" shows it,
+deleting it again exits with 2 (not_found). "trash list <areaId>" shows it,
 and "%[2]s restore <%[3]s>" brings it back.
 
 One that stands below an archived folder exits 9 with folderArchived: it is not
@@ -187,13 +187,13 @@ func newEntryRestoreCmd[T any](a *app, k filesEntryKind[T]) *cobra.Command {
 		Use:   "restore <" + k.argument + ">",
 		Short: "Bring " + articleOf(k.noun) + " " + k.noun + " back out of the trash",
 		Long: fmt.Sprintf(`Brings a %[1]s back out of the trash to where it stood, and answers with it.
-Only the team brings anything back: a client of the project exits 2
+Only the team brings anything back: a client of the area exits 2
 (not_found), as for a %[1]s that is not in the trash.
 
 Only what went into the trash by itself comes back here. A %[1]s that went in
 with a folder above it comes back with that folder, and one whose folder lies in
 the trash or in the archive comes back once the folder does: "trash list
-<projectId>" says which under blockedBy, and restorable says whether this
+<areaId>" says which under blockedBy, and restorable says whether this
 command takes it. A draft comes back on the web only.`, k.noun),
 		Args: requireArgs(k.argument),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -213,7 +213,7 @@ command takes it. A draft comes back on the web only.`, k.noun),
 
 func newEntryArchiveCmd[T any](a *app, k filesEntryKind[T]) *cobra.Command {
 	long := fmt.Sprintf(`Takes a %[1]s into the archive of its tool, and answers with it, which now
-says archived: true. The team may archive any %[1]s; a client of the project
+says archived: true. The team may archive any %[1]s; a client of the area
 only one they made.
 
 A %[1]s in the archive is read at its own address and listed with "docs list
@@ -255,7 +255,7 @@ func newEntryUnarchiveCmd[T any](a *app, k filesEntryKind[T]) *cobra.Command {
 		Use:   "unarchive <" + k.argument + ">",
 		Short: "Bring " + articleOf(k.noun) + " " + k.noun + " back out of the archive of its tool",
 		Long: fmt.Sprintf(`Brings a %[1]s back among the entries of its tool, and answers with it. Only
-the team brings anything back: a client of the project exits 2 (not_found).
+the team brings anything back: a client of the area exits 2 (not_found).
 
 A %[1]s that is not in the archive exits 9 with %[2]s. One that went into the
 archive with a folder above it comes back only with that folder: it exits 9 with
@@ -289,15 +289,15 @@ goes to the end. A folder of another tool exits 9 with folderUnknown: --tool
 moves it there.
 
 --tool <toolId> moves the %[1]s into another Docs & Files tool, also of another
-project: --folder then names a folder of that tool, --top-level its top, and it
+area: --folder then names a folder of that tool, --top-level its top, and it
 lands there as above. It keeps its ID and takes %[2]s
 along. There it is hidden from clients until someone shows it on the web,
-whoever is not a member of that project is taken off it, and labels that belong
-to neither that project nor that tool come off; a notice says so. Only the
-team of both projects moves an entry into another tool: a tool you do not reach
+whoever is not a member of that area is taken off it, and labels that belong
+to neither that area nor that tool come off; a notice says so. Only the
+team of both areas moves an entry into another tool: a tool you do not reach
 as one of the team exits 9 with toolUnknown, a folder that tool has not got
-with folderUnknown. Across projects, %[3]s %[1]s that shares a file with something
-that stays behind exits 9 with entrySharesFiles: it moves within its project
+with folderUnknown. Across areas, %[3]s %[1]s that shares a file with something
+that stays behind exits 9 with entrySharesFiles: it moves within its area
 only. --tool naming the %[1]s's own tool is a move within it. Against a Minka
 that does not move entries between tools yet, --tool with --top-level moves the
 %[1]s within its own tool and exits 7.
@@ -394,8 +394,8 @@ every folder in it.`
 			}
 			summary := "Moved " + k.noun + " " + facts.title + " to " + placeOf(facts)
 			switch {
-			case input.ToolID != "" && facts.projectName != "":
-				summary += " in project " + facts.projectName
+			case input.ToolID != "" && facts.areaName != "":
+				summary += " in area " + facts.areaName
 			case input.PreviousEntryID != nil:
 				summary += ", asked after " + after
 			case input.NextEntryID != nil:
@@ -421,7 +421,7 @@ every folder in it.`
 // intoAnotherToolNotice is what a move with --tool did beyond the place. The
 // answer cannot tell a move into another tool from one within the entry's own
 // tool, so the notice says what a move into another tool does.
-const intoAnotherToolNotice = "An entry that moves into another tool goes with everything inside it, its versions and comments; there it is hidden from clients until someone shows it on the web, whoever is not a member of that project is taken off it, and labels that belong to neither that project nor that tool come off"
+const intoAnotherToolNotice = "An entry that moves into another tool goes with everything inside it, its versions and comments; there it is hidden from clients until someone shows it on the web, whoever is not a member of that area is taken off it, and labels that belong to neither that area nor that tool come off"
 
 // intoAnotherToolRefusal gives the refusals of a move with --tool the hint
 // that names the other tool, where the code means it.
@@ -429,8 +429,8 @@ func intoAnotherToolRefusal(e *Error) {
 	switch e.APICode {
 	case apiCodeFolderUnknown:
 		e.Hint = "--folder names no folder of the tool --tool names: a folder in the trash, or one you are not shown, is none, and on a host that does not move entries between tools yet every folder of another tool is none. List its folders with: minka docs list <toolId>"
-	case apiCodeProjectArchived:
-		e.Hint = "The project of the entry, or the one of the tool --tool names, is archived. Both can still be read; nothing moves out of one or into one until it is put back in use, which is done in Minka on the web."
+	case apiCodeAreaArchived:
+		e.Hint = "The area of the entry, or the one of the tool --tool names, is archived. Both can still be read; nothing moves out of one or into one until it is put back in use, which is done in Minka on the web."
 	}
 }
 
@@ -453,9 +453,9 @@ const folderUnknownToTheHostHint = "Its Minka is older than this minka expects a
 func (a *app) newDocsFoldersShowCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <folderId>",
-		Short: "Show a folder by its ID alone: its project, tool, place and what stands in it",
+		Short: "Show a folder by its ID alone: its area, tool, place and what stands in it",
 		Long: `Reads a folder by its ID, without its tool, and answers as "docs list
-<toolId> --folder" does, with projectId and project, parent (the folder it
+<toolId> --folder" does, with areaId and area, parent (the folder it
 stands in, null for a folder at the top of the tool) and updatedAt (when the
 folder itself last changed: a rename) besides. A folder in the archive is
 shown with archived: true; one in the trash is not found.`,
@@ -477,8 +477,8 @@ shown with archived: true; one in the trash is not found.`,
 				return e
 			}
 			summary := "Folder " + folderFacts(folder.Value).title
-			if folder.Value.Project != nil {
-				summary += " in " + folder.Value.Tool.Title + " of " + folder.Value.Project.Name
+			if folder.Value.Area != nil {
+				summary += " in " + folder.Value.Tool.Title + " of " + folder.Value.Area.Name
 			}
 			return a.ok(success{
 				data:        folder.Raw,
@@ -503,8 +503,8 @@ Made inside a book, it is arranged by hand itself. data is the new folder as
 "docs list <toolId> --folder" reads it, its ID under folder.id.
 
 --visible-to-clients shows a folder at the top of the tool to the clients of
-the project at once, as the web's checkbox does. It counts only at the top, in
-a project open to clients and from the team: a folder further down is shown to
+the area at once, as the web's checkbox does. It counts only at the top, in
+an area open to clients and from the team: a folder further down is shown to
 clients as the topmost folder above it is, and a client's own folder at the
 top is shown to clients anyway. Minka says in no answer whether it counted.
 
@@ -552,7 +552,7 @@ has not got is folderUnknown. An empty title exits 9 with folderTitleMissing.`,
 	flags.StringVar(&toolID, "tool", "", "ID of the Docs & Files tool")
 	flags.StringVar(&title, "title", "", "Title of the folder")
 	flags.StringVar(&parentID, "folder", "", "ID of the folder to make it in; the top of the tool without it")
-	flags.BoolVar(&visibleToClients, "visible-to-clients", false, "Show a folder at the top of the tool to the clients of the project")
+	flags.BoolVar(&visibleToClients, "visible-to-clients", false, "Show a folder at the top of the tool to the clients of the area")
 
 	return cmd
 }
@@ -579,7 +579,7 @@ nothing and is answered the same.
 
 A book never stands inside another: a folder below a book, or one holding a
 book at any depth (the trash counts), exits 9 with bookWithinABook. Only the
-team marks a book: a client of the project exits 2 (not_found), whatever else
+team marks a book: a client of the area exits 2 (not_found), whatever else
 the call changes. An answer that does not carry the mark asked for, as from
 a Minka that does not know books, is exit 7 (api_error); the title, where
 given, went through.`,
@@ -613,7 +613,7 @@ given, went through.`,
 			if err != nil {
 				e := folderRefusal(s, err, args[0], "edit")
 				if e.Code == CodeNotFound && input.IsBook != nil {
-					e.Hint = folderNotFoundHint + " Only the team marks a book: a client of the project meets the same."
+					e.Hint = folderNotFoundHint + " Only the team marks a book: a client of the area meets the same."
 				}
 				return e
 			}
@@ -662,7 +662,7 @@ document. Nothing is removed: the versions in between stay, and nobody is told.
 A version that says what the document says already is answered the same and
 adds no version.
 
-It is the team's alone: a client of the project exits 2 (not_found). A document
+It is the team's alone: a client of the area exits 2 (not_found). A document
 in the archive, itself or through a folder above it, exits 9 with
 documentArchived, a locked one with documentLocked: "docs unlock" unlocks
 it. The IDs come from "docs versions list".`,
@@ -679,7 +679,7 @@ it. The IDs come from "docs versions list".`,
 					e.Hint = documentLockedHint(args[0])
 				}
 				if e.Code == CodeNotFound {
-					e.Hint = "There is no such document or version, the document is a draft or in the trash, it belongs to a project you are not a member of, or you are a client of the project: only the team restores a version. The versions are listed with: minka docs versions list " + args[0]
+					e.Hint = "There is no such document or version, the document is a draft or in the trash, it belongs to an area you are not a member of, or you are a client of the area: only the team restores a version. The versions are listed with: minka docs versions list " + args[0]
 				}
 				return e
 			}
@@ -766,11 +766,11 @@ func entryOrderRefusal[T any](s *session, err error, k filesEntryKind[T], id, ac
 	case e.APICode == apiCodeFolderUnknown && action == "move":
 		e.Hint = fmt.Sprintf("--folder names no folder of the %s's tool: a folder in the trash, or one you are not shown, is none. List the folders with minka docs list <toolId>. A folder of another tool takes it with --tool <toolId>.", k.noun)
 	case e.APICode == apiCodeToolUnknown:
-		e.Hint = "--tool names no Docs & Files tool of a project you are on the team of: an entry moves only between tools whose projects both have you on the team, and never into the template library. List the tools of a project with: minka docs tools <projectId>"
+		e.Hint = "--tool names no Docs & Files tool of an area you are on the team of: an entry moves only between tools whose areas both have you on the team, and never into the template library. List the tools of an area with: minka docs tools <areaId>"
 	case e.APICode == apiCodeNeighboursAcrossTools:
 		e.Hint = "An entry that moves into another tool goes on top of its kind there, or to the end of a place arranged by hand. This CLI sends no neighbour with --tool, so the Minka it talks to reads the request otherwise."
 	case e.APICode == apiCodeEntrySharesFiles:
-		e.Hint = fmt.Sprintf("A file of the %s, or of something below it, is also held by something that stays in its project, so it moves within its project only: name a tool of the same project with --tool, or move it within its tool. Minka does not say which file it shares.", k.noun)
+		e.Hint = fmt.Sprintf("A file of the %s, or of something below it, is also held by something that stays in its area, so it moves within its area only: name a tool of the same area with --tool, or move it within its tool. Minka does not say which file it shares.", k.noun)
 	case e.APICode == apiCodeFolderIntoItself:
 		e.Hint = "Name a folder outside the one that moves with --folder, or move it with --top-level."
 	case e.APICode == apiCodeFolderOrderAutomatic:
@@ -784,7 +784,7 @@ func entryOrderRefusal[T any](s *session, err error, k filesEntryKind[T], id, ac
 	case e.Code == CodeNotFound:
 		switch action {
 		case "restore":
-			e.Hint = fmt.Sprintf("The %[1]s is not in the trash by itself: it was never there or is back already, it went in with a folder above it, which brings it back (minka docs folders restore <folderId>), or a folder above it lies in the trash or the archive — minka trash list <projectId> names that under blockedBy. A draft comes back on the web only. %[2]s", k.noun, onlyTheTeamBringsBack)
+			e.Hint = fmt.Sprintf("The %[1]s is not in the trash by itself: it was never there or is back already, it went in with a folder above it, which brings it back (minka docs folders restore <folderId>), or a folder above it lies in the trash or the archive — minka trash list <areaId> names that under blockedBy. A draft comes back on the web only. %[2]s", k.noun, onlyTheTeamBringsBack)
 		case "delete", "archive":
 			e.Hint = k.notFound + " " + aClientPutsAwayOnlyTheirOwn
 		case "unarchive":

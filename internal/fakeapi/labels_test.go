@@ -43,11 +43,11 @@ func labelNames(answer any) []string {
 
 // A name is tidied before it is judged and kept, and refused in Minka's
 // order: nothing, too long, the shape, then the colour, then a name the
-// project has already, compared case-folded across all its places.
+// area has already, compared case-folded across all its places.
 func TestTheFakeJudgesANewLabelInMinkasOrder(t *testing.T) {
-	s, f := New(t)
-	s.AddLabel(f.Project.ID, f.Board.ID, "Priority::High", "red")
-	path := "/api/v1/projects/" + f.Project.ID + "/labels"
+	s, f := newSpeakingArea(t)
+	s.AddLabel(f.Area.ID, f.Board.ID, "Priority::High", "red")
+	path := "/api/v1/areas/" + f.Area.ID + "/labels"
 	for body, want := range map[string]string{
 		`{}`:             "422 labelNameMissing",
 		`{"name":"   "}`: "422 labelNameMissing",
@@ -89,7 +89,7 @@ func TestTheFakeJudgesANewLabelInMinkasOrder(t *testing.T) {
 // reach: blue where there are none, else the least-used colour farthest from
 // those used.
 func TestTheFakeSuggestsAColourForANewLabel(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/api/v1/boards/" + f.Board.ID + "/labels"
 	for _, step := range []struct{ name, want string }{{"One", "blue"}, {"Two", "orange"}} {
 		_, answer := sendFor(t, s, f.Token, "POST", path, `{"name":"`+step.name+`"}`)
@@ -98,21 +98,21 @@ func TestTheFakeSuggestsAColourForANewLabel(t *testing.T) {
 		}
 	}
 	s.Labels = nil
-	s.AddLabel(f.Project.ID, "", "Project", "red")
-	s.AddLabel(f.Project.ID, f.Board.ID, "Board", "teal")
+	s.AddLabel(f.Area.ID, "", "Area", "red")
+	s.AddLabel(f.Area.ID, f.Board.ID, "Board", "teal")
 	_, answer := sendFor(t, s, f.Token, "POST", path, `{"name":"Three"}`)
 	if got := answer.(map[string]any)["color"]; got != "purple" {
-		t.Errorf("colour %v, want purple: a tool counts the project's labels as well", got)
+		t.Errorf("colour %v, want purple: a tool counts the area's labels as well", got)
 	}
 }
 
-// A tool lists its own labels and then the project's, each counted from 1; a
+// A tool lists its own labels and then the area's, each counted from 1; a
 // label is at the address of its own place only.
-func TestTheFakeListsAToolsLabelsBeforeTheProjects(t *testing.T) {
-	s, f := New(t)
-	s.AddLabel(f.Project.ID, "", "Shared", "red")
-	own := s.AddLabel(f.Project.ID, f.Board.ID, "Own", "blue")
-	s.AddLabel(f.Project.ID, f.Files.ID, "Elsewhere", "blue")
+func TestTheFakeListsAToolsLabelsBeforeTheAreas(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	s.AddLabel(f.Area.ID, "", "Shared", "red")
+	own := s.AddLabel(f.Area.ID, f.Board.ID, "Own", "blue")
+	s.AddLabel(f.Area.ID, f.Files.ID, "Elsewhere", "blue")
 
 	_, answer := sendFor(t, s, f.Token, "GET", "/api/v1/boards/"+f.Board.ID+"/labels", "")
 	list := answer.([]any)
@@ -124,18 +124,18 @@ func TestTheFakeListsAToolsLabelsBeforeTheProjects(t *testing.T) {
 			t.Errorf("position %v, want 1 in each group", entry.(map[string]any)["position"])
 		}
 	}
-	if got := sendAs(t, s, f.Token, "PATCH", "/api/v1/projects/"+f.Project.ID+"/labels/"+own.ID, "application/json", `{"color":"red"}`); got != "404" {
-		t.Errorf("a board's label under its project: %s", got)
+	if got := sendAs(t, s, f.Token, "PATCH", "/api/v1/areas/"+f.Area.ID+"/labels/"+own.ID, "application/json", `{"color":"red"}`); got != "404" {
+		t.Errorf("a board's label under its area: %s", got)
 	}
 }
 
 // An edit is judged before it writes, a case-only rename is allowed, and the
 // same values again are no refusal.
 func TestTheFakeJudgesALabelEdit(t *testing.T) {
-	s, f := New(t)
-	label := s.AddLabel(f.Project.ID, "", "Urgent", "red")
-	s.AddLabel(f.Project.ID, f.Files.ID, "Later", "blue")
-	path := "/api/v1/projects/" + f.Project.ID + "/labels/" + label.ID
+	s, f := newSpeakingArea(t)
+	label := s.AddLabel(f.Area.ID, "", "Urgent", "red")
+	s.AddLabel(f.Area.ID, f.Files.ID, "Later", "blue")
+	path := "/api/v1/areas/" + f.Area.ID + "/labels/" + label.ID
 	for body, want := range map[string]string{
 		`{}`:                               "422 nothingToChange",
 		`{"name":null,"color":null}`:       "422 nothingToChange",
@@ -158,14 +158,14 @@ func TestTheFakeJudgesALabelEdit(t *testing.T) {
 // given, else in front of nextLabelId, else to the front; a neighbour of
 // another place or the label itself is refused.
 func TestTheFakeMovesALabelWithinItsPlace(t *testing.T) {
-	s, f := New(t)
-	a := s.AddLabel(f.Project.ID, "", "A", "red")
-	b := s.AddLabel(f.Project.ID, "", "B", "red")
-	c := s.AddLabel(f.Project.ID, "", "C", "red")
-	onTheBoard := s.AddLabel(f.Project.ID, f.Board.ID, "D", "red")
-	path := "/api/v1/projects/" + f.Project.ID + "/labels/"
+	s, f := newSpeakingArea(t)
+	a := s.AddLabel(f.Area.ID, "", "A", "red")
+	b := s.AddLabel(f.Area.ID, "", "B", "red")
+	c := s.AddLabel(f.Area.ID, "", "C", "red")
+	onTheBoard := s.AddLabel(f.Area.ID, f.Board.ID, "D", "red")
+	path := "/api/v1/areas/" + f.Area.ID + "/labels/"
 	order := func() []string {
-		_, answer := sendFor(t, s, f.Token, "GET", "/api/v1/projects/"+f.Project.ID+"/labels", "")
+		_, answer := sendFor(t, s, f.Token, "GET", "/api/v1/areas/"+f.Area.ID+"/labels", "")
 		return labelNames(answer)
 	}
 
@@ -205,11 +205,11 @@ func TestTheFakeMovesALabelWithinItsPlace(t *testing.T) {
 // any case; a plain label never displaces. 201 is new, 200 carried already,
 // and the answer is every label the item carries, the tool's first.
 func TestTheFakePutsLabelsOnAnItem(t *testing.T) {
-	s, f := New(t)
-	high := s.AddLabel(f.Project.ID, "", "Priority::High", "red")
-	low := s.AddLabel(f.Project.ID, f.Board.ID, "priority::Low", "blue")
-	s.AddLabel(f.Project.ID, "", "Plain", "gray")
-	s.AddLabel(f.Project.ID, f.OtherBoard.ID, "Elsewhere", "gray")
+	s, f := newSpeakingArea(t)
+	high := s.AddLabel(f.Area.ID, "", "Priority::High", "red")
+	low := s.AddLabel(f.Area.ID, f.Board.ID, "priority::Low", "blue")
+	s.AddLabel(f.Area.ID, "", "Plain", "gray")
+	s.AddLabel(f.Area.ID, f.OtherBoard.ID, "Elsewhere", "gray")
 	path := "/api/v1/cards/" + f.CardInDoing.ID + "/labels"
 
 	for _, step := range []struct {
@@ -263,8 +263,8 @@ func TestTheFakePutsLabelsOnAnItem(t *testing.T) {
 // A label comes off by its ID or by its name, also where the item does not
 // carry it; naming both is refused, as is naming none.
 func TestTheFakeTakesLabelsOffAnItem(t *testing.T) {
-	s, f := New(t)
-	label := s.AddLabel(f.Project.ID, f.Files.ID, "Draft", "red")
+	s, f := newSpeakingArea(t)
+	label := s.AddLabel(f.Area.ID, f.Files.ID, "Draft", "red")
 	s.PutLabelOn(f.Document.ID, label)
 	path := "/api/v1/documents/" + f.Document.ID + "/labels"
 	for _, step := range []struct{ method, path, want string }{
@@ -288,11 +288,11 @@ func TestTheFakeTakesLabelsOffAnItem(t *testing.T) {
 
 // Deleting a label takes it off every item, and a second delete is 404.
 func TestTheFakeDeletesALabelFromEveryItem(t *testing.T) {
-	s, f := New(t)
-	label := s.AddLabel(f.Project.ID, "", "Gone", "red")
+	s, f := newSpeakingArea(t)
+	label := s.AddLabel(f.Area.ID, "", "Gone", "red")
 	s.PutLabelOn(f.CardInDoing.ID, label)
 	s.PutLabelOn(f.FilesUpload.ID, label)
-	path := "/api/v1/projects/" + f.Project.ID + "/labels/" + label.ID
+	path := "/api/v1/areas/" + f.Area.ID + "/labels/" + label.ID
 	for _, want := range []string{"204", "404"} {
 		if got := sendAs(t, s, f.Token, "DELETE", path, "", ""); got != want {
 			t.Fatalf("delete: %s, want %s", got, want)
@@ -309,20 +309,20 @@ func TestTheFakeDeletesALabelFromEveryItem(t *testing.T) {
 	}
 }
 
-// A client of the project, and somebody outside it, hear of no label at all.
-func TestTheFakeAnswersAClientOfTheProject404AtEveryLabelAddress(t *testing.T) {
-	s, f := New(t)
+// A client of the area, and somebody outside it, hear of no label at all.
+func TestTheFakeAnswersAClientOfTheArea404AtEveryLabelAddress(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	s.Tokens[clientToken] = f.Client.ID
-	label := s.AddLabel(f.Project.ID, "", "Seen", "red")
+	label := s.AddLabel(f.Area.ID, "", "Seen", "red")
 	s.PutLabelOn(f.Document.ID, label)
 	for _, token := range []string{clientToken, f.StrangerToken} {
 		for _, c := range []struct{ method, path, body string }{
-			{"GET", "/api/v1/projects/" + f.Project.ID + "/labels", ""},
+			{"GET", "/api/v1/areas/" + f.Area.ID + "/labels", ""},
 			{"GET", "/api/v1/files-tools/" + f.Files.ID + "/labels", ""},
 			{"POST", "/api/v1/boards/" + f.Board.ID + "/labels", `{"name":"x"}`},
-			{"PATCH", "/api/v1/projects/" + f.Project.ID + "/labels/" + label.ID, `{}`},
-			{"POST", "/api/v1/projects/" + f.Project.ID + "/labels/" + label.ID + "/moves", `{}`},
-			{"DELETE", "/api/v1/projects/" + f.Project.ID + "/labels/" + label.ID, ""},
+			{"PATCH", "/api/v1/areas/" + f.Area.ID + "/labels/" + label.ID, `{}`},
+			{"POST", "/api/v1/areas/" + f.Area.ID + "/labels/" + label.ID + "/moves", `{}`},
+			{"DELETE", "/api/v1/areas/" + f.Area.ID + "/labels/" + label.ID, ""},
 			{"POST", "/api/v1/documents/" + f.Document.ID + "/labels", `{}`},
 			{"DELETE", "/api/v1/documents/" + f.Document.ID + "/labels?name=Seen", ""},
 		} {
@@ -339,32 +339,32 @@ func TestTheFakeAnswersAClientOfTheProject404AtEveryLabelAddress(t *testing.T) {
 	}
 }
 
-// An archived project still lists its labels and refuses every write, after
+// An archived area still lists its labels and refuses every write, after
 // what the request itself gets wrong; an archived item refuses after that,
 // also for a label it carries already.
-func TestTheFakeRefusesLabelWritesInAnArchivedProject(t *testing.T) {
-	s, f := New(t)
-	label := s.AddLabel(f.Project.ID, "", "Kept", "red")
-	f.Project.Archived = true
-	place := "/api/v1/projects/" + f.Project.ID + "/labels"
+func TestTheFakeRefusesLabelWritesInAnArchivedArea(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	label := s.AddLabel(f.Area.ID, "", "Kept", "red")
+	f.Area.Archived = true
+	place := "/api/v1/areas/" + f.Area.ID + "/labels"
 	for _, c := range []struct{ method, path, body, want string }{
 		{"GET", place, "", "200"},
-		{"POST", place, `{"name":"New"}`, "422 projectArchived"},
+		{"POST", place, `{"name":"New"}`, "422 areaArchived"},
 		{"POST", place, `{"name":"kept"}`, "422 labelNameTaken"},
 		{"PATCH", place + "/" + label.ID, `{}`, "422 nothingToChange"},
-		{"PATCH", place + "/" + label.ID, `{"color":"blue"}`, "422 projectArchived"},
-		{"POST", place + "/" + label.ID + "/moves", `{}`, "422 projectArchived"},
-		{"DELETE", place + "/" + label.ID, "", "422 projectArchived"},
+		{"PATCH", place + "/" + label.ID, `{"color":"blue"}`, "422 areaArchived"},
+		{"POST", place + "/" + label.ID + "/moves", `{}`, "422 areaArchived"},
+		{"DELETE", place + "/" + label.ID, "", "422 areaArchived"},
 		{"POST", "/api/v1/cards/" + f.CardInDoing.ID + "/labels", `{"name":"Other"}`, "422 labelUnknown"},
-		{"POST", "/api/v1/cards/" + f.CardInDoing.ID + "/labels", `{"name":"Kept"}`, "422 projectArchived"},
-		{"DELETE", "/api/v1/cards/" + f.CardInDoing.ID + "/labels/" + label.ID, "", "422 projectArchived"},
+		{"POST", "/api/v1/cards/" + f.CardInDoing.ID + "/labels", `{"name":"Kept"}`, "422 areaArchived"},
+		{"DELETE", "/api/v1/cards/" + f.CardInDoing.ID + "/labels/" + label.ID, "", "422 areaArchived"},
 	} {
 		if got := sendAs(t, s, f.Token, c.method, c.path, "application/json", c.body); got != c.want {
 			t.Errorf("%s %s %s: %s, want %s", c.method, c.path, c.body, got, c.want)
 		}
 	}
 
-	f.Project.Archived = false
+	f.Area.Archived = false
 	s.PutLabelOn(f.ArchivedDocument.ID, label)
 	s.PutInTheArchive(f.CardInDoing)
 	for _, c := range []struct{ path, want string }{
@@ -379,33 +379,33 @@ func TestTheFakeRefusesLabelWritesInAnArchivedProject(t *testing.T) {
 	}
 }
 
-// A new card takes labels of its board and of its project by their IDs, one
+// A new card takes labels of its board and of its area by their IDs, one
 // named twice once; what refuses them is judged in Minka's order, and a
 // refusal leaves no card behind.
 func TestTheFakeCreatesACardWithItsLabels(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[clientToken] = f.Client.ID
-	high := s.AddLabel(f.Project.ID, "", "Priority::High", "red")
-	low := s.AddLabel(f.Project.ID, "", "Priority::Low", "blue")
-	verify := s.AddLabel(f.Project.ID, f.Board.ID, "devops::verify", "teal")
-	create := s.AddLabel(f.Project.ID, f.Board.ID, "DevOps::create", "teal")
-	ofTheTool := s.AddLabel(f.Project.ID, f.Files.ID, "Draft", "gray")
-	ofAnotherProject := s.AddLabel(f.OtherProject.ID, f.OtherBoard.ID, "Elsewhere", "gray")
+	high := s.AddLabel(f.Area.ID, "", "Priority::High", "red")
+	low := s.AddLabel(f.Area.ID, "", "Priority::Low", "blue")
+	verify := s.AddLabel(f.Area.ID, f.Board.ID, "devops::verify", "teal")
+	create := s.AddLabel(f.Area.ID, f.Board.ID, "DevOps::create", "teal")
+	ofTheTool := s.AddLabel(f.Area.ID, f.Files.ID, "Draft", "gray")
+	ofAnotherArea := s.AddLabel(f.OtherArea.ID, f.OtherBoard.ID, "Elsewhere", "gray")
 	path := "/api/v1/boards/" + f.Board.ID + "/cards"
 	cardsBefore := len(f.Triage.Cards) + len(f.Doing.Cards)
 
 	for _, c := range []struct{ body, want string }{
 		{`{"title":"","labelIds":["nowhere"]}`, "422 cardTitleMissing"},
-		{`{"title":"T","assigneeIds":["nobody"],"labelIds":"` + high.ID + `"}`, "422 personNotAProjectMember"},
+		{`{"title":"T","assigneeIds":["nobody"],"labelIds":"` + high.ID + `"}`, "422 personNotAnAreaMember"},
 		{`{"title":"T","labelIds":"` + high.ID + `"}`, "400 malformedBody"},
 		{`{"title":"T","labelIds":[1]}`, "400 malformedBody"},
 		{`{"title":"T","labelIds":["nowhere"]}`, "422 labelUnknown"},
 		{`{"title":"T","labelIds":["` + strings.ToUpper(high.ID) + `"]}`, "422 labelUnknown"},
 		{`{"title":"T","labelIds":["` + ofTheTool.ID + `"]}`, "422 labelUnknown"},
-		{`{"title":"T","labelIds":["` + ofAnotherProject.ID + `"]}`, "422 labelUnknown"},
+		{`{"title":"T","labelIds":["` + ofAnotherArea.ID + `"]}`, "422 labelUnknown"},
 		{`{"title":"T","columnId":"` + f.Done.ID + `","labelIds":["nowhere"]}`, "422 labelUnknown"},
 		{`{"title":"T","columnId":"` + f.Done.ID + `","labelIds":["` + high.ID + `","` + low.ID + `"]}`, "404"},
-		{`{"title":"T","assigneeIds":["` + f.Stranger.ID + `"],"labelIds":["` + high.ID + `","` + low.ID + `"]}`, "422 personNotAProjectMember"},
+		{`{"title":"T","assigneeIds":["` + f.Stranger.ID + `"],"labelIds":["` + high.ID + `","` + low.ID + `"]}`, "422 personNotAnAreaMember"},
 		{`{"title":"T","labelIds":["` + high.ID + `","` + low.ID + `"]}`, "422 labelsShareAScope"},
 		{`{"title":"T","labelIds":["` + verify.ID + `","` + create.ID + `"]}`, "422 labelsShareAScope"},
 	} {
@@ -431,25 +431,25 @@ func TestTheFakeCreatesACardWithItsLabels(t *testing.T) {
 		t.Fatalf("the card carries %d labels", got)
 	}
 
-	f.Project.Archived = true
-	if got := sendAs(t, s, f.Token, "POST", path, "application/json", `{"title":"T","labelIds":["`+high.ID+`","`+low.ID+`"]}`); got != "422 projectArchived" {
-		t.Errorf("an archived project: %s", got)
+	f.Area.Archived = true
+	if got := sendAs(t, s, f.Token, "POST", path, "application/json", `{"title":"T","labelIds":["`+high.ID+`","`+low.ID+`"]}`); got != "422 areaArchived" {
+		t.Errorf("an archived area: %s", got)
 	}
 }
 
 // A scope is renamed for every label of it at exactly this place, or for
-// none: a resulting name the project has already refuses the whole rename,
+// none: a resulting name the area has already refuses the whole rename,
 // while a scope in use is joined, and an item carrying a label of each keeps
 // both. The answer is the place's own labels.
 func TestTheFakeRenamesAScopeAtOnePlace(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[clientToken] = f.Client.ID
-	selected := s.AddLabel(f.Project.ID, f.Board.ID, "cull::select", "red")
-	s.AddLabel(f.Project.ID, f.Board.ID, "Plain", "gray")
-	rejected := s.AddLabel(f.Project.ID, f.Board.ID, "Cull::reject", "blue")
-	kept := s.AddLabel(f.Project.ID, f.Board.ID, "auswahl::keep", "teal")
-	ofTheProject := s.AddLabel(f.Project.ID, "", "cull::later", "lime")
-	taken := s.AddLabel(f.Project.ID, f.Files.ID, "taken::reject", "gray")
+	selected := s.AddLabel(f.Area.ID, f.Board.ID, "cull::select", "red")
+	s.AddLabel(f.Area.ID, f.Board.ID, "Plain", "gray")
+	rejected := s.AddLabel(f.Area.ID, f.Board.ID, "Cull::reject", "blue")
+	kept := s.AddLabel(f.Area.ID, f.Board.ID, "auswahl::keep", "teal")
+	ofTheArea := s.AddLabel(f.Area.ID, "", "cull::later", "lime")
+	taken := s.AddLabel(f.Area.ID, f.Files.ID, "taken::reject", "gray")
 	s.PutLabelOn(f.CardInDoing.ID, selected)
 	s.PutLabelOn(f.CardInDoing.ID, kept)
 	path := "/api/v1/boards/" + f.Board.ID + "/labels/scope-renames"
@@ -486,8 +486,8 @@ func TestTheFakeRenamesAScopeAtOnePlace(t *testing.T) {
 	if got := labelNames(answer); !slices.Equal(got, []string{"auswahl::select", "Plain", "auswahl::reject", "auswahl::keep"}) {
 		t.Fatalf("the answer lists %v", got)
 	}
-	if ofTheProject.Name != "cull::later" || selected.Color != "red" {
-		t.Fatalf("project's label %s, colour %s", ofTheProject.Name, selected.Color)
+	if ofTheArea.Name != "cull::later" || selected.Color != "red" {
+		t.Fatalf("area's label %s, colour %s", ofTheArea.Name, selected.Color)
 	}
 	var carried []string
 	for _, label := range s.LabelsOn(f.CardInDoing.ID) {
@@ -503,15 +503,15 @@ func TestTheFakeRenamesAScopeAtOnePlace(t *testing.T) {
 		t.Errorf("name %s", selected.Name)
 	}
 
-	// An archived project refuses once, after the body and before any
+	// An archived area refuses once, after the body and before any
 	// label, so a collision or an unknown scope does not decide the answer.
-	s.AddLabel(f.Project.ID, "", "other::select", "gray")
-	f.Project.Archived = true
+	s.AddLabel(f.Area.ID, "", "other::select", "gray")
+	f.Area.Archived = true
 	for body, want := range map[string]string{
 		`{"scope":"auswahl","newScope":"a::b"}`:  "422 labelScopeMalformed",
-		`{"scope":"auswahl","newScope":"Other"}`: "422 projectArchived",
-		`{"scope":"auswahl","newScope":"x"}`:     "422 projectArchived",
-		`{"scope":"none","newScope":"x"}`:        "422 projectArchived",
+		`{"scope":"auswahl","newScope":"Other"}`: "422 areaArchived",
+		`{"scope":"auswahl","newScope":"x"}`:     "422 areaArchived",
+		`{"scope":"none","newScope":"x"}`:        "422 areaArchived",
 	} {
 		if got := sendAs(t, s, f.Token, "POST", path, "application/json", body); got != want {
 			t.Errorf("archived, %s: %s, want %s", body, got, want)
@@ -525,8 +525,8 @@ func TestTheFakeRenamesAScopeAtOnePlace(t *testing.T) {
 // name and the colour, a stored one Lucide dropped reads as none, and every
 // label shape carries the field.
 func TestTheFakeKeepsTheIconOfALabel(t *testing.T) {
-	s, f := New(t)
-	place := "/api/v1/projects/" + f.Project.ID + "/labels"
+	s, f := newSpeakingArea(t)
+	place := "/api/v1/areas/" + f.Area.ID + "/labels"
 	for body, want := range map[string]string{
 		`{"name":"a::b::c","icon":7}`:            "422 labelNameMalformed",
 		`{"name":"Fine","color":"Red","icon":7}`: "422 labelColorUnknown",

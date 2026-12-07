@@ -26,7 +26,7 @@ const (
 	apiCodeFileUnknown      = "fileUnknown"
 	apiCodeFileInUse        = "fileInUse"
 	apiCodeDocumentLocked   = "documentLocked"
-	// A document's or a post's decisions block names what the project has
+	// A document's or a post's decisions block names what the area has
 	// not got.
 	apiCodeDecisionBlockInvalid = "decisionBlockInvalid"
 )
@@ -71,26 +71,26 @@ const decisionBlocksHelp = `A decisions block lists the decisions of a Decisions
 every reading. It is a line of its own:
   <!-- minka:decisions tool="<id>" label="<id>" status="<id>" decided-in="<id>" applies-to="<id>" -->
 "tool" is required, every filter optional. The IDs come from minka decisions
-tools <projectId>, minka decisions statuses <toolId>, minka labels list
---project <projectId>, minka events list and minka cards show. A malformed
+tools <areaId>, minka decisions statuses <toolId>, minka labels list
+--area <areaId>, minka events list and minka cards show. A malformed
 marker is refused before anything is sent (exit 1); one naming what the
-project has not got is refused by Minka (exit 9, meta.apiCode
+area has not got is refused by Minka (exit 9, meta.apiCode
 decisionBlockInvalid), and nothing is written. A block the text holds
 already is kept unchecked. A text holds at most 20 blocks.`
 
 const documentAudienceHelp = audienceHelp + `
 
-Somebody named has to be able to see the document. A client of the project,
+Somebody named has to be able to see the document. A client of the area,
 or an agent working for one, is told only about a document in a folder shown to
 clients, in a tool shown to clients; the topmost folder decides for everything
 below it. Naming them anywhere else is refused with personCannotSeeIt. Nothing
 is written then, and sending it again changes nothing: name somebody else.`
 
-const documentNotFoundHint = "There is no such document, it is a draft, it or a folder above it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you."
+const documentNotFoundHint = "There is no such document, it is a draft, it or a folder above it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you."
 
-const filesToolNotFoundHint = "There is no such Docs & Files tool, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you."
+const filesToolNotFoundHint = "There is no such Docs & Files tool, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you."
 
-const uploadNotFoundHint = "There is no such upload, it or a folder above it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you."
+const uploadNotFoundHint = "There is no such upload, it or a folder above it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you."
 
 func (a *app) newDocsCmd() *cobra.Command {
 	cmd := group("docs", "Read, write and keep in order the documents, uploads and folders of a Docs & Files tool, and comment on them",
@@ -118,12 +118,12 @@ func (a *app) newDocsCmd() *cobra.Command {
 
 func (a *app) newDocsToolsCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "tools <projectId>",
-		Short: "List the Docs & Files tools of a project",
-		Long: `Lists the Docs & Files tools of a project, in the order of the project page.
-A project can have more than one. What stands in one is read with
+		Use:   "tools <areaId>",
+		Short: "List the Docs & Files tools of an area",
+		Long: `Lists the Docs & Files tools of an area, in the order of the area page.
+An area can have more than one. What stands in one is read with
 "docs list <toolId>".`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -201,7 +201,7 @@ lists it. It is not paged, and does not go with --folder.`,
 			if err != nil {
 				e := s.fail(err)
 				if e.Code == CodeNotFound {
-					e.Hint = "There is no such tool or folder, or it belongs to a project you are not a member of. List the tools of a project with: minka docs tools <projectId>"
+					e.Hint = "There is no such tool or folder, or it belongs to an area you are not a member of. List the tools of an area with: minka docs tools <areaId>"
 				}
 				return e
 			}
@@ -317,7 +317,7 @@ func (a *app) newDocsCreateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			input.NotifyIDs, err = a.peopleOfATool(s, a.projectOfFilesTool(s, toolID), notify)
+			input.NotifyIDs, err = a.peopleOfATool(s, a.areaOfFilesTool(s, toolID), notify)
 			if err != nil {
 				return err
 			}
@@ -404,7 +404,7 @@ set on a document in no book and counts once the document is in one. Alone,
 it writes only the flag: not the title or the body, no version, updatedAt as
 it was, and never a 409. So it needs neither --expect nor --force; --expect,
 where given, is sent as it is. Only the team chooses it: a client of the
-project exits 2 (not_found), whatever else the call changes. A refused title
+area exits 2 (not_found), whatever else the call changes. A refused title
 or body leaves the navigation as it was. An answer that does not carry the
 navigation, as from a Minka that does not know books, is exit 7 (api_error).`,
 		Example: `  minka docs edit 0199... --title "How the stage goes up" --expect 2026-09-26T14:03:12.000000Z
@@ -469,7 +469,7 @@ navigation, as from a Minka that does not know books, is exit 7 (api_error).`,
 				}
 				// A document of the archive, or one below an archived folder,
 				// takes no body at all.
-				dropped, err := a.guardOverFiles(s, current.Value.ProjectID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.BodySource, current.Value.Body), *input.Body, dropAttachments,
+				dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.BodySource, current.Value.Body), *input.Body, dropAttachments,
 					"the document has %s, and the new body would drop them",
 					"Change the bodySource from docs show --json and send it back with --body-format html, or give --drop-attachments.")
 				if err != nil {
@@ -485,7 +485,7 @@ navigation, as from a Minka that does not know books, is exit 7 (api_error).`,
 					e.Hint = documentLockedHint(args[0])
 				}
 				if e.Code == CodeNotFound && input.InNavigation != nil {
-					e.Hint = documentNotFoundHint + " Only the team chooses the navigation of a book: a client of the project meets the same, whatever else the call changes."
+					e.Hint = documentNotFoundHint + " Only the team chooses the navigation of a book: a client of the area meets the same, whatever else the call changes."
 				}
 				e = entryConflict(a, e, err, apiCodeDocumentChanged, "document",
 					func(d api.Document) string { return d.UpdatedAt }, renderDocument)
@@ -590,7 +590,7 @@ the characters it consists of, which the command says in a notice.
 Somebody mentioned in the description is told about the upload. Nobody else is.`
 
 func (a *app) newDocsUploadsCreateCmd() *cobra.Command {
-	var toolID, projectID, blobID, folderID, title, description, descriptionFormat, name, contentType string
+	var toolID, areaID, blobID, folderID, title, description, descriptionFormat, name, contentType string
 
 	cmd := &cobra.Command{
 		Use:   "create (<file> | --blob <blobId>) --tool <toolId>",
@@ -599,16 +599,16 @@ func (a *app) newDocsUploadsCreateCmd() *cobra.Command {
 upload of its own: first among the uploads where the order is automatic, last
 where it is set by hand.
 
-Minka takes it in two requests: the file is stored in the project of the tool
+Minka takes it in two requests: the file is stored in the area of the tool
 first, and then put into the tool. Given a file, the command does both, and
-reads the tool for its project before the file travels, so a tool that is not
+reads the tool for its area before the file travels, so a tool that is not
 there costs no transfer. A step that fails ends the run, and nothing after it
 is sent.
 
 Where the file was stored and the second step was refused, the error hands
 over the stored file under "data": give --blob <blobId> with its id in place
 of the file to try again without sending it anew. --blob also takes a file
-stored earlier in the project of the tool with "uploads create --project". A
+stored earlier in the area of the tool with "uploads create --area". A
 file goes into one place only: one that stands in an upload or a text already
 is refused with fileInUse.
 
@@ -639,8 +639,8 @@ Without --title the upload is named after the file. A title cannot be empty:
 			case storing == flags.Changed("blob"):
 				return usageErrorf(cmd, "give a file or --blob, not both and not neither")
 			case storing:
-				if flags.Changed("project") {
-					if err := requireID(cmd, "--project", &projectID); err != nil {
+				if flags.Changed("area") {
+					if err := requireID(cmd, "--area", &areaID); err != nil {
 						return err
 					}
 				}
@@ -648,7 +648,7 @@ Without --title the upload is named after the file. A title cannot be empty:
 				if err := requireID(cmd, "--blob", &blobID); err != nil {
 					return err
 				}
-				for _, flag := range []string{"project", "name", "content-type"} {
+				for _, flag := range []string{"area", "name", "content-type"} {
 					if flags.Changed(flag) {
 						return usageErrorf(cmd, "--%s belongs to storing a file; the file --blob names is stored already", flag)
 					}
@@ -699,21 +699,21 @@ Without --title the upload is named after the file. A title cannot be empty:
 			}
 			var stored *api.Result[api.Upload]
 			if storing {
-				projectOfTool, err := a.projectOfFilesTool(s, toolID)()
+				areaOfTool, err := a.areaOfFilesTool(s, toolID)()
 				if err != nil {
 					return err
 				}
-				if projectID != "" {
-					if projectID != projectOfTool {
+				if areaID != "" {
+					if areaID != areaOfTool {
 						return &Error{
 							Code:    CodeNotFound,
-							Message: "the Docs & Files tool " + toolID + " stands in project " + projectOfTool + ", not in " + projectID + ", nothing was sent",
-							Hint:    "--project is no longer needed: leave it out, and the file is stored where the tool stands.",
+							Message: "the Docs & Files tool " + toolID + " stands in area " + areaOfTool + ", not in " + areaID + ", nothing was sent",
+							Hint:    "--area is no longer needed: leave it out, and the file is stored where the tool stands.",
 						}
 					}
-					notices = append(notices, "--project is no longer needed: the file is stored in the project the tool stands in")
+					notices = append(notices, "--area is no longer needed: the file is stored in the area the tool stands in")
 				}
-				uploaded, err := s.client.UploadToProject(a.ctx, projectOfTool, file.filename, file.mediaType, file.content, file.size)
+				uploaded, err := s.client.UploadToArea(a.ctx, areaOfTool, file.filename, file.mediaType, file.content, file.size)
 				if err != nil {
 					return storeRefusal(s, err)
 				}
@@ -743,11 +743,11 @@ Without --title the upload is named after the file. A title cannot be empty:
 
 	flags := cmd.Flags()
 	flags.StringVar(&toolID, "tool", "", "ID of the Docs & Files tool the file goes into")
-	// A project named beside the tool is held against the tool's own, so a
+	// An area named beside the tool is held against the tool's own, so a
 	// script that names one keeps working and never stores the file anywhere
 	// else.
-	flags.StringVar(&projectID, "project", "", "ID of the project of the tool; no longer needed, and checked where given")
-	_ = flags.MarkHidden("project")
+	areaFlag(cmd, &areaID, "ID of the area of the tool; no longer needed, and checked where given")
+	_ = flags.MarkHidden("area")
 	flags.StringVar(&blobID, "blob", "", "ID of a file stored already, in place of a file of this machine")
 	flags.StringVar(&folderID, "folder", "", "ID of the folder to put it in; the top of the tool without it")
 	flags.StringVar(&title, "title", "", "Title of the upload; the name of the file without it")
@@ -762,14 +762,14 @@ Without --title the upload is named after the file. A title cannot be empty:
 // left.
 const phpWhitespace = " \t\n\r\x00\x0b"
 
-// projectOfFilesTool reads a tool for the project it stands in.
-func (a *app) projectOfFilesTool(s *session, toolID string) func() (string, error) {
+// areaOfFilesTool reads a tool for the area it stands in.
+func (a *app) areaOfFilesTool(s *session, toolID string) func() (string, error) {
 	return func() (string, error) {
 		tool, err := s.client.FilesTool(a.ctx, toolID)
 		if err != nil {
 			return "", toolRefusal(s, err, filesToolNotFoundHint)
 		}
-		return tool.Value.ProjectID, nil
+		return tool.Value.AreaID, nil
 	}
 }
 
@@ -785,7 +785,7 @@ func filesUploadRefusal(s *session, err error, toolID, blobID string, stored *ap
 	case e.APICode == apiCodeFileUnknown && stored != nil:
 		e.Hint = "The file was stored in this same run, so it has not been swept, and storing it again is not the remedy. Minka says no more about why it did not take it: check that the tool is still there with minka docs list " + toolID + ", and try once more with --blob " + blobID + "."
 	case e.APICode == apiCodeFileUnknown:
-		e.Hint = "Minka tells no cause apart: the file may have been swept after standing in nothing (such a file is kept for at least seven days and may go any time after), never have been stored, belong to another project, or be somebody else's. The one remedy worth trying is to store it again: give the file itself in place of --blob."
+		e.Hint = "Minka tells no cause apart: the file may have been swept after standing in nothing (such a file is kept for at least seven days and may go any time after), never have been stored, belong to another area, or be somebody else's. The one remedy worth trying is to store it again: give the file itself in place of --blob."
 	case e.APICode == apiCodeFileInUse && stored != nil:
 		e.Hint = "The file stands in an upload or a text already, and a file goes into one place only, so naming it again cannot help. Running the command again stores the file anew."
 	case e.APICode == apiCodeFileInUse:
@@ -883,7 +883,7 @@ html. A new description that would drop them is refused unless
 				if err != nil {
 					return uploadRefusal(s, err)
 				}
-				dropped, err := a.guardOverFiles(s, current.Value.ProjectID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.DescriptionSource, current.Value.Description), *input.Description, dropAttachments,
+				dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.DescriptionSource, current.Value.Description), *input.Description, dropAttachments,
 					"the upload has %s in its description, and the new one would drop them",
 					"Change the descriptionSource from docs uploads show --json and send it back with --description-format html, or give --drop-attachments.")
 				if err != nil {
@@ -1043,7 +1043,7 @@ that would drop them is refused unless --drop-attachments is given.`,
 			if err != nil {
 				return err
 			}
-			dropped, err := a.keepsTheAttachmentsOfAComment(s, under.projectID, a.closedToComments(s, under), under.comments, args[0], body, dropAttachments,
+			dropped, err := a.keepsTheAttachmentsOfAComment(s, under.areaID, a.closedToComments(s, under), under.comments, args[0], body, dropAttachments,
 				"Change the bodySource of the comment from docs show --json and send it back with --format html, or give --drop-attachments.")
 			if err != nil {
 				return err
@@ -1220,11 +1220,11 @@ func entryOfFlags(cmd *cobra.Command, documentID, uploadID string) (api.Commente
 // entry it hangs on: whether the text it replaces carries files or mentions
 // that Markdown cannot hold, and whether Minka would take the change at all.
 type commentedEntry struct {
-	projectID string
-	toolID    string
-	folder    *api.FolderReference
-	archived  bool
-	comments  []api.Comment
+	areaID   string
+	toolID   string
+	folder   *api.FolderReference
+	archived bool
+	comments []api.Comment
 }
 
 func (a *app) entryUnder(s *session, entry api.Commented) (commentedEntry, error) {
@@ -1234,14 +1234,14 @@ func (a *app) entryUnder(s *session, entry api.Commented) (commentedEntry, error
 			return commentedEntry{}, documentRefusal(s, err)
 		}
 		u := upload.Value
-		return commentedEntry{projectID: u.ProjectID, toolID: u.ToolID, folder: u.Folder, archived: u.Archived, comments: u.Comments}, nil
+		return commentedEntry{areaID: u.AreaID, toolID: u.ToolID, folder: u.Folder, archived: u.Archived, comments: u.Comments}, nil
 	}
 	document, err := s.client.Document(a.ctx, entry.ID)
 	if err != nil {
 		return commentedEntry{}, documentRefusal(s, err)
 	}
 	d := document.Value
-	return commentedEntry{projectID: d.ProjectID, toolID: d.ToolID, folder: d.Folder, archived: d.Archived, comments: d.Comments}, nil
+	return commentedEntry{areaID: d.AreaID, toolID: d.ToolID, folder: d.Folder, archived: d.Archived, comments: d.Comments}, nil
 }
 
 // closedToComments says whether Minka refuses every change of a comment under
@@ -1251,7 +1251,7 @@ func (a *app) entryUnder(s *session, entry api.Commented) (commentedEntry, error
 // which loses its files. The entry says archived for either, so where it
 // stands in a folder the folder is read to tell the two apart, and below an
 // archived folder the guard stays. Against a Minka that refuses there, that
-// costs the read of the folder and of the archived projects and a second run
+// costs the read of the folder and of the archived areas and a second run
 // with the flag to reach the refusal; a guard too few costs the files.
 func (a *app) closedToComments(s *session, entry commentedEntry) func() (bool, error) {
 	return func() (bool, error) {
@@ -1298,9 +1298,9 @@ func refusedLoss(loss richtext.Loss, allowed bool, message, hint string) ([]stri
 // aside where Minka refuses the write whatever is sent: nothing can be lost
 // there, and Minka's refusal says what is really wrong where the guard's would
 // point at a flag that cannot help. What the read of the text shows is asked
-// through closed; whether the project is archived no such read says. Both are
+// through closed; whether the area is archived no such read says. Both are
 // asked only where the guard is about to refuse.
-func (a *app) guardOverFiles(s *session, projectID string, closed func() (bool, error), current, replacement string, allowed bool, message, hint string) ([]string, error) {
+func (a *app) guardOverFiles(s *session, areaID string, closed func() (bool, error), current, replacement string, allowed bool, message, hint string) ([]string, error) {
 	dropped, refusal := keepsTheAttachments(current, replacement, allowed, message, hint)
 	if refusal == nil {
 		return dropped, nil
@@ -1309,12 +1309,12 @@ func (a *app) guardOverFiles(s *session, projectID string, closed func() (bool, 
 	if err != nil || refusedAnyway {
 		return nil, err
 	}
-	archived, err := s.client.Projects(a.ctx, true)
+	archived, err := s.client.Areas(a.ctx, true)
 	if err != nil {
 		return nil, s.fail(err)
 	}
-	for _, project := range archived.Value {
-		if project.ID == projectID && project.Status == "archived" {
+	for _, area := range archived.Value {
+		if area.ID == areaID && area.Status == "archived" {
 			return nil, nil
 		}
 	}
@@ -1331,7 +1331,7 @@ func closedIf(archived bool) func() (bool, error) {
 // replaces. Only its author changes a comment, and Minka refuses one of
 // somebody else whatever is sent, so there its answer comes and not the guard.
 // Whose the comment is gets asked only where the guard is about to refuse.
-func (a *app) keepsTheAttachmentsOfAComment(s *session, projectID string, closed func() (bool, error), comments []api.Comment, commentID, body string, allowed bool, hint string) ([]string, error) {
+func (a *app) keepsTheAttachmentsOfAComment(s *session, areaID string, closed func() (bool, error), comments []api.Comment, commentID, body string, allowed bool, hint string) ([]string, error) {
 	const message = "the comment has %s, and the new text would drop them"
 	for _, current := range comments {
 		if current.ID != commentID {
@@ -1349,7 +1349,7 @@ func (a *app) keepsTheAttachmentsOfAComment(s *session, projectID string, closed
 		if current.Author.ID != me {
 			return nil, nil
 		}
-		return a.guardOverFiles(s, projectID, closed, text, body, allowed, message, hint)
+		return a.guardOverFiles(s, areaID, closed, text, body, allowed, message, hint)
 	}
 	return nil, nil
 }
@@ -1452,13 +1452,13 @@ func documentRefusal(s *session, err error) *Error {
 	}
 	switch {
 	case e.APICode == apiCodePersonCannotSeeIt:
-		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --notify is a client of the project, or an agent working for one, and is told only about a document in a folder shown to clients, in a tool shown to clients. Name somebody else. Which tools and folders the clients are shown is decided in Minka on the web."
+		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --notify is a client of the area, or an agent working for one, and is told only about a document in a folder shown to clients, in a tool shown to clients. Name somebody else. Which tools and folders the clients are shown is decided in Minka on the web."
 	case e.APICode == apiCodeDocumentArchived:
 		e.Hint = "The document, or a folder above it, lies in the archive. It can be read; nothing is written on it until it is brought back with minka docs unarchive <documentId>, or where a folder above it is archived, minka docs folders unarchive <folderId>."
 	case e.APICode == apiCodeUploadArchived:
 		e.Hint = "The upload, or a folder above it, lies in the archive. It can be read; nothing is written on it until it is brought back with minka docs uploads unarchive <uploadId>, or where a folder above it is archived, minka docs folders unarchive <folderId>."
 	case e.APICode == apiCodeFolderUnknown:
-		e.Hint = "This Docs & Files tool has no such folder, it is in the trash, or you are a client of the project and it is not shown to you. List the folders with: minka docs list <toolId>"
+		e.Hint = "This Docs & Files tool has no such folder, it is in the trash, or you are a client of the area and it is not shown to you. List the folders with: minka docs list <toolId>"
 	case e.APICode == apiCodeFolderArchived:
 		e.Hint = "The folder, or one above it, lies in the archive and takes nothing new. Write at the top of the tool or in another folder, or bring the folder back first: minka docs folders unarchive <folderId>"
 	case e.APICode == apiCodeDecisionBlockInvalid:
@@ -1701,7 +1701,7 @@ func entryDetails(commentCount int, archived bool, more ...string) string {
 
 func renderDocument(w io.Writer, document api.Document) {
 	fmt.Fprintf(w, "# %s\n", document.Title)
-	fmt.Fprintf(w, "Document: %s\nTool: %s\nProject: %s\n", document.ID, document.ToolID, document.ProjectID)
+	fmt.Fprintf(w, "Document: %s\nTool: %s\nArea: %s\n", document.ID, document.ToolID, document.AreaID)
 	renderEntryPlace(w, document.Folder, document.Path, document.Archived)
 	if document.Locked {
 		fmt.Fprintln(w, "Locked: yes, title and body take no write until it is unlocked")
@@ -1730,7 +1730,7 @@ func renderDocument(w io.Writer, document api.Document) {
 
 func renderFilesUpload(w io.Writer, upload api.FilesUpload) {
 	fmt.Fprintf(w, "# %s\n", upload.Title)
-	fmt.Fprintf(w, "Upload: %s\nTool: %s\nProject: %s\n", upload.ID, upload.ToolID, upload.ProjectID)
+	fmt.Fprintf(w, "Upload: %s\nTool: %s\nArea: %s\n", upload.ID, upload.ToolID, upload.AreaID)
 	renderEntryPlace(w, upload.Folder, upload.Path, upload.Archived)
 	fmt.Fprintf(w, "File: %s (%s, %s, %s)\n", upload.File.Filename, upload.File.ContentType, fileSize(upload.File.ByteSize), upload.File.ID)
 	labelLine(w, upload.Labels)

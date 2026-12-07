@@ -6,7 +6,7 @@ import (
 )
 
 // Locking and unlocking refuse in Minka's order: the document and the client
-// first, then the project, then the archive, and only then the lock itself.
+// first, then the area, then the archive, and only then the lock itself.
 func TestLockAndUnlockRefuseInMinkasOrder(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -22,17 +22,17 @@ func TestLockAndUnlockRefuseInMinkasOrder(t *testing.T) {
 		{"not locked", nil, "", "unlock", nil, "422 documentNotLocked"},
 		{"a client, shown the document", func(_ *Server, f *Fixture) { f.Folder.ShownToClients = true }, "minka_pat_client", "lock", nil, "404"},
 		{"a client unlocking", func(s *Server, f *Fixture) { f.Folder.ShownToClients = true; s.LockDocument(f.DocumentInFolder.ID) }, "minka_pat_client", "unlock", nil, "404"},
-		{"a client in an archived project", func(_ *Server, f *Fixture) { f.Folder.ShownToClients = true; f.Project.Archived = true }, "minka_pat_client", "lock", nil, "404"},
+		{"a client in an archived area", func(_ *Server, f *Fixture) { f.Folder.ShownToClients = true; f.Area.Archived = true }, "minka_pat_client", "lock", nil, "404"},
 		{"an outsider", nil, "stranger", "lock", nil, "404"},
 		{"a draft", nil, "", "lock", func(f *Fixture) *Document { return f.DraftDocument }, "404"},
-		{"an archived project, locked already", func(s *Server, f *Fixture) { s.LockDocument(f.DocumentInFolder.ID); f.Project.Archived = true }, "", "lock", nil, "422 projectArchived"},
-		{"an archived project, not locked", func(_ *Server, f *Fixture) { f.Project.Archived = true }, "", "unlock", nil, "422 projectArchived"},
+		{"an archived area, locked already", func(s *Server, f *Fixture) { s.LockDocument(f.DocumentInFolder.ID); f.Area.Archived = true }, "", "lock", nil, "422 areaArchived"},
+		{"an archived area, not locked", func(_ *Server, f *Fixture) { f.Area.Archived = true }, "", "unlock", nil, "422 areaArchived"},
 		{"in the archive, locked already", func(s *Server, f *Fixture) { s.LockDocument(f.ArchivedDocument.ID) }, "", "lock", func(f *Fixture) *Document { return f.ArchivedDocument }, "422 documentArchived"},
 		{"in the archive, not locked", nil, "", "unlock", func(f *Fixture) *Document { return f.ArchivedDocument }, "422 documentArchived"},
 		{"below an archived folder", nil, "", "lock", func(f *Fixture) *Document { return f.DocumentBelowTheArchivedFolder }, "422 documentArchived"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s, f := New(t)
+			s, f := newSpeakingArea(t)
 			s.Tokens["minka_pat_client"] = f.Client.ID
 			if c.set != nil {
 				c.set(s, f)
@@ -59,7 +59,7 @@ func TestLockAndUnlockRefuseInMinkasOrder(t *testing.T) {
 // the rows of the moment; unlocking lists them afresh, and the document takes
 // a new title again.
 func TestALockHoldsTheNewestVersionUntilItIsUnlocked(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Document.Body = blockOf(f.Decisions.ID, "")
 	address := "/api/v1/documents/" + f.Document.ID
 	updatedAt := f.Document.UpdatedAt

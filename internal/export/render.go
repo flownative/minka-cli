@@ -29,11 +29,13 @@ const (
 	fileUpload   = "upload"
 )
 
-// The pages of Minka an address in a text may name an entry by.
+// The pages of Minka an address in a text may name an entry by. An address
+// keeps the spelling of the Minka it was written on, and an older one calls
+// an area a project.
 var (
-	documentPage = regexp.MustCompile(`^/projects/[^/]+/files/[^/]+/([^/]+)/?$`)
-	uploadPage   = regexp.MustCompile(`^/projects/[^/]+/files/[^/]+/uploads/([^/]+)/?$`)
-	folderPage   = regexp.MustCompile(`^/projects/[^/]+/files/[^/]+/folders/([^/]+)/?$`)
+	documentPage = regexp.MustCompile(`^/(?:areas|projects)/[^/]+/files/[^/]+/([^/]+)/?$`)
+	uploadPage   = regexp.MustCompile(`^/(?:areas|projects)/[^/]+/files/[^/]+/uploads/([^/]+)/?$`)
+	folderPage   = regexp.MustCompile(`^/(?:areas|projects)/[^/]+/files/[^/]+/folders/([^/]+)/?$`)
 	itemPage     = regexp.MustCompile(`^/go/item/([^/]+)/?$`)
 	yamlControls = regexp.MustCompile(`[\x{7f}-\x{9f}]`)
 )

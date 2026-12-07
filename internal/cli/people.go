@@ -17,21 +17,21 @@ match exactly one person, ignoring case.`
 const mentionHelp = `Every person carries a mention: the markup that names them in a text. Put
 mention.markup from --json into a descriptionSource or a bodySource unchanged
 and send that back as HTML; the person is then named, notified and subscribed
-to the card. A mention holds in the circle it was asked for, so one of a
-project belongs in texts of that project and one of a conversation in that
+to the card. A mention holds in the circle it was asked for, so one of an
+area belongs in texts of that area and one of a conversation in that
 conversation.`
 
 func (a *app) newPeopleCmd() *cobra.Command {
-	return group("people", "List the people of a project, add them and take them out", a.newPeopleListCmd(), a.newPeopleAddCmd(), a.newPeopleRemoveCmd())
+	return group("people", "List the people of an area, add them and take them out", a.newPeopleListCmd(), a.newPeopleAddCmd(), a.newPeopleRemoveCmd())
 }
 
 func (a *app) newPeopleListCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "list <projectId>",
-		Short: "List the members of a project, the people its cards can be assigned to",
-		Long: "Lists the members of a project: whom its cards can be assigned to, and whom\n" +
+		Use:   "list <areaId>",
+		Short: "List the members of an area, the people its cards can be assigned to",
+		Long: "Lists the members of an area: whom its cards can be assigned to, and whom\n" +
 			"its texts may name.\n\n" + mentionHelp,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -84,7 +84,7 @@ func (a *app) newConversationsPeopleCmd() *cobra.Command {
 	}
 }
 
-func renderPeople(w io.Writer, people []api.ProjectMember) {
+func renderPeople(w io.Writer, people []api.AreaMember) {
 	if len(people) == 0 {
 		fmt.Fprintln(w, "No people.")
 		return
@@ -100,8 +100,8 @@ func renderPeople(w io.Writer, people []api.ProjectMember) {
 func (a *app) newCardsAssignCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "assign <cardId> <person>",
-		Short: "Assign a member of the project to a card",
-		Long: `Assigns one person to a card. Only members of the project of the card can be
+		Short: "Assign a member of the area to a card",
+		Long: `Assigns one person to a card. Only members of the area of the card can be
 assigned. Assigning somebody who is assigned already changes nothing and
 succeeds.
 
@@ -121,7 +121,7 @@ succeeds.
 			if err != nil {
 				return s.fail(err)
 			}
-			members, err := s.client.People(a.ctx, card.Value.ProjectID)
+			members, err := s.client.People(a.ctx, card.Value.AreaID)
 			if err != nil {
 				return s.fail(err)
 			}
@@ -157,7 +157,7 @@ func (a *app) newCardsUnassignCmd() *cobra.Command {
 		Use:   "unassign <cardId> <person>",
 		Short: "Take a person off a card",
 		Long: `Takes one person off a card. Taking off somebody who is not assigned changes
-nothing and succeeds. Somebody who left the project can still be taken off.
+nothing and succeeds. Somebody who left the area can still be taken off.
 
 ` + personHelp,
 		Example: `  minka cards unassign 0199... me`,
@@ -174,7 +174,7 @@ nothing and succeeds. Somebody who left the project can still be taken off.
 			if err != nil {
 				return s.fail(err)
 			}
-			members, err := s.client.People(a.ctx, card.Value.ProjectID)
+			members, err := s.client.People(a.ctx, card.Value.AreaID)
 			if err != nil {
 				return s.fail(err)
 			}
@@ -210,20 +210,20 @@ nothing and succeeds. Somebody who left the project can still be taken off.
 }
 
 // peopleOnCardFirst lists the people named on a card before the other members
-// of its project, each once, so that somebody who left the project is still
+// of its area, each once, so that somebody who left the area is still
 // found. A person who is still a member keeps the e-mail address the member
 // list has for them.
-func peopleOnCardFirst(onCard []api.PersonReference, members []api.ProjectMember) []api.ProjectMember {
-	memberByID := make(map[string]api.ProjectMember, len(members))
+func peopleOnCardFirst(onCard []api.PersonReference, members []api.AreaMember) []api.AreaMember {
+	memberByID := make(map[string]api.AreaMember, len(members))
 	for _, member := range members {
 		memberByID[member.ID] = member
 	}
-	candidates := make([]api.ProjectMember, 0, len(onCard)+len(members))
+	candidates := make([]api.AreaMember, 0, len(onCard)+len(members))
 	known := map[string]bool{}
 	for _, person := range onCard {
 		candidate, isMember := memberByID[person.ID]
 		if !isMember {
-			candidate = api.ProjectMember{ID: person.ID, Name: person.Name}
+			candidate = api.AreaMember{ID: person.ID, Name: person.Name}
 		}
 		candidates = append(candidates, candidate)
 		known[person.ID] = true
@@ -238,7 +238,7 @@ func peopleOnCardFirst(onCard []api.PersonReference, members []api.ProjectMember
 
 // natureOf says what sort of being somebody is, and for an agent whom it acts
 // for.
-func natureOf(person api.ProjectMember) string {
+func natureOf(person api.AreaMember) string {
 	if person.Principal != nil {
 		return person.Kind + " for " + person.Principal.Name
 	}
@@ -256,16 +256,16 @@ func hasPerson(people []api.PersonReference, id string) bool {
 
 // resolveMembers finds the people to assign to a new card on a board, before
 // the card is created.
-func (a *app) resolveMembers(s *session, board *api.Board, values []string) ([]api.ProjectMember, error) {
+func (a *app) resolveMembers(s *session, board *api.Board, values []string) ([]api.AreaMember, error) {
 	if len(values) == 0 {
 		return nil, nil
 	}
-	members, err := s.client.People(a.ctx, board.ProjectID)
+	members, err := s.client.People(a.ctx, board.AreaID)
 	if err != nil {
 		return nil, s.fail(err)
 	}
 
-	var resolved []api.ProjectMember
+	var resolved []api.AreaMember
 	seen := map[string]bool{}
 	for _, value := range values {
 		person, err := resolvePerson(value, members.Value, a.meID(s))
@@ -281,12 +281,12 @@ func (a *app) resolveMembers(s *session, board *api.Board, values []string) ([]a
 }
 
 // peopleOfATool turns the people given for something new in a tool into IDs.
-// An ID and "me" need no read of the project; a name or an e-mail address is
-// looked up among the members of the project the tool stands in, which the
+// An ID and "me" need no read of the area; a name or an e-mail address is
+// looked up among the members of the area the tool stands in, which the
 // tool is read for once, and only then.
-func (a *app) peopleOfATool(s *session, projectOfTool func() (string, error), values []string) ([]string, error) {
+func (a *app) peopleOfATool(s *session, areaOfTool func() (string, error), values []string) ([]string, error) {
 	me := a.meID(s)
-	members := newProjectPeople(a, s, projectOfTool)
+	members := newAreaPeople(a, s, areaOfTool)
 	var ids []string
 	for _, value := range values {
 		if strings.EqualFold(strings.TrimSpace(value), "me") {
@@ -331,12 +331,12 @@ func (a *app) meID(s *session) func() (string, error) {
 // resolvePerson finds a person among candidates by ID, "me", e-mail address or
 // name. An ID that matches no candidate is passed on, so the server says why
 // it refuses it.
-func resolvePerson(value string, candidates []api.ProjectMember, me func() (string, error)) (api.ProjectMember, error) {
+func resolvePerson(value string, candidates []api.AreaMember, me func() (string, error)) (api.AreaMember, error) {
 	wanted, _ := asID(strings.TrimSpace(value))
 	if strings.EqualFold(wanted, "me") {
 		id, err := me()
 		if err != nil {
-			return api.ProjectMember{}, err
+			return api.AreaMember{}, err
 		}
 		wanted = id
 	}
@@ -347,7 +347,7 @@ func resolvePerson(value string, candidates []api.ProjectMember, me func() (stri
 		}
 	}
 
-	var matches []api.ProjectMember
+	var matches []api.AreaMember
 	for _, candidate := range candidates {
 		if strings.EqualFold(candidate.Name, wanted) {
 			matches = append(matches, candidate)
@@ -357,23 +357,23 @@ func resolvePerson(value string, candidates []api.ProjectMember, me func() (stri
 	case len(matches) == 1:
 		return matches[0], nil
 	case len(matches) > 1:
-		return api.ProjectMember{}, &Error{
+		return api.AreaMember{}, &Error{
 			Code:    CodeAmbiguous,
 			Message: fmt.Sprintf("%q matches %d people", value, len(matches)),
 			Hint:    "Give the ID or the e-mail address. Candidates: " + describePeople(matches),
 		}
 	case uuidPattern.MatchString(wanted):
-		return api.ProjectMember{ID: wanted}, nil
+		return api.AreaMember{ID: wanted}, nil
 	default:
-		return api.ProjectMember{}, &Error{
+		return api.AreaMember{}, &Error{
 			Code:    CodeUsage,
-			Message: fmt.Sprintf("nobody in the project matches %q", value),
+			Message: fmt.Sprintf("nobody in the area matches %q", value),
 			Hint:    "People: " + describePeople(candidates),
 		}
 	}
 }
 
-func describePeople(people []api.ProjectMember) string {
+func describePeople(people []api.AreaMember) string {
 	var names []string
 	for _, person := range people {
 		if person.EmailAddress != "" {
@@ -387,7 +387,7 @@ func describePeople(people []api.ProjectMember) string {
 
 // nameOf is the name of a person, taken from a list of assignees when the
 // person was given only by ID.
-func nameOf(person api.ProjectMember, assignees []api.PersonReference) string {
+func nameOf(person api.AreaMember, assignees []api.PersonReference) string {
 	if person.Name != "" {
 		return person.Name
 	}

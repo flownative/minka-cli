@@ -60,10 +60,10 @@ func arrangePlansByHand(e *testEnv) {
 // one; the test below holds the command tree against it.
 var idsInCapitals = []idInCapitals{
 	{command: "tools move", inputs: []string{"--after"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
-		return []string{f.Project.ID, f.Board.ID, "--after", up(f.Chat.ID)}
+		return []string{f.Area.ID, f.Board.ID, "--after", up(f.Chat.ID)}
 	}},
 	{command: "tools move", inputs: []string{"--before"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
-		return []string{f.Project.ID, f.Board.ID, "--before", up(f.Files.ID)}
+		return []string{f.Area.ID, f.Board.ID, "--before", up(f.Files.ID)}
 	}},
 	{command: "cards show", inputs: []string{"<cardId>"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{up(f.CardInTriage.ID)}
@@ -90,7 +90,7 @@ var idsInCapitals = []idInCapitals{
 		return []string{f.CardInTriage.ID, up(f.Anke.ID)}
 	}},
 	{command: "people remove", inputs: []string{"<person>"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
-		return []string{f.Project.ID, up(f.Anke.ID)}
+		return []string{f.Area.ID, up(f.Anke.ID)}
 	}},
 	{command: "cards unassign", inputs: []string{"<person>"}, prepare: func(e *testEnv) {
 		e.fixture.CardInTriage.AssigneeIDs = []string{e.fixture.Anke.ID}
@@ -180,8 +180,8 @@ var idsInCapitals = []idInCapitals{
 	{command: "conversations with", inputs: []string{"<person>"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{up(f.Anke.ID)}
 	}},
-	{command: "conversations with", inputs: []string{"--project"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
-		return []string{"Anke", "--project", up(f.Project.ID)}
+	{command: "conversations with", inputs: []string{"--area"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
+		return []string{"Anke", "--area", up(f.Area.ID)}
 	}},
 	{command: "checkins create", inputs: []string{"--tool", "--ask"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"--tool", up(f.CheckinsTool.ID), "--title", "How is it going?", "--rhythm", "weekly", "--weekday", "mon", "--time", "09:00", "--ask", up(f.Anke.ID)}
@@ -201,8 +201,8 @@ var idsInCapitals = []idInCapitals{
 	{command: "search", inputs: []string{"--tool", "--folder"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"tent", "--tool", up(f.Files.ID), "--folder", up(f.Folder.ID)}
 	}},
-	{command: "search", inputs: []string{"--project"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
-		return []string{"tent", "--project", up(f.Project.ID)}
+	{command: "search", inputs: []string{"--area"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
+		return []string{"tent", "--area", up(f.Area.ID)}
 	}},
 	{command: "docs create", inputs: []string{"--tool", "--folder", "--notify"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"--tool", up(f.Files.ID), "--folder", up(f.Folder.ID), "--title", "Costs", "--audience", "chosen", "--notify", up(f.Anke.ID), "--body", "Four hundred."}
@@ -261,23 +261,23 @@ var idsInCapitals = []idInCapitals{
 	{command: "docs folders create", inputs: []string{"--tool", "--folder"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"--tool", up(f.Files.ID), "--folder", up(f.Folder.ID), "--title", "Offers"}
 	}},
-	{command: "docs uploads create", inputs: []string{"--tool", "--project", "--folder"}, args: func(e *testEnv, f *fakeapi.Fixture) []string {
-		return []string{aFileToUpload(e), "--tool", up(f.Files.ID), "--project", up(f.Project.ID), "--folder", up(f.Folder.ID)}
+	{command: "docs uploads create", inputs: []string{"--tool", "--area", "--folder"}, args: func(e *testEnv, f *fakeapi.Fixture) []string {
+		return []string{aFileToUpload(e), "--tool", up(f.Files.ID), "--area", up(f.Area.ID), "--folder", up(f.Folder.ID)}
 	}},
 	{command: "docs uploads create", inputs: []string{"--blob"}, prepare: func(e *testEnv) {
-		e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Project.ID, Filename: "notes.txt",
+		e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Area.ID, Filename: "notes.txt",
 			ContentType: "text/plain", Content: []byte("Four hundred."), Size: 13, UploaderID: e.fixture.Bruno.ID})
 	}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"--blob", up(storedBlobID), "--tool", f.Files.ID}
 	}},
 	{command: "docs uploads versions create", inputs: []string{"--blob"}, prepare: func(e *testEnv) {
-		e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Project.ID, Filename: "notes.txt",
+		e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Area.ID, Filename: "notes.txt",
 			ContentType: "text/plain", Content: []byte("Four hundred."), Size: 13, UploaderID: e.fixture.Bruno.ID})
 	}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{f.FilesUpload.ID, "--blob", up(storedBlobID)}
 	}},
 	{command: "cards notes attachments create", inputs: []string{"--blob"}, prepare: func(e *testEnv) {
-		e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Project.ID, Filename: "notes.txt",
+		e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Area.ID, Filename: "notes.txt",
 			ContentType: "text/plain", Content: []byte("Four hundred."), Size: 13, UploaderID: e.fixture.Bruno.ID})
 	}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{f.CardInTriage.ID, "--blob", up(storedBlobID)}
@@ -486,8 +486,8 @@ var idsInCapitals = []idInCapitals{
 	{command: "todos subtasks delete", inputs: []string{"<subtask>"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{f.GroupedTodo.ID, up(f.GroupedTodo.Subtasks[0].ID)}
 	}},
-	{command: "uploads create", inputs: []string{"--project"}, args: func(e *testEnv, f *fakeapi.Fixture) []string {
-		return []string{aFileToUpload(e), "--project", up(f.Project.ID)}
+	{command: "uploads create", inputs: []string{"--area"}, args: func(e *testEnv, f *fakeapi.Fixture) []string {
+		return []string{aFileToUpload(e), "--area", up(f.Area.ID)}
 	}},
 	{command: "uploads create", inputs: []string{"--conversation"}, args: func(e *testEnv, f *fakeapi.Fixture) []string {
 		return []string{aFileToUpload(e), "--conversation", up(f.Conversation.ID)}
@@ -509,8 +509,8 @@ var idsInCapitals = []idInCapitals{
 	}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"post", up(f.Post.ID)}
 	}},
-	{command: "labels list", inputs: []string{"--project"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
-		return []string{"--project", up(f.Project.ID)}
+	{command: "labels list", inputs: []string{"--area"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
+		return []string{"--area", up(f.Area.ID)}
 	}},
 	{command: "labels list", inputs: []string{"--board"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"--board", up(f.Board.ID)}
@@ -518,8 +518,8 @@ var idsInCapitals = []idInCapitals{
 	{command: "labels list", inputs: []string{"--tool"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"--tool", up(f.Files.ID)}
 	}},
-	{command: "labels create", inputs: []string{"--project"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
-		return []string{"Fresh", "--project", up(f.Project.ID)}
+	{command: "labels create", inputs: []string{"--area"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
+		return []string{"Fresh", "--area", up(f.Area.ID)}
 	}},
 	{command: "labels create", inputs: []string{"--board"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"Fresh", "--board", up(f.Board.ID)}
@@ -530,8 +530,8 @@ var idsInCapitals = []idInCapitals{
 	{command: "labels edit", inputs: []string{"<label>", "--board"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
 		return []string{up(labelNamed(e, "Stage::Ready").ID), "--board", up(f.Board.ID), "--color", "teal"}
 	}},
-	{command: "labels edit", inputs: []string{"--project"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
-		return []string{"Plain", "--project", up(f.Project.ID), "--color", "teal"}
+	{command: "labels edit", inputs: []string{"--area"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
+		return []string{"Plain", "--area", up(f.Area.ID), "--color", "teal"}
 	}},
 	{command: "labels edit", inputs: []string{"--tool"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"Draft", "--tool", up(f.Files.ID), "--color", "teal"}
@@ -539,13 +539,13 @@ var idsInCapitals = []idInCapitals{
 	{command: "labels rename-scope", inputs: []string{"--board"}, prepare: withLabels, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"Stage", "Phase", "--board", up(f.Board.ID)}
 	}},
-	{command: "labels rename-scope", inputs: []string{"--project"}, prepare: func(e *testEnv) {
-		e.server.AddLabel(e.fixture.Project.ID, "", "Priority::High", "red")
+	{command: "labels rename-scope", inputs: []string{"--area"}, prepare: func(e *testEnv) {
+		e.server.AddLabel(e.fixture.Area.ID, "", "Priority::High", "red")
 	}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
-		return []string{"Priority", "Urgency", "--project", up(f.Project.ID)}
+		return []string{"Priority", "Urgency", "--area", up(f.Area.ID)}
 	}},
 	{command: "labels rename-scope", inputs: []string{"--tool"}, prepare: func(e *testEnv) {
-		e.server.AddLabel(e.fixture.Project.ID, e.fixture.Files.ID, "State::Draft", "red")
+		e.server.AddLabel(e.fixture.Area.ID, e.fixture.Files.ID, "State::Draft", "red")
 	}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"State", "Phase", "--tool", up(f.Files.ID)}
 	}},
@@ -555,14 +555,14 @@ var idsInCapitals = []idInCapitals{
 	{command: "labels move", inputs: []string{"--before"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"Stage::Late", "--board", f.Board.ID, "--before", up(labelNamed(e, "Stage::Ready").ID)}
 	}},
-	{command: "labels move", inputs: []string{"--project"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
-		return []string{"Plain", "--project", up(f.Project.ID), "--first"}
+	{command: "labels move", inputs: []string{"--area"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
+		return []string{"Plain", "--area", up(f.Area.ID), "--first"}
 	}},
 	{command: "labels move", inputs: []string{"--tool"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"Draft", "--tool", up(f.Files.ID), "--first"}
 	}},
-	{command: "labels delete", inputs: []string{"<label>", "--project"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
-		return []string{up(labelNamed(e, "Plain").ID), "--project", up(f.Project.ID)}
+	{command: "labels delete", inputs: []string{"<label>", "--area"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
+		return []string{up(labelNamed(e, "Plain").ID), "--area", up(f.Area.ID)}
 	}},
 	{command: "labels delete", inputs: []string{"--board"}, prepare: withLabels, args: func(e *testEnv, f *fakeapi.Fixture) []string {
 		return []string{"Stage::Late", "--board", up(f.Board.ID)}
@@ -701,7 +701,7 @@ var idInputsExcepted = map[string]string{
 	"posts list --before":          "a place Minka hands over",
 	"todos completed --before":     "a place Minka hands over",
 	"import basecamp --project":    "an ID of Basecamp",
-	"projects create --category":   "a name of the organization's list",
+	"areas create --category":      "a name of the organization's list",
 }
 
 // idFlagNames are the flags that take an ID wherever they are. The tree test
@@ -712,7 +712,7 @@ var idInputsExcepted = map[string]string{
 // in a variable or on another receiver is not: todogroups move passes its flag
 // in a variable and cards move passes neighbourCard, and both are covered only
 // because --after and --before are on the list.
-var idFlagNames = []string{"after", "before", "event", "applies-to-event", "supersedes", "revokes", "assignee", "notify-when-done", "notify", "ask", "person", "list", "group", "tool", "board", "folder", "document", "upload", "blob", "category", "project", "conversation", "column", "client-message-id", "client-entry-id", "reply-to", "participant", "template", "todo"}
+var idFlagNames = []string{"after", "before", "event", "applies-to-event", "supersedes", "revokes", "assignee", "notify-when-done", "notify", "ask", "person", "list", "group", "tool", "board", "folder", "document", "upload", "blob", "category", "area", "conversation", "column", "client-message-id", "client-entry-id", "reply-to", "participant", "template", "todo"}
 
 // idPositions are the positions that take an ID among other names for a thing;
 // a position whose name ends in "Id" takes nothing else and is held by the
@@ -833,12 +833,12 @@ func TestEveryPositionThatTakesAnIDHandsItOnInLowercase(t *testing.T) {
 	}
 }
 
-// A project named for a lookup is checked as an ID before anything is asked.
-func TestAConversationLooksUpNoNameInAProjectThatIsNoID(t *testing.T) {
+// An area named for a lookup is checked as an ID before anything is asked.
+func TestAConversationLooksUpNoNameInAnAreaThatIsNoID(t *testing.T) {
 	e := newTestEnv(t)
 	before := len(e.server.Requests())
 
-	_, r := e.runJSON("", "conversations", "with", "Anke", "--project", "nonsense")
+	_, r := e.runJSON("", "conversations", "with", "Anke", "--area", "nonsense")
 	expectCode(t, r, ExitUsage)
 	if sent := e.server.Requests()[before:]; len(sent) != 0 {
 		t.Fatalf("%d requests went out, the first to %s", len(sent), sent[0].Path)

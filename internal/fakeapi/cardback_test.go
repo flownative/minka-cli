@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// storedBy puts an upload into the project of the fixture, as somebody stored
+// storedBy puts an upload into the area of the fixture, as somebody stored
 // it a moment before.
 func storedBy(s *Server, f *Fixture, uploaderID, name string, content []byte, contentType string) *Upload {
-	upload := &Upload{ID: newID(), Circle: f.Project.ID, Filename: name, ContentType: contentType, Content: content, Size: len(content), UploaderID: uploaderID}
+	upload := &Upload{ID: newID(), Circle: f.Area.ID, Filename: name, ContentType: contentType, Content: content, Size: len(content), UploaderID: uploaderID}
 	s.Uploads = append(s.Uploads, upload)
 	return upload
 }
@@ -36,7 +36,7 @@ func attachments(card *Card) string {
 // upload last: a card that takes no changes is the reason whatever the upload
 // is, and a field that names no upload is refused before the archive.
 func TestTheFakeChecksAnAttachInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[clientToken] = f.Client.ID
 	path := attachments(f.CardInTriage)
 	mine := storedBy(s, f, f.Bruno.ID, "plan.md", []byte("one"), "text/markdown")
@@ -55,11 +55,11 @@ func TestTheFakeChecksAnAttachInMinkasOrder(t *testing.T) {
 		}
 	}
 
-	f.Project.Archived = true
-	if got := sendAs(t, s, f.Token, "POST", path, "application/json", `{"upload":"`+ankes.ID+`"}`); got != "422 projectArchived" {
-		t.Errorf("archived project: %s", got)
+	f.Area.Archived = true
+	if got := sendAs(t, s, f.Token, "POST", path, "application/json", `{"upload":"`+ankes.ID+`"}`); got != "422 areaArchived" {
+		t.Errorf("archived area: %s", got)
 	}
-	f.Project.Archived = false
+	f.Area.Archived = false
 	putAway(s, f, f.CardInTriage)
 	if got := sendAs(t, s, f.Token, "POST", path, "application/json", `{"upload":"`+ankes.ID+`"}`); got != "422 cardArchived" {
 		t.Errorf("archived card: %s", got)
@@ -75,7 +75,7 @@ func TestTheFakeChecksAnAttachInMinkasOrder(t *testing.T) {
 // One name is one file; the newest version alone is listed and served, and
 // an upload on a back goes nowhere else.
 func TestTheFakeKeepsOneFilePerNameAndServesTheNewest(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := attachments(f.CardInTriage)
 	first := storedBy(s, f, f.Bruno.ID, "plan.md", []byte("one"), "text/markdown")
 	second := storedBy(s, f, f.Bruno.ID, "plan.md", []byte("two"), "text/markdown")
@@ -120,7 +120,7 @@ func TestTheFakeKeepsOneFilePerNameAndServesTheNewest(t *testing.T) {
 
 // The whole back is the team's: a client reads and writes none of it.
 func TestTheFakeKeepsTheBackFromAClient(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[clientToken] = f.Client.ID
 	card := f.CardInTriage
 	upload := storedBy(s, f, f.Bruno.ID, "plan.md", []byte("one"), "text/markdown")

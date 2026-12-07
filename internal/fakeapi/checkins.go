@@ -15,7 +15,7 @@ import (
 	"github.com/flownative/minka-cli/internal/richtext"
 )
 
-// What the check-ins of a project take, as the server holds them.
+// What the check-ins of an area take, as the server holds them.
 const (
 	maxAnswerLength         = 100000
 	answersOnAPage          = 50
@@ -40,19 +40,19 @@ const (
 // none.
 var timeOfDayPattern = regexp.MustCompile(`^(\d{1,2}):(\d{2})(?::00)?$`)
 
-// CheckinsTool is a Check-ins tool of a project, with its questions in the
+// CheckinsTool is a Check-ins tool of an area, with its questions in the
 // order they were set up.
 type CheckinsTool struct {
-	ID        string
-	ProjectID string
-	Title     string
+	ID     string
+	AreaID string
+	Title  string
 
-	// Archived is a tool whose status is no longer active: the project names
+	// Archived is a tool whose status is no longer active: the area names
 	// it among its tools no more, and at its own address it is read and
 	// written as before.
 	Archived bool
 
-	// Trashed is a tool in the trash of its project: it and its questions are
+	// Trashed is a tool in the trash of its area: it and its questions are
 	// at no address, and nobody is reminded of them.
 	Trashed bool
 
@@ -74,7 +74,7 @@ type CheckinQuestion struct {
 	CreatedAt time.Time
 	Trashed   bool
 
-	// ShownToClients says whether the clients of the project see the question;
+	// ShownToClients says whether the clients of the area see the question;
 	// a client it is not shown to cannot be named to be asked, and one asked
 	// before is named nowhere.
 	ShownToClients bool
@@ -104,7 +104,7 @@ type CheckinReminder struct {
 }
 
 func (s *Server) registerCheckinsRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/checkins", s.authenticated(s.checkinsTools))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/checkins", s.authenticated(s.checkinsTools))
 	mux.HandleFunc("GET /api/v1/checkins/{toolId}", s.authenticated(s.checkinsTool))
 	mux.HandleFunc("GET /api/v1/checkins/{toolId}/questions", s.authenticated(s.checkinQuestions))
 	mux.HandleFunc("POST /api/v1/checkins/{toolId}/questions", s.authenticated(s.addCheckinQuestion))
@@ -119,24 +119,24 @@ func (s *Server) registerCheckinsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/me/checkin-reminders", s.authenticated(s.myCheckinReminders))
 }
 
-// checkinsTools lists the Check-ins tools of a project that are in use, in the
-// order of the project page.
+// checkinsTools lists the Check-ins tools of an area that are in use, in the
+// order of the area page.
 func (s *Server) checkinsTools(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 	tools := []any{}
 	for _, tool := range s.CheckinsTools {
-		if tool.ProjectID == project.ID && !tool.Archived && !tool.Trashed {
+		if tool.AreaID == area.ID && !tool.Archived && !tool.Trashed {
 			tools = append(tools, map[string]any{"id": tool.ID, "title": tool.Title, "appUrl": s.checkinsToolURL(tool)})
 		}
 	}
 	writeJSON(w, http.StatusOK, tools)
 }
 
-// checkinsTool reads a tool by its identifier alone, with the project it
+// checkinsTool reads a tool by its identifier alone, with the area it
 // stands in. A tool no longer in use is read as well.
 func (s *Server) checkinsTool(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool := s.visibleCheckinsTool(r.PathValue("toolId"), person)
@@ -144,7 +144,7 @@ func (s *Server) checkinsTool(w http.ResponseWriter, r *http.Request, person *Pe
 		notFound(w)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.ProjectID, tool.Title, s.checkinsToolURL(tool)))
+	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.AreaID, tool.Title, s.checkinsToolURL(tool)))
 }
 
 // checkinQuestions lists the questions of a tool out of the trash, the oldest
@@ -166,7 +166,7 @@ func (s *Server) checkinQuestions(w http.ResponseWriter, r *http.Request, person
 
 // addCheckinQuestion sets up a question that starts on the writer's today. The
 // tool is looked up first, then the body is read field by field, the wording
-// and the schedule held, and nobody asked, the archived project and a stranger
+// and the schedule held, and nobody asked, the archived area and a stranger
 // among the people come last, in that order.
 func (s *Server) addCheckinQuestion(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool := s.visibleCheckinsTool(r.PathValue("toolId"), person)
@@ -198,7 +198,7 @@ func (s *Server) addCheckinQuestion(w http.ResponseWriter, r *http.Request, pers
 		nobodyAsked(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	// A question set up through the API is shown to no client.
@@ -268,7 +268,7 @@ func (s *Server) updateCheckinQuestion(w http.ResponseWriter, r *http.Request, p
 		nobodyAsked(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if !s.allAsked(w, tool, question, asked) {
@@ -297,16 +297,16 @@ func (s *Server) resumeCheckinQuestion(w http.ResponseWriter, r *http.Request, p
 	s.setCheckinQuestionPaused(w, r, person, false)
 }
 
-// setCheckinQuestionPaused reads no body. In an archived project it refuses
+// setCheckinQuestionPaused reads no body. In an archived area it refuses
 // whatever state the question is in, because the statement that finds a
-// question in that state asks for a project in use as well.
+// question in that state asks for an area in use as well.
 func (s *Server) setCheckinQuestionPaused(w http.ResponseWriter, r *http.Request, person *Person, paused bool) {
 	tool, question := s.visibleCheckinQuestion(r.PathValue("questionId"), person)
 	if question == nil {
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	question.Paused = paused
@@ -400,7 +400,7 @@ func (s *Server) addCheckinAnswer(w http.ResponseWriter, r *http.Request, person
 		}
 		groupOn = *askedFor
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 
@@ -445,7 +445,7 @@ func (s *Server) updateCheckinAnswer(w http.ResponseWriter, r *http.Request, per
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if body != answer.Body {
@@ -468,8 +468,8 @@ func (s *Server) myCheckinReminders(w http.ResponseWriter, _ *http.Request, pers
 	}
 	var reminders []open
 	for _, tool := range s.CheckinsTools {
-		project := s.projectWithID(tool.ProjectID)
-		if tool.Trashed || project == nil || project.Archived || !slices.Contains(project.MemberIDs, person.ID) {
+		area := s.areaWithID(tool.AreaID)
+		if tool.Trashed || area == nil || area.Archived || !slices.Contains(area.MemberIDs, person.ID) {
 			continue
 		}
 		for _, question := range tool.Questions {
@@ -491,7 +491,7 @@ func (s *Server) myCheckinReminders(w http.ResponseWriter, _ *http.Request, pers
 	for _, one := range reminders[:min(len(reminders), mostOpenCheckinReminder)] {
 		list = append(list, map[string]any{
 			"question": map[string]any{"id": one.question.ID, "title": one.question.Title},
-			"project":  s.projectReference(one.tool.ProjectID),
+			"area":     s.areaReference(one.tool.AreaID),
 			"tool":     map[string]any{"id": one.tool.ID, "title": one.tool.Title},
 			"askedFor": one.reminder.AskedFor, "askedAt": timestamp(one.reminder.AskedAt),
 			"appUrl": s.checkinQuestionURL(one.tool, one.question) + "?askedFor=" + one.reminder.AskedFor,
@@ -619,13 +619,13 @@ func storedAnswer(w http.ResponseWriter, value string) (string, bool) {
 	return stored, true
 }
 
-// allAsked refuses the write where somebody named is no member of the project
-// or may not see the question, which a client of the project may not where the
+// allAsked refuses the write where somebody named is no member of the area
+// or may not see the question, which a client of the area may not where the
 // question is not shown to clients. Minka answers both alike.
 func (s *Server) allAsked(w http.ResponseWriter, tool *CheckinsTool, question *CheckinQuestion, ids []string) bool {
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	for _, id := range ids {
-		if !slices.Contains(project.MemberIDs, id) || !s.seesQuestion(s.People[id], question) {
+		if !slices.Contains(area.MemberIDs, id) || !s.seesQuestion(s.People[id], question) {
 			notAskable(w)
 			return false
 		}
@@ -648,7 +648,7 @@ func askedOnly(carried, named, offered []string) []string {
 }
 
 func notAskable(w http.ResponseWriter) {
-	unprocessable(w, "personNotAProjectMember", "Only a member of the project can be asked.")
+	unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be asked.")
 }
 
 func nobodyAsked(w http.ResponseWriter) {
@@ -657,11 +657,11 @@ func nobodyAsked(w http.ResponseWriter) {
 
 // shownAsAsked are the people asked who are still members and who may see the
 // question, in the order of the members' names. An agent that stepped down is
-// a member only where its project was archived then, and is listed there.
+// a member only where its area was archived then, and is listed there.
 func (s *Server) shownAsAsked(tool *CheckinsTool, question *CheckinQuestion) []string {
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	var asked []string
-	for _, id := range project.MemberIDs {
+	for _, id := range area.MemberIDs {
 		member := s.People[id]
 		if !slices.Contains(question.AskedIDs, id) || !s.seesQuestion(member, question) {
 			continue
@@ -776,14 +776,14 @@ func (s *Server) shownAnswers(question *CheckinQuestion) []*CheckinAnswer {
 	return answers
 }
 
-// visibleCheckinsTool finds a tool that is not in the trash, in a project the
+// visibleCheckinsTool finds a tool that is not in the trash, in an area the
 // person is a member of. A tool that is no longer in use is found as well.
 func (s *Server) visibleCheckinsTool(toolID string, person *Person) *CheckinsTool {
 	if !uuidPattern.MatchString(toolID) {
 		return nil
 	}
 	for _, tool := range s.CheckinsTools {
-		if tool.ID == toolID && !tool.Trashed && s.visibleProject(tool.ProjectID, person) != nil {
+		if tool.ID == toolID && !tool.Trashed && s.visibleArea(tool.AreaID, person) != nil {
 			return tool
 		}
 	}
@@ -801,7 +801,7 @@ func (s *Server) visibleCheckinQuestion(questionID string, person *Person) (*Che
 			if question.ID != questionID || question.Trashed || tool.Trashed {
 				continue
 			}
-			if s.visibleProject(tool.ProjectID, person) == nil || !s.seesQuestion(person, question) {
+			if s.visibleArea(tool.AreaID, person) == nil || !s.seesQuestion(person, question) {
 				return nil, nil
 			}
 			return tool, question
@@ -837,8 +837,8 @@ func (s *Server) checkinQuestionResource(tool *CheckinsTool, question *CheckinQu
 		asked = append(asked, s.personReference(id))
 	}
 	return map[string]any{
-		"id": question.ID, "projectId": tool.ProjectID, "toolId": tool.ID,
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": question.ID, "areaId": tool.AreaID, "toolId": tool.ID,
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"title": question.Title,
 		"schedule": map[string]any{
 			"rhythm": question.Rhythm, "weekdays": question.Weekdays, "timeOfDay": question.TimeOfDay, "startsOn": question.StartsOn,
@@ -858,21 +858,21 @@ func (s *Server) checkinAnswerLineResource(tool *CheckinsTool, question *Checkin
 func (s *Server) checkinAnswerResource(tool *CheckinsTool, question *CheckinQuestion, answer *CheckinAnswer) map[string]any {
 	comments := []any{}
 	for _, comment := range answer.Comments {
-		comments = append(comments, s.commentResource(tool.ProjectID, s.checkinAnswerURL(tool, answer), comment))
+		comments = append(comments, s.commentResource(tool.AreaID, s.checkinAnswerURL(tool, answer), comment))
 	}
 	return map[string]any{
-		"id": answer.ID, "projectId": tool.ProjectID, "toolId": tool.ID, "questionId": question.ID,
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": answer.ID, "areaId": tool.AreaID, "toolId": tool.ID, "questionId": question.ID,
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"question": map[string]any{"id": question.ID, "title": question.Title},
 		"groupOn":  answer.GroupOn, "body": answer.Body, "bodySource": answer.Body,
-		"attachments":  s.attachmentsIn(tool.ProjectID, answer.Body),
+		"attachments":  s.attachmentsIn(tool.AreaID, answer.Body),
 		"commentCount": len(answer.Comments), "createdAt": timestamp(answer.CreatedAt), "editedAt": timestampOrNil(answer.EditedAt),
 		"author": s.personReference(answer.AuthorID), "comments": comments, "appUrl": s.checkinAnswerURL(tool, answer),
 	}
 }
 
 func (s *Server) checkinsToolURL(tool *CheckinsTool) string {
-	return s.URL + "/projects/" + tool.ProjectID + "/checkins/" + tool.ID
+	return s.URL + "/areas/" + tool.AreaID + "/checkins/" + tool.ID
 }
 
 func (s *Server) checkinQuestionURL(tool *CheckinsTool, question *CheckinQuestion) string {

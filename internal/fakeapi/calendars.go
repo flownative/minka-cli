@@ -48,23 +48,23 @@ var phpZones = func() []string {
 // eventRefusals are the codes of a schedule of an event.
 var eventRefusals = scheduleRefusals{prefix: "eventRepetition", outOfOrder: "A series ends on or after the first day of its event."}
 
-// CalendarTool is a calendar of a project with its events, in the order
+// CalendarTool is a calendar of an area with its events, in the order
 // they were added.
 type CalendarTool struct {
-	ID        string
-	ProjectID string
-	Title     string
+	ID     string
+	AreaID string
+	Title  string
 
-	// Archived is a calendar whose status is no longer active: the project
+	// Archived is a calendar whose status is no longer active: the area
 	// names it among its tools no more, and at its own address it is read
 	// and written as before.
 	Archived bool
 
-	// ShownToClients lets the clients of the project into the calendar.
+	// ShownToClients lets the clients of the area into the calendar.
 	ShownToClients bool
 
 	// EventsOnly is a calendar the team chose to show its events alone; any
-	// other shows the dated to-dos and cards of its project beside them.
+	// other shows the dated to-dos and cards of its area beside them.
 	EventsOnly bool
 
 	Events []*CalendarEvent
@@ -141,7 +141,7 @@ func (e *CalendarEvent) time() eventTime {
 }
 
 func (s *Server) registerCalendarRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/calendars", s.authenticated(s.calendars))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/calendars", s.authenticated(s.calendars))
 	mux.HandleFunc("GET /api/v1/calendars/{toolId}", s.authenticated(s.calendar))
 	mux.HandleFunc("PATCH /api/v1/calendars/{toolId}", s.authenticated(s.updateCalendar))
 	mux.HandleFunc("GET /api/v1/me/events", s.authenticated(s.myEvents))
@@ -154,17 +154,17 @@ func (s *Server) registerCalendarRoutes(mux *http.ServeMux) {
 	s.registerCommentRoutes(mux, "events/{eventId}")
 }
 
-// calendars lists the calendars of a project that are in use, in the order
-// of the project page.
+// calendars lists the calendars of an area that are in use, in the order
+// of the area page.
 func (s *Server) calendars(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 	calendars := []any{}
 	for _, tool := range s.Calendars {
-		if tool.ProjectID == project.ID && !tool.Archived && (tool.ShownToClients || !s.isAClient(person.ID)) {
+		if tool.AreaID == area.ID && !tool.Archived && (tool.ShownToClients || !s.isAClient(person.ID)) {
 			calendars = append(calendars, map[string]any{"id": tool.ID, "title": tool.Title, "appUrl": s.calendarURL(tool)})
 		}
 	}
@@ -183,7 +183,7 @@ func (s *Server) calendar(w http.ResponseWriter, r *http.Request, person *Person
 // updateCalendar chooses what the calendar shows beside its events. The body
 // and the archive are asked before whether the writer is on the team, so a
 // client the calendar is shown to learns what is wrong with a body, and only
-// a valid choice in an active project gets the 404 of a calendar not there.
+// a valid choice in an active area gets the 404 of a calendar not there.
 func (s *Server) updateCalendar(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool := s.visibleCalendar(r.PathValue("toolId"), person)
 	if tool == nil {
@@ -206,7 +206,7 @@ func (s *Server) updateCalendar(w http.ResponseWriter, r *http.Request, person *
 		unprocessable(w, "calendarContentUnknown", `A calendar shows "eventsAndDatedItems" or "eventsOnly".`)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if s.isAClient(person.ID) {
@@ -218,7 +218,7 @@ func (s *Server) updateCalendar(w http.ResponseWriter, r *http.Request, person *
 }
 
 func (s *Server) calendarResource(tool *CalendarTool) map[string]any {
-	resource := s.toolResource(tool.ID, tool.ProjectID, tool.Title, s.calendarURL(tool))
+	resource := s.toolResource(tool.ID, tool.AreaID, tool.Title, s.calendarURL(tool))
 	resource["content"] = tool.content()
 	return resource
 }
@@ -287,7 +287,7 @@ func (s *Server) eventsInSpan(w http.ResponseWriter, r *http.Request, person *Pe
 	}
 	datedItems := []any{}
 	if !tool.EventsOnly {
-		for _, item := range s.datedItemsOfProject(tool.ProjectID, from, to, person) {
+		for _, item := range s.datedItemsOfArea(tool.AreaID, from, to, person) {
 			datedItems = append(datedItems, item.resource())
 		}
 	}
@@ -344,7 +344,7 @@ func (s *Server) addEvent(w http.ResponseWriter, r *http.Request, person *Person
 		}
 	}
 	description, ok := storedRichText(w, "eventDescriptionTooLong", "The description of an event is too long.", maxEventDescriptionLength, deref(fields.description))
-	if !ok || s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if !ok || s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 
@@ -426,7 +426,7 @@ func (s *Server) updateEvent(w http.ResponseWriter, r *http.Request, person *Per
 			return
 		}
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	participants := event.ParticipantIDs
@@ -449,14 +449,14 @@ func (s *Server) updateEvent(w http.ResponseWriter, r *http.Request, person *Per
 
 // removeEvent puts an event into the trash, a series with all its days. A
 // client puts away only an event of their own; anybody else's answers like
-// one that is not there, once the archived project has been asked.
+// one that is not there, once the archived area has been asked.
 func (s *Server) removeEvent(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, event := s.visibleEvent(r.PathValue("eventId"), person)
 	if event == nil {
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if s.isAClient(person.ID) && event.CreatorID != person.ID {
@@ -749,12 +749,12 @@ func firstDayIn(when eventTime, zone string) string {
 
 // participantsAfter is who takes part once the people named are the whole
 // set: those on it already keep their place, and the newcomers follow. Each
-// newcomer is asked, in the order named, whether they belong to the project
+// newcomer is asked, in the order named, whether they belong to the area
 // and then whether the event is shown to them. Minka promises no order among
 // the newcomers of one request; they come in the order of their identifiers,
 // as its read sorts people put on at the same moment.
 func (s *Server) participantsAfter(w http.ResponseWriter, tool *CalendarTool, event *CalendarEvent, named []string) ([]string, bool) {
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	var participants, newcomers []string
 	for _, id := range event.ParticipantIDs {
 		if slices.Contains(named, id) {
@@ -765,12 +765,12 @@ func (s *Server) participantsAfter(w http.ResponseWriter, tool *CalendarTool, ev
 		if slices.Contains(participants, id) || slices.Contains(newcomers, id) {
 			continue
 		}
-		if !slices.Contains(project.MemberIDs, id) {
+		if !slices.Contains(area.MemberIDs, id) {
 			participantNotAMember(w)
 			return nil, false
 		}
 		if s.isAClient(id) && !(tool.ShownToClients && event.ShownToClients) {
-			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the project, and this event is not shown to clients.")
+			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this event is not shown to clients.")
 			return nil, false
 		}
 		newcomers = append(newcomers, id)
@@ -920,11 +920,11 @@ func (s *Server) zoneOf(person *Person) (string, *time.Location) {
 	return name, location
 }
 
-// visibleCalendar finds a calendar in a project the person is a member of,
+// visibleCalendar finds a calendar in an area the person is a member of,
 // and for a client only one the clients are let into.
 func (s *Server) visibleCalendar(toolID string, person *Person) *CalendarTool {
 	for _, tool := range s.Calendars {
-		if tool.ID == toolID && s.visibleProject(tool.ProjectID, person) != nil && (tool.ShownToClients || !s.isAClient(person.ID)) {
+		if tool.ID == toolID && s.visibleArea(tool.AreaID, person) != nil && (tool.ShownToClients || !s.isAClient(person.ID)) {
 			return tool
 		}
 	}
@@ -974,7 +974,7 @@ func (s *Server) eventFieldsOfBothForms(tool *CalendarTool, event *CalendarEvent
 		participants = append(participants, s.personReference(id))
 	}
 	for name, value := range map[string]any{
-		"id": event.ID, "projectId": tool.ProjectID, "title": event.Title, "allDay": event.FirstDay != "",
+		"id": event.ID, "areaId": tool.AreaID, "title": event.Title, "allDay": event.FirstDay != "",
 		"schedule": schedule, "timeZone": zone, "joinUrl": nullable(event.JoinURL), "highlighted": event.Highlighted,
 		"participants": participants, "commentCount": len(event.Comments), "appUrl": s.eventURL(tool, event),
 	} {
@@ -1000,8 +1000,8 @@ func (s *Server) eventLineResource(tool *CalendarTool, event *CalendarEvent, occ
 func (s *Server) eventResource(tool *CalendarTool, event *CalendarEvent) map[string]any {
 	resource := s.eventFieldsOfBothForms(tool, event)
 	for name, value := range map[string]any{
-		"toolId": tool.ID, "project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
-		"description": event.Description, "descriptionSource": event.Description, "attachments": s.attachmentsIn(tool.ProjectID, event.Description),
+		"toolId": tool.ID, "area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"description": event.Description, "descriptionSource": event.Description, "attachments": s.attachmentsIn(tool.AreaID, event.Description),
 		"createdAt": timestamp(event.CreatedAt), "creator": s.personReference(event.CreatorID),
 	} {
 		resource[name] = value
@@ -1010,7 +1010,7 @@ func (s *Server) eventResource(tool *CalendarTool, event *CalendarEvent) map[str
 }
 
 func (s *Server) calendarURL(tool *CalendarTool) string {
-	return s.URL + "/projects/" + tool.ProjectID + "/calendars/" + tool.ID
+	return s.URL + "/areas/" + tool.AreaID + "/calendars/" + tool.ID
 }
 
 func (s *Server) eventURL(tool *CalendarTool, event *CalendarEvent) string {
@@ -1026,5 +1026,5 @@ func eventEndsBeforeItStarts(w http.ResponseWriter) {
 }
 
 func participantNotAMember(w http.ResponseWriter) {
-	unprocessable(w, "personNotAProjectMember", "Only a member of the project can take part in an event of it.")
+	unprocessable(w, "personNotAnAreaMember", "Only a member of the area can take part in an event of it.")
 }

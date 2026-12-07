@@ -26,7 +26,7 @@ func assigneeIDsOf(step map[string]any) []string {
 // A step shows who is on it and when it is due, and a PATCH leaves alone
 // what it does not name, people sent as null included.
 func TestAStepCarriesItsPeopleAndItsDueDay(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	step := &Step{ID: newID(), Title: "Check"}
 	f.CardInTriage.Steps = []*Step{step}
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps/" + step.ID
@@ -62,10 +62,10 @@ func TestAStepCarriesItsPeopleAndItsDueDay(t *testing.T) {
 	}
 }
 
-// Somebody who left the project stays on a step and is named on it, and
+// Somebody who left the area stays on a step and is named on it, and
 // naming them again is no refusal; only who comes new has to be a member.
 func TestSomebodyWhoLeftStaysOnAStep(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	step := &Step{ID: newID(), Title: "Check", AssigneeIDs: []string{f.Stranger.ID}}
 	f.CardInTriage.Steps = []*Step{step}
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps/" + step.ID
@@ -100,18 +100,18 @@ func TestTheRefusalsOfAStepComeInMinkasOrder(t *testing.T) {
 		{"a line with a tab", `{"title":"Check\tagain"}`, "422 stepHasControlCharacters", archiveTheCard},
 		{"a line that is none beside a stranger", `{"title":"","assigneeIds":["STRANGER"]}`, "422 stepMissing", nil},
 		{"a line on an archived card", `{"title":"Other"}`, "422 cardArchived", archiveTheCard},
-		{"the same line in an archived project", `{"title":"Check"}`, "422 projectArchived", archiveTheProject},
-		{"a line beside a stranger", `{"title":"Other","assigneeIds":["STRANGER"]}`, "422 personNotAProjectMember", nil},
+		{"the same line in an archived area", `{"title":"Check"}`, "422 areaArchived", archiveTheArea},
+		{"a line beside a stranger", `{"title":"Other","assigneeIds":["STRANGER"]}`, "422 personNotAnAreaMember", nil},
 		{"a day that is a number", `{"dueOn":5}`, "400 malformedBody", nil},
 		{"a day that is none", `{"dueOn":"2026-02-30","assigneeIds":["nobody"]}`, "422 stepDueDateNotADate", nil},
-		{"a person that is no ID", `{"assigneeIds":["nobody"]}`, "422 personNotAProjectMember", archiveTheProject},
-		{"a stranger in an archived project", `{"assigneeIds":["STRANGER"]}`, "422 projectArchived", archiveTheProject},
+		{"a person that is no ID", `{"assigneeIds":["nobody"]}`, "422 personNotAnAreaMember", archiveTheArea},
+		{"a stranger in an archived area", `{"assigneeIds":["STRANGER"]}`, "422 areaArchived", archiveTheArea},
 		{"a stranger on an archived card", `{"assigneeIds":["STRANGER"]}`, "422 cardArchived", archiveTheCard},
 		{"a day on an archived card", `{"dueOn":"2026-11-02"}`, "422 cardArchived", archiveTheCard},
-		{"a stranger", `{"assigneeIds":["STRANGER"],"dueOn":"2026-11-02","completed":true}`, "422 personNotAProjectMember", nil},
+		{"a stranger", `{"assigneeIds":["STRANGER"],"dueOn":"2026-11-02","completed":true}`, "422 personNotAnAreaMember", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s, f := New(t)
+			s, f := newSpeakingArea(t)
 			step := &Step{ID: newID(), Title: "Check"}
 			f.CardInTriage.Steps = []*Step{step}
 			path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps/" + step.ID
@@ -129,14 +129,14 @@ func TestTheRefusalsOfAStepComeInMinkasOrder(t *testing.T) {
 	}
 }
 
-func archiveTheProject(_ *Server, f *Fixture) { f.Project.Archived = true }
+func archiveTheArea(_ *Server, f *Fixture) { f.Area.Archived = true }
 
 func archiveTheCard(s *Server, f *Fixture) { s.PutInTheArchive(f.CardInTriage) }
 
 // A line is trimmed and kept as Minka keeps it, and it comes after the people
 // and the day and before the tick, all in one request.
 func TestAStepIsRenamedWithItsOtherChanges(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	step := &Step{ID: newID(), Title: "Check"}
 	f.CardInTriage.Steps = []*Step{step}
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps/" + step.ID
@@ -165,7 +165,7 @@ func stepTitlesOf(card *Card) []string {
 // to the top without either, and a previous step decides over a next one that
 // says otherwise.
 func TestAStepMovesBetweenItsNeighbours(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	first, second, third := &Step{ID: newID(), Title: "First"}, &Step{ID: newID(), Title: "Second"}, &Step{ID: newID(), Title: "Third"}
 	f.CardInTriage.Steps = []*Step{first, second, third}
 	moves := func(step *Step) string { return "/api/v1/cards/" + f.CardInTriage.ID + "/steps/" + step.ID + "/moves" }
@@ -204,20 +204,20 @@ func TestTheRefusalsOfAMoveComeInMinkasOrder(t *testing.T) {
 	}{
 		{"a step that is none", "nonsense", `{}`, "404", nil},
 		{"a step of another card", "OTHER", `{}`, "404", nil},
-		{"a step that is gone in an archived project", "GONE", `nonsense`, "404", archiveTheProject},
-		{"a body that is no JSON", "SELF", `nonsense`, "400 malformedBody", archiveTheProject},
+		{"a step that is gone in an archived area", "GONE", `nonsense`, "404", archiveTheArea},
+		{"a body that is no JSON", "SELF", `nonsense`, "400 malformedBody", archiveTheArea},
 		{"a neighbour that is a number", "SELF", `{"previousStepId":5,"nextStepId":"SELF"}`, "400 malformedBody", nil},
 		{"the step itself", "SELF", `{"nextStepId":"SELF"}`, "422 stepPlaceUnknown", nil},
 		{"a step of another card as neighbour", "SELF", `{"previousStepId":"OTHER"}`, "422 stepPlaceUnknown", nil},
 		{"a neighbour that is none", "SELF", `{"previousStepId":"nonsense"}`, "422 stepPlaceUnknown", nil},
 		{"a wrong previous beside a next that is a number", "SELF", `{"previousStepId":"SELF","nextStepId":5}`, "422 stepPlaceUnknown", nil},
-		{"a wrong neighbour in an archived project", "SELF", `{"previousStepId":"GONE"}`, "422 projectArchived", archiveTheProject},
+		{"a wrong neighbour in an archived area", "SELF", `{"previousStepId":"GONE"}`, "422 areaArchived", archiveTheArea},
 		{"a wrong neighbour on an archived card", "SELF", `{"previousStepId":"GONE"}`, "422 cardArchived", archiveTheCard},
 		{"to the top on an archived card", "SELF", `{}`, "422 cardArchived", archiveTheCard},
-		{"to the top in an archived project", "SELF", `{"nextStepId":""}`, "422 projectArchived", archiveTheProject},
+		{"to the top in an archived area", "SELF", `{"nextStepId":""}`, "422 areaArchived", archiveTheArea},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s, f := New(t)
+			s, f := newSpeakingArea(t)
 			first, second := &Step{ID: newID(), Title: "First"}, &Step{ID: newID(), Title: "Second"}
 			f.CardInTriage.Steps = []*Step{first, second}
 			f.CardInDoing.Steps = []*Step{{ID: newID(), Title: "Elsewhere"}}
@@ -238,7 +238,7 @@ func TestTheRefusalsOfAMoveComeInMinkasOrder(t *testing.T) {
 
 // The step of the address is read in any case, as Minka reads it.
 func TestAStepInCapitalsIsMoved(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	first, second := &Step{ID: newID(), Title: "First"}, &Step{ID: newID(), Title: "Second"}
 	f.CardInTriage.Steps = []*Step{first, second}
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/steps/" + strings.ToUpper(second.ID) + "/moves"
@@ -248,8 +248,8 @@ func TestAStepInCapitalsIsMoved(t *testing.T) {
 }
 
 // A card the person may not see answers a move as one that is not there.
-func TestAMoveOnACardOfAnotherProjectIsNotFound(t *testing.T) {
-	s, f := New(t)
+func TestAMoveOnACardOfAnotherAreaIsNotFound(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	step := &Step{ID: newID(), Title: "Theirs"}
 	f.OtherCard.Steps = []*Step{step}
 	path := "/api/v1/cards/" + f.OtherCard.ID + "/steps/" + step.ID

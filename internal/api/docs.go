@@ -6,10 +6,10 @@ import (
 	"net/url"
 )
 
-// The Docs & Files tool of a project: its folders, the documents in them and
+// The Docs & Files tool of an area: its folders, the documents in them and
 // the uploads, which are files standing on their own.
 
-// FilesTool is one Docs & Files tool of a project.
+// FilesTool is one Docs & Files tool of an area.
 type FilesTool struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
@@ -32,8 +32,8 @@ type FolderReference struct {
 // FilesEntries is what stands at the top of a tool or in one of its folders,
 // one folder deep. Nothing of it is paged and nothing is cut.
 type FilesEntries struct {
-	ProjectID string             `json:"projectId"`
-	Project   *ProjectReference  `json:"project"`
+	AreaID    string             `json:"areaId"`
+	Area      *AreaReference     `json:"area"`
 	Tool      FilesToolReference `json:"tool"`
 	Folder    *FolderReference   `json:"folder"`    // nil at the top of the tool
 	Parent    *FolderReference   `json:"parent"`    // the folder it stands in; nil at the top of the tool and for a folder there
@@ -85,7 +85,7 @@ type DocumentListItem struct {
 	CreatedAt    string          `json:"createdAt"`
 	UpdatedAt    string          `json:"updatedAt"`
 	Creator      PersonReference `json:"creator"`
-	Labels       []Label         `json:"labels"` // the tool's labels first, then the project's
+	Labels       []Label         `json:"labels"` // the tool's labels first, then the area's
 	AppURL       string          `json:"appUrl"`
 }
 
@@ -100,7 +100,7 @@ type FilesUploadListItem struct {
 	CreatedAt    string          `json:"createdAt"`
 	UpdatedAt    string          `json:"updatedAt"`
 	Creator      PersonReference `json:"creator"`
-	Labels       []Label         `json:"labels"` // the tool's labels first, then the project's
+	Labels       []Label         `json:"labels"` // the tool's labels first, then the area's
 	AppURL       string          `json:"appUrl"`
 }
 
@@ -109,9 +109,9 @@ type FilesUploadListItem struct {
 // it is kept to the whole second.
 type Document struct {
 	ID         string             `json:"id"`
-	ProjectID  string             `json:"projectId"`
+	AreaID     string             `json:"areaId"`
 	ToolID     string             `json:"toolId"`
-	Project    ProjectReference   `json:"project"`
+	Area       AreaReference      `json:"area"`
 	Tool       FilesToolReference `json:"tool"`
 	Folder     *FolderReference   `json:"folder"` // nil at the top of the tool
 	Path       []FolderReference  `json:"path"`
@@ -140,7 +140,7 @@ type Document struct {
 	UpdatedAt     string                  `json:"updatedAt"`
 	Creator       PersonReference         `json:"creator"`
 	Comments      []Comment               `json:"comments"` // oldest first
-	Labels        []Label                 `json:"labels"`   // the tool's labels first, then the project's
+	Labels        []Label                 `json:"labels"`   // the tool's labels first, then the area's
 	AppURL        string                  `json:"appUrl"`
 }
 
@@ -155,9 +155,9 @@ type LockedVersionReference struct {
 // for.
 type FilesUpload struct {
 	ID                string             `json:"id"`
-	ProjectID         string             `json:"projectId"`
+	AreaID            string             `json:"areaId"`
 	ToolID            string             `json:"toolId"`
-	Project           ProjectReference   `json:"project"`
+	Area              AreaReference      `json:"area"`
 	Tool              FilesToolReference `json:"tool"`
 	Folder            *FolderReference   `json:"folder"`
 	Path              []FolderReference  `json:"path"`
@@ -173,7 +173,7 @@ type FilesUpload struct {
 	UpdatedAt         string             `json:"updatedAt"`
 	Creator           PersonReference    `json:"creator"`
 	Comments          []Comment          `json:"comments"`
-	Labels            []Label            `json:"labels"` // the tool's labels first, then the project's
+	Labels            []Label            `json:"labels"` // the tool's labels first, then the area's
 	AppURL            string             `json:"appUrl"`
 }
 
@@ -209,7 +209,7 @@ type UpdateDocumentInput struct {
 }
 
 // AddFilesUploadInput puts a stored file into a Docs & Files tool. BlobID
-// names a file the writer stored in the tool's project that stands in no
+// names a file the writer stored in the tool's area that stands in no
 // upload or text yet. A Title left out names the upload after the file, and an
 // empty one is refused. Description is HTML and may be empty.
 type AddFilesUploadInput struct {
@@ -230,10 +230,10 @@ type UpdateFilesUploadInput struct {
 	ExpectedUpdatedAt *string `json:"expectedUpdatedAt,omitempty"`
 }
 
-// FilesTools lists the Docs & Files tools of a project, in the order of the
-// project page.
-func (c *Client) FilesTools(ctx context.Context, projectID string) (Result[[]FilesTool], error) {
-	return request[[]FilesTool](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/files", nil)
+// FilesTools lists the Docs & Files tools of an area, in the order of the
+// area page.
+func (c *Client) FilesTools(ctx context.Context, areaID string) (Result[[]FilesTool], error) {
+	return request[[]FilesTool](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/files", nil)
 }
 
 // FilesTool reads a Docs & Files tool by its identifier alone.
@@ -329,7 +329,7 @@ type UploadVersion struct {
 }
 
 // AddUploadVersionInput gives an upload another file. BlobID names a file the
-// writer stored in the upload's project that stands nowhere yet; an earlier
+// writer stored in the upload's area that stands nowhere yet; an earlier
 // file of the same upload stands somewhere. ExpectedUpdatedAt works as it does
 // for a change of the upload; left out, Minka expects the upload as the
 // request found it.
@@ -339,7 +339,7 @@ type AddUploadVersionInput struct {
 }
 
 // DocumentVersions lists the versions of a document, oldest first. They are
-// the team's alone: a client of the project is answered 404.
+// the team's alone: a client of the area is answered 404.
 func (c *Client) DocumentVersions(ctx context.Context, documentID string) (Result[[]DocumentVersionLine], error) {
 	return request[[]DocumentVersionLine](ctx, c, http.MethodGet, "/documents/"+url.PathEscape(documentID)+"/versions", nil)
 }
@@ -366,7 +366,7 @@ func (c *Client) AddUploadVersion(ctx context.Context, uploadID string, input Ad
 // own address.
 type ArchivedFilesEntry struct {
 	ID         string           `json:"id"`
-	ProjectID  string           `json:"projectId"`
+	AreaID     string           `json:"areaId"`
 	Kind       string           `json:"kind"` // "folder", "document" or "upload"
 	Title      string           `json:"title"`
 	ArchivedAt string           `json:"archivedAt"`
@@ -378,7 +378,7 @@ type ArchivedFilesEntry struct {
 }
 
 // CreateFolderInput makes a folder on top of a tool, or of the folder FolderID
-// names. VisibleToClients shows it to the clients of the project at once; it
+// names. VisibleToClients shows it to the clients of the area at once; it
 // counts only at the top of the tool and only from the team.
 type CreateFolderInput struct {
 	Title            string `json:"title"`

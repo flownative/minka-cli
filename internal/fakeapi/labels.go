@@ -42,20 +42,20 @@ var labelNamePart = regexp.MustCompile(`^[\p{L}\p{M}\p{Nd} +*\-]+$`)
 
 var labelScopeSeparator = regexp.MustCompile(` ?:: ?`)
 
-// Label is a label of a project, or of one of its boards or Files tools when
+// Label is a label of an area, or of one of its boards or Files tools when
 // ToolID is set. Its place in the list of its place is its place among the
 // labels of the same place in Server.Labels.
 type Label struct {
-	ID        string
-	ProjectID string
-	ToolID    string // empty for a label of the project
-	Name      string // tidied, in the case it was written in
-	Color     string
-	Icon      string // a Lucide name, empty for none; one the fake does not know reads as none
+	ID     string
+	AreaID string
+	ToolID string // empty for a label of the area
+	Name   string // tidied, in the case it was written in
+	Color  string
+	Icon   string // a Lucide name, empty for none; one the fake does not know reads as none
 }
 
 func (s *Server) registerLabelRoutes(mux *http.ServeMux) {
-	for _, place := range []string{"projects/{projectId}", "boards/{boardId}", "files-tools/{toolId}"} {
+	for _, place := range []string{"areas/{areaId}", "boards/{boardId}", "files-tools/{toolId}"} {
 		mux.HandleFunc("GET /api/v1/"+place+"/labels", s.authenticated(s.labels))
 		mux.HandleFunc("POST /api/v1/"+place+"/labels", s.authenticated(s.addLabel))
 		mux.HandleFunc("POST /api/v1/"+place+"/labels/scope-renames", s.authenticated(s.renameLabelScope))
@@ -70,10 +70,10 @@ func (s *Server) registerLabelRoutes(mux *http.ServeMux) {
 	}
 }
 
-// AddLabel puts a label at the end of its place, for a test to start from: a
-// project's where toolID is empty, else a board's or a Files tool's.
-func (s *Server) AddLabel(projectID, toolID, name, color string) *Label {
-	label := &Label{ID: newID(), ProjectID: projectID, ToolID: toolID, Name: tidiedLabelName(name), Color: color}
+// AddLabel puts a label at the end of its place, for a test to start from: an
+// area's where toolID is empty, else a board's or a Files tool's.
+func (s *Server) AddLabel(areaID, toolID, name, color string) *Label {
+	label := &Label{ID: newID(), AreaID: areaID, ToolID: toolID, Name: tidiedLabelName(name), Color: color}
 	s.Labels = append(s.Labels, label)
 	return label
 }
@@ -83,9 +83,9 @@ func (s *Server) PutLabelOn(itemID string, label *Label) {
 	s.ItemLabels[itemID] = append(s.ItemLabels[itemID], label.ID)
 }
 
-// LabelsOn are the labels an item carries, the tool's before the project's.
+// LabelsOn are the labels an item carries, the tool's before the area's.
 func (s *Server) LabelsOn(itemID string) []*Label {
-	var tools, projects []*Label
+	var tools, areas []*Label
 	for _, label := range s.Labels {
 		if !slices.Contains(s.ItemLabels[itemID], label.ID) {
 			continue
@@ -93,31 +93,31 @@ func (s *Server) LabelsOn(itemID string) []*Label {
 		if label.ToolID != "" {
 			tools = append(tools, label)
 		} else {
-			projects = append(projects, label)
+			areas = append(areas, label)
 		}
 	}
-	return append(tools, projects...)
+	return append(tools, areas...)
 }
 
 // labels lists what the items of a place can take: a tool's own labels, then
-// the project's, each counted from 1.
+// the area's, each counted from 1.
 func (s *Server) labels(w http.ResponseWriter, r *http.Request, person *Person) {
-	project, toolID, ok := s.labelPlace(w, r, person)
+	area, toolID, ok := s.labelPlace(w, r, person)
 	if !ok {
 		return
 	}
-	list := s.labelResources(s.labelsOf(project.ID, toolID))
+	list := s.labelResources(s.labelsOf(area.ID, toolID))
 	if toolID != "" {
-		list = append(list, s.labelResources(s.labelsOf(project.ID, ""))...)
+		list = append(list, s.labelResources(s.labelsOf(area.ID, ""))...)
 	}
 	writeJSON(w, http.StatusOK, list)
 }
 
 // addLabel puts a label at the end of its place. A name is taken by any label
-// of the project or of one of its tools; the colour a request leaves out is
+// of the area or of one of its tools; the colour a request leaves out is
 // the one Minka suggests.
 func (s *Server) addLabel(w http.ResponseWriter, r *http.Request, person *Person) {
-	project, toolID, ok := s.labelPlace(w, r, person)
+	area, toolID, ok := s.labelPlace(w, r, person)
 	if !ok {
 		return
 	}
@@ -135,9 +135,9 @@ func (s *Server) addLabel(w http.ResponseWriter, r *http.Request, person *Person
 	}
 	chosen := ""
 	if color == nil {
-		taken := s.labelsOf(project.ID, toolID)
+		taken := s.labelsOf(area.ID, toolID)
 		if toolID != "" {
-			taken = append(taken, s.labelsOf(project.ID, "")...)
+			taken = append(taken, s.labelsOf(area.ID, "")...)
 		}
 		chosen = suggestedLabelColor(taken)
 	} else if chosen = *color; !slices.Contains(labelColors, chosen) {
@@ -149,15 +149,15 @@ func (s *Server) addLabel(w http.ResponseWriter, r *http.Request, person *Person
 		return
 	}
 	tidied := tidiedLabelName(*name)
-	if s.labelNameTaken(project.ID, tidied, nil) {
+	if s.labelNameTaken(area.ID, tidied, nil) {
 		labelNameTaken(w)
 		return
 	}
-	if s.refusedAsArchived(w, project) {
+	if s.refusedAsArchived(w, area) {
 		return
 	}
 
-	label := s.AddLabel(project.ID, toolID, tidied, chosen)
+	label := s.AddLabel(area.ID, toolID, tidied, chosen)
 	label.Icon = deref(icon)
 	writeJSON(w, http.StatusCreated, s.labelResource(label))
 }
@@ -166,7 +166,7 @@ func (s *Server) addLabel(w http.ResponseWriter, r *http.Request, person *Person
 // takes off its icon; what the body leaves out stays, and an icon of null
 // takes it off. A rename into a scope takes nothing off the items.
 func (s *Server) updateLabel(w http.ResponseWriter, r *http.Request, person *Person) {
-	project, label, ok := s.labelOfPlace(w, r, person)
+	area, label, ok := s.labelOfPlace(w, r, person)
 	if !ok {
 		return
 	}
@@ -211,11 +211,11 @@ func (s *Server) updateLabel(w http.ResponseWriter, r *http.Request, person *Per
 		}
 		newIcon = deref(icon)
 	}
-	if s.labelNameTaken(project.ID, newName, label) {
+	if s.labelNameTaken(area.ID, newName, label) {
 		labelNameTaken(w)
 		return
 	}
-	if s.refusedAsArchived(w, project) {
+	if s.refusedAsArchived(w, area) {
 		return
 	}
 
@@ -224,13 +224,13 @@ func (s *Server) updateLabel(w http.ResponseWriter, r *http.Request, person *Per
 }
 
 // renameLabelScope gives every label of one scope at exactly this place the
-// new scope, or none of them: a resulting name another label of the project
+// new scope, or none of them: a resulting name another label of the area
 // bears refuses the whole rename. A scope already in use is joined, and the
 // items keep whatever they carry, two labels of one scope included. The
-// answer is the place's own labels, without the project's under a board or
+// answer is the place's own labels, without the area's under a board or
 // a tool.
 func (s *Server) renameLabelScope(w http.ResponseWriter, r *http.Request, person *Person) {
-	project, toolID, ok := s.labelPlace(w, r, person)
+	area, toolID, ok := s.labelPlace(w, r, person)
 	if !ok {
 		return
 	}
@@ -249,7 +249,7 @@ func (s *Server) renameLabelScope(w http.ResponseWriter, r *http.Request, person
 	if !validLabelScope(w, deref(scope)) || !validLabelScope(w, deref(newScope)) {
 		return
 	}
-	if s.refusedAsArchived(w, project) {
+	if s.refusedAsArchived(w, area) {
 		return
 	}
 	scopeKey, tidiedScope := labelNameKey(*scope), tidiedLabelName(*newScope)
@@ -258,7 +258,7 @@ func (s *Server) renameLabelScope(w http.ResponseWriter, r *http.Request, person
 	// before the rename; the server renames one after the other and stops
 	// at the first refusal.
 	renames := map[*Label]string{}
-	for _, label := range s.labelsOf(project.ID, toolID) {
+	for _, label := range s.labelsOf(area.ID, toolID) {
 		if labelScopeKey(label.Name) != scopeKey {
 			continue
 		}
@@ -268,7 +268,7 @@ func (s *Server) renameLabelScope(w http.ResponseWriter, r *http.Request, person
 			unprocessable(w, "labelNameTooLong", "With this scope a label name would have more than 50 characters.")
 			return
 		}
-		if s.labelNameTaken(project.ID, renamed, label) {
+		if s.labelNameTaken(area.ID, renamed, label) {
 			labelNameTaken(w)
 			return
 		}
@@ -282,11 +282,11 @@ func (s *Server) renameLabelScope(w http.ResponseWriter, r *http.Request, person
 	for label, renamed := range renames {
 		label.Name = renamed
 	}
-	writeJSON(w, http.StatusOK, s.labelResources(s.labelsOf(project.ID, toolID)))
+	writeJSON(w, http.StatusOK, s.labelResources(s.labelsOf(area.ID, toolID)))
 }
 
 // labelsForANewCard are the labels a new card is to carry, each named by the
-// exact ID of a label of its board or its project. A client of the project
+// exact ID of a label of its board or its area. A client of the area
 // hears of no label, but only where labels are sent.
 func (s *Server) labelsForANewCard(w http.ResponseWriter, board *Board, person *Person, labelIDs []string) ([]*Label, bool) {
 	if len(labelIDs) == 0 {
@@ -296,12 +296,12 @@ func (s *Server) labelsForANewCard(w http.ResponseWriter, board *Board, person *
 		notFound(w)
 		return nil, false
 	}
-	choices := append(s.labelsOf(board.ProjectID, board.ID), s.labelsOf(board.ProjectID, "")...)
+	choices := append(s.labelsOf(board.AreaID, board.ID), s.labelsOf(board.AreaID, "")...)
 	var labels []*Label
 	for _, id := range labelIDs {
 		at := slices.IndexFunc(choices, func(l *Label) bool { return l.ID == id })
 		if at < 0 {
-			unprocessable(w, "labelUnknown", "Neither this board nor its project has such a label.")
+			unprocessable(w, "labelUnknown", "Neither this board nor its area has such a label.")
 			return nil, false
 		}
 		labels = append(labels, choices[at])
@@ -328,10 +328,10 @@ func labelsShareAScope(labels []*Label) bool {
 
 // moveLabel puts a label right behind previousLabelId, which alone decides
 // where both are given, else right in front of nextLabelId, else at the front.
-// Either has to be another label of the same place. An archived project
+// Either has to be another label of the same place. An archived area
 // refuses a move that would change nothing as well.
 func (s *Server) moveLabel(w http.ResponseWriter, r *http.Request, person *Person) {
-	project, label, ok := s.labelOfPlace(w, r, person)
+	area, label, ok := s.labelOfPlace(w, r, person)
 	if !ok {
 		return
 	}
@@ -347,7 +347,7 @@ func (s *Server) moveLabel(w http.ResponseWriter, r *http.Request, person *Perso
 	if !ok {
 		return
 	}
-	siblings := s.labelsOf(project.ID, label.ToolID)
+	siblings := s.labelsOf(area.ID, label.ToolID)
 	var neighbours [2]*Label
 	for i, id := range []*string{previousID, nextID} {
 		if id == nil || *id == "" {
@@ -360,7 +360,7 @@ func (s *Server) moveLabel(w http.ResponseWriter, r *http.Request, person *Perso
 		}
 		neighbours[i] = siblings[at]
 	}
-	if s.refusedAsArchived(w, project) {
+	if s.refusedAsArchived(w, area) {
 		return
 	}
 
@@ -376,7 +376,7 @@ func (s *Server) moveLabel(w http.ResponseWriter, r *http.Request, person *Perso
 	// its labels in their new order.
 	next := 0
 	for i, l := range s.Labels {
-		if l.ProjectID == project.ID && l.ToolID == label.ToolID {
+		if l.AreaID == area.ID && l.ToolID == label.ToolID {
 			s.Labels[i] = ordered[next]
 			next++
 		}
@@ -387,11 +387,11 @@ func (s *Server) moveLabel(w http.ResponseWriter, r *http.Request, person *Perso
 // removeLabel deletes a label and takes it off every item; there is no trash
 // for labels.
 func (s *Server) removeLabel(w http.ResponseWriter, r *http.Request, person *Person) {
-	project, label, ok := s.labelOfPlace(w, r, person)
+	area, label, ok := s.labelOfPlace(w, r, person)
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, project) {
+	if s.refusedAsArchived(w, area) {
 		return
 	}
 
@@ -403,7 +403,7 @@ func (s *Server) removeLabel(w http.ResponseWriter, r *http.Request, person *Per
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// assignLabel puts a label of the item's tool or project on the item, by its
+// assignLabel puts a label of the item's tool or area on the item, by its
 // ID or by its name. A scoped label takes any other label of the same scope
 // off. The answer is every label the item carries: 201 where the label is new
 // on it, 200 where it carried it already.
@@ -490,41 +490,41 @@ func (s *Server) unassignLabel(w http.ResponseWriter, r *http.Request, person *P
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// labelPlace finds the project or the tool an address names. A client of the
-// project hears of no label, the same as somebody outside it.
-func (s *Server) labelPlace(w http.ResponseWriter, r *http.Request, person *Person) (*Project, string, bool) {
-	var project *Project
+// labelPlace finds the area or the tool an address names. A client of the
+// area hears of no label, the same as somebody outside it.
+func (s *Server) labelPlace(w http.ResponseWriter, r *http.Request, person *Person) (*Area, string, bool) {
+	var area *Area
 	toolID := ""
 	switch {
 	case r.PathValue("boardId") != "":
 		if board := s.visibleBoard(r.PathValue("boardId"), person); board != nil {
-			project, toolID = s.projectOf(board), board.ID
+			area, toolID = s.areaOf(board), board.ID
 		}
 	case r.PathValue("toolId") != "":
 		if tool := s.visibleFilesTool(r.PathValue("toolId"), person); tool != nil {
-			project, toolID = s.projectWithID(tool.ProjectID), tool.ID
+			area, toolID = s.areaWithID(tool.AreaID), tool.ID
 		}
 	default:
-		project = s.visibleProject(r.PathValue("projectId"), person)
+		area = s.visibleArea(r.PathValue("areaId"), person)
 	}
-	if project == nil || s.isAClient(person.ID) {
+	if area == nil || s.isAClient(person.ID) {
 		notFound(w)
 		return nil, "", false
 	}
-	return project, toolID, true
+	return area, toolID, true
 }
 
 // labelOfPlace finds a label of exactly the place the address names: a tool's
-// label is at no address of its project, and the other way round.
-func (s *Server) labelOfPlace(w http.ResponseWriter, r *http.Request, person *Person) (*Project, *Label, bool) {
-	project, toolID, ok := s.labelPlace(w, r, person)
+// label is at no address of its area, and the other way round.
+func (s *Server) labelOfPlace(w http.ResponseWriter, r *http.Request, person *Person) (*Area, *Label, bool) {
+	area, toolID, ok := s.labelPlace(w, r, person)
 	if !ok {
 		return nil, nil, false
 	}
 	labelID := r.PathValue("labelId")
-	for _, label := range s.labelsOf(project.ID, toolID) {
+	for _, label := range s.labelsOf(area.ID, toolID) {
 		if label.ID == labelID {
-			return project, label, true
+			return area, label, true
 		}
 	}
 	notFound(w)
@@ -535,45 +535,45 @@ func (s *Server) labelOfPlace(w http.ResponseWriter, r *http.Request, person *Pe
 // with what refuses a change on it.
 type labelledItem struct {
 	id           string
-	project      *Project
+	area         *Area
 	toolID       string
 	archived     bool
 	archivedCode string
 }
 
 // labelledItem finds the item an address names. A card in the archive of its
-// board is found, a draft is not, and a client of the project finds nothing.
+// board is found, a draft is not, and a client of the area finds nothing.
 func (s *Server) labelledItem(w http.ResponseWriter, r *http.Request, person *Person) (labelledItem, bool) {
 	var item labelledItem
 	switch {
 	case r.PathValue("cardId") != "":
 		if board, _, card, archived := s.cardToWrite(r.PathValue("cardId"), person); card != nil {
-			item = labelledItem{id: card.ID, project: s.projectOf(board), toolID: board.ID, archived: archived, archivedCode: "cardArchived"}
+			item = labelledItem{id: card.ID, area: s.areaOf(board), toolID: board.ID, archived: archived, archivedCode: "cardArchived"}
 		}
 	case r.PathValue("documentId") != "":
 		if tool, document := s.visibleDocument(r.PathValue("documentId"), person); document != nil {
-			item = labelledItem{id: document.ID, project: s.projectWithID(tool.ProjectID), toolID: tool.ID,
+			item = labelledItem{id: document.ID, area: s.areaWithID(tool.AreaID), toolID: tool.ID,
 				archived: document.Archived || folderIsOutOfUse(tool, document.FolderID), archivedCode: "documentArchived"}
 		}
 	case r.PathValue("decisionId") != "":
 		if tool, decision := s.visibleDecision(r.PathValue("decisionId"), person); decision != nil {
-			item = labelledItem{id: decision.ID, project: s.projectWithID(tool.ProjectID), toolID: tool.ID,
+			item = labelledItem{id: decision.ID, area: s.areaWithID(tool.AreaID), toolID: tool.ID,
 				archived: decision.Archived, archivedCode: "decisionArchived"}
 		}
 	default:
 		if tool, upload := s.visibleFilesUpload(r.PathValue("uploadId"), person); upload != nil {
-			item = labelledItem{id: upload.ID, project: s.projectWithID(tool.ProjectID), toolID: tool.ID,
+			item = labelledItem{id: upload.ID, area: s.areaWithID(tool.AreaID), toolID: tool.ID,
 				archived: upload.Archived || folderIsOutOfUse(tool, upload.FolderID), archivedCode: "uploadArchived"}
 		}
 	}
-	if item.project == nil || s.isAClient(person.ID) {
+	if item.area == nil || s.isAClient(person.ID) {
 		notFound(w)
 		return item, false
 	}
 	return item, true
 }
 
-// labelForItem is the label of the item's tool or project an ID names
+// labelForItem is the label of the item's tool or area an ID names
 // exactly, or a name names the way names are compared. A name Minka would not
 // take names no label.
 func (s *Server) labelForItem(w http.ResponseWriter, item labelledItem, labelID, name *string) (*Label, bool) {
@@ -585,20 +585,20 @@ func (s *Server) labelForItem(w http.ResponseWriter, item labelledItem, labelID,
 	if name != nil && labelNameRefusal(*name) == "" {
 		key = labelNameKey(*name)
 	}
-	choices := append(s.labelsOf(item.project.ID, item.toolID), s.labelsOf(item.project.ID, "")...)
+	choices := append(s.labelsOf(item.area.ID, item.toolID), s.labelsOf(item.area.ID, "")...)
 	for _, choice := range choices {
 		if labelID != nil && choice.ID == *labelID || labelID == nil && key != "" && labelNameKey(choice.Name) == key {
 			return choice, true
 		}
 	}
-	unprocessable(w, "labelUnknown", "Neither this item's tool nor its project has such a label.")
+	unprocessable(w, "labelUnknown", "Neither this item's tool nor its area has such a label.")
 	return nil, false
 }
 
 // refusedAsAClosedItem says why the labels of an item stay as they are: its
-// project is archived, or the item is.
+// area is archived, or the item is.
 func (s *Server) refusedAsAClosedItem(w http.ResponseWriter, item labelledItem) bool {
-	if s.refusedAsArchived(w, item.project) {
+	if s.refusedAsArchived(w, item.area) {
 		return true
 	}
 	if item.archived {
@@ -609,21 +609,21 @@ func (s *Server) refusedAsAClosedItem(w http.ResponseWriter, item labelledItem) 
 }
 
 // labelsOf are the labels of one place in their order.
-func (s *Server) labelsOf(projectID, toolID string) []*Label {
+func (s *Server) labelsOf(areaID, toolID string) []*Label {
 	var labels []*Label
 	for _, label := range s.Labels {
-		if label.ProjectID == projectID && label.ToolID == toolID {
+		if label.AreaID == areaID && label.ToolID == toolID {
 			labels = append(labels, label)
 		}
 	}
 	return labels
 }
 
-// labelNameTaken says whether a label of the project or of any of its tools
+// labelNameTaken says whether a label of the area or of any of its tools
 // other than the one renamed bears the name, compared case-folded.
-func (s *Server) labelNameTaken(projectID, name string, renamed *Label) bool {
+func (s *Server) labelNameTaken(areaID, name string, renamed *Label) bool {
 	for _, label := range s.Labels {
-		if label.ProjectID == projectID && label != renamed && labelNameKey(label.Name) == labelNameKey(name) {
+		if label.AreaID == areaID && label != renamed && labelNameKey(label.Name) == labelNameKey(name) {
 			return true
 		}
 	}
@@ -646,10 +646,10 @@ func (s *Server) labelResource(label *Label) map[string]any {
 	if before, after, scoped := strings.Cut(label.Name, "::"); scoped {
 		scope, value = before, after
 	}
-	position := slices.Index(s.labelsOf(label.ProjectID, label.ToolID), label) + 1
+	position := slices.Index(s.labelsOf(label.AreaID, label.ToolID), label) + 1
 	return map[string]any{
 		"id": label.ID, "name": label.Name, "scope": scope, "value": value, "color": label.Color,
-		"icon": nullable(knownLabelIcon(label.Icon)), "projectId": label.ProjectID, "toolId": nullable(label.ToolID), "position": position,
+		"icon": nullable(knownLabelIcon(label.Icon)), "areaId": label.AreaID, "toolId": nullable(label.ToolID), "position": position,
 	}
 }
 
@@ -754,7 +754,7 @@ func labelColorUnknown(w http.ResponseWriter) {
 }
 
 func labelNameTaken(w http.ResponseWriter) {
-	unprocessable(w, "labelNameTaken", "Another label of this project or of one of its tools has that name.")
+	unprocessable(w, "labelNameTaken", "Another label of this area or of one of its tools has that name.")
 }
 
 func labelAmbiguous(w http.ResponseWriter) {

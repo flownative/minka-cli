@@ -556,8 +556,8 @@ func TestTheGuardOverTheNotesOfASeriesHoldsTheSource(t *testing.T) {
 }
 
 // Notes that keep every file cost no read of the list and none of the
-// projects: both are asked only where the guard is about to refuse.
-func TestNotesOfASeriesThatLoseNothingReadNeitherListNorProjects(t *testing.T) {
+// areas: both are asked only where the guard is about to refuse.
+func TestNotesOfASeriesThatLoseNothingReadNeitherListNorAreas(t *testing.T) {
 	e := newTestEnv(t)
 	series := e.fixture.Series
 	series.Notes = "<p>Plain</p>"
@@ -565,7 +565,7 @@ func TestNotesOfASeriesThatLoseNothingReadNeitherListNorProjects(t *testing.T) {
 	before := len(e.server.Requests())
 	runOK(t, e, "todos", "series", "edit", series.ID, "--notes", "Other words", "--force")
 	for _, request := range e.server.Requests()[before:] {
-		if strings.HasPrefix(request.Path, "/api/v1/todo-lists/") || strings.HasPrefix(request.Path, "/api/v1/projects") {
+		if strings.HasPrefix(request.Path, "/api/v1/todo-lists/") || strings.HasPrefix(request.Path, "/api/v1/areas") {
 			t.Errorf("%s %s was read", request.Method, request.Path)
 		}
 	}

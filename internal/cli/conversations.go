@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const conversationHelp = `A conversation is a private talk between two people, without a project. Its ID
+const conversationHelp = `A conversation is a private talk between two people, without an area. Its ID
 is a chat ID: read it with messages list, write in it with messages create,
 change and remove with messages edit and messages delete, and note how far it
 is read with chats mark-read. Files and mentions work there too: upload with
@@ -71,7 +71,7 @@ func (a *app) newConversationsListCmd() *cobra.Command {
 }
 
 func (a *app) newConversationsWithCmd() *cobra.Command {
-	var projectID string
+	var areaID string
 
 	cmd := &cobra.Command{
 		Use:   "with <person>",
@@ -81,15 +81,15 @@ none. Asking again is no mistake: two people have one conversation, and the
 same one comes back.
 
 The person is given by ID. To name them by e-mail address or name instead,
-give --project: the members of that project are looked up for the name.
+give --area: the members of that area are looked up for the name.
 
 ` + conversationHelp,
 		Example: `  minka conversations with 0199...
-  minka conversations with anke@example.com --project 0199...`,
+  minka conversations with anke@example.com --area 0199...`,
 		Args: requireArgs("person"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if projectID != "" {
-				if err := requireID(cmd, "--project", &projectID); err != nil {
+			if areaID != "" {
+				if err := requireID(cmd, "--area", &areaID); err != nil {
 					return err
 				}
 			}
@@ -100,10 +100,10 @@ give --project: the members of that project are looked up for the name.
 
 			personID, isID := asID(args[0])
 			if !isID {
-				if projectID == "" {
-					return usageErrorf(cmd, "%q is no person ID: give the ID, or --project to look the name up among its members", args[0])
+				if areaID == "" {
+					return usageErrorf(cmd, "%q is no person ID: give the ID, or --area to look the name up among its members", args[0])
 				}
-				members, err := s.client.People(a.ctx, projectID)
+				members, err := s.client.People(a.ctx, areaID)
 				if err != nil {
 					return s.fail(err)
 				}
@@ -137,7 +137,7 @@ give --project: the members of that project are looked up for the name.
 			})
 		},
 	}
-	cmd.Flags().StringVar(&projectID, "project", "", "Project whose members a name or an e-mail address is looked up in")
+	areaFlag(cmd, &areaID, "Area whose members a name or an e-mail address is looked up in")
 
 	return cmd
 }

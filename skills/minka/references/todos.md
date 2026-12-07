@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-minka todolists tools <projectId> --json
+minka todolists tools <areaId> --json
 minka todolists tool <toolId> --json
 minka todolists list <toolId> [--archived] --json
 minka todolists show <listId> --json
@@ -64,10 +64,10 @@ themselves and their subtasks are `todos …`, see the next part.
 
 ### Reading
 
-- `todolists tools <projectId>` lists the To-dos tools of a project in use; a
-  project can have more than one.
+- `todolists tools <areaId>` lists the To-dos tools of an area in use; an
+  area can have more than one.
 - `todolists tool <toolId>` gives one To-dos tool by its ID alone as `{id,
-  projectId, project {id, name}, title, appUrl}`, one the project no longer
+  areaId, area {id, name}, title, appUrl}`, one the area no longer
   lists included. `posts tool`, `docs tool`, `checkins tool` and `events
   tool` do the same for their kind of tool; a client gets exit 2 for a tool
   not shown to clients.
@@ -125,16 +125,16 @@ The organization's **templates** are lists of a hidden template library, the
 team's alone: a client, and anybody outside the team, is in none.
 
 - `todolists templates` lists the templates in use, in their order, as lines of
-  `todolists list`, and names the library's `projectId` and `toolId`. A person
+  `todolists list`, and names the library's `areaId` and `toolId`. A person
   in no library is exit 2.
 - `todolists start --tool <toolId> --template <templateId>` makes a list **on
-  top** of a To-dos tool of a project: the template's description, groups with
+  top** of a To-dos tool of an area: the template's description, groups with
   their colours, to-dos with notes and subtasks. It starts fresh: nothing done,
   **no days at all**, no comments, no series. The title is the template's unless
   `--title` is given (`--title ""` is exit 9 `todoListTitleMissing`). There is
   no flag for a description, days or people: Minka takes none here.
 - **Read `leftOff`.** People on the template's to-dos and subtasks who are no
-  members of the project are not carried; `data.leftOff` names them (`[]` for
+  members of the area are not carried; `data.leftOff` names them (`[]` for
   nobody), and so do the `summary` and the text. Somebody no longer on the team
   is left off without being named.
 - **Every call makes a new list**: a second run is a second list, so read the
@@ -147,11 +147,11 @@ team's alone: a client, and anybody outside the team, is in none.
   subtask `templateTakesNoTicks`.
 - Refusals of `start`: exit 2 for a tool that is unknown, not yours or **no
   longer in use**; then exit 9 `templateUnknown` (unknown, in the trash, a list
-  of a project, or you are in no library), `templateIntoLibrary` (`--tool` is
-  the library's own), `templateArchived`, a title code, `projectArchived`.
+  of an area, or you are in no library), `templateIntoLibrary` (`--tool` is
+  the library's own), `templateArchived`, a title code, `areaArchived`.
   Without `--title` an archived template is `templateArchived` before
   everything after it; with `--title` the title is checked first and
-  `projectArchived` comes before `templateArchived`.
+  `areaArchived` comes before `templateArchived`.
 
 ### The archive of a list
 
@@ -160,14 +160,14 @@ group, no comment, no reaction — until it is back: exit 9 `todoListArchived`,
 and the `hint` names the `todolists unarchive` to run. Its **groups are at no
 address at all**: every `todogroups` command on one exits 2, as if it did not
 exist. Archiving a list twice is `todoListArchived`, bringing back one in use
-`todoListNotArchived`. In an archived project `projectArchived` comes before
+`todoListNotArchived`. In an archived area `areaArchived` comes before
 those three and before `todoPlaceUnknown`, but after what is wrong with the
 request itself: a title or a description Minka refuses is answered as such,
 and a list or a group that is not there is exit 2.
 
 ### What does not exist here
 
-Moving or copying a list into another tool or project, restoring from the
+Moving or copying a list into another tool or area, restoring from the
 trash are not offered by this CLI; making one from a template is, above.
 
 ### Codes of this part
@@ -179,7 +179,7 @@ trash are not offered by this CLI; making one from a template is, above.
 `todoGroupColorUnknown`, `todoListArchived`, `todoListNotArchived`,
 `todoPlaceUnknown` (a neighbour that is no other group of the same list),
 `templateUnknown`, `templateArchived`, `templateIntoLibrary`,
-`templateTakesNoDates`, `templateTakesNoTicks`, all exit 9; `projectArchived`
+`templateTakesNoDates`, `templateTakesNoTicks`, all exit 9; `areaArchived`
 before any of the archive codes.
 
 ## To-dos and subtasks
@@ -196,10 +196,10 @@ one optional assignee and one optional due day.
 - `todos completed <listId>` reads the **done** to-dos of a list, the one done
   last first, a page at a time: `data` is `{todos, next}`. Hand `next` to
   `--before` exactly as it came (it is no ID); it is `null` on the last page.
-- `todos mine` lists your **open** to-dos across all projects: those you are
+- `todos mine` lists your **open** to-dos across all areas: those you are
   assigned to and those you hold an open subtask of (`isAssigned: false`, and
   `subtasks` holds only your own open ones). Done ones, those of an archived
-  list and of an archived project are not among them. A bare array, a page at
+  list and of an archived area are not among them. A bare array, a page at
   a time: **Minka marks the end by nothing but a page shorter than asked for**,
   so a full page says in the `notice` where the next one starts
   (`--after <the last todoId>`). `--limit` is 1 to 100, 50 unless given.
@@ -218,8 +218,8 @@ one optional assignee and one optional due day.
 - `--assignee` and `--notify-when-done` take an ID, `me`, an e-mail address or a
   name, repeatable; Minka takes a person named twice once. **On `todos edit`
   they are the whole set**: whoever is not named again is taken off. `--no-assignees` and `--no-notify-when-done` take
-  everybody off. Somebody who is no member of the project is exit 9
-  `personNotAProjectMember`, and nothing is written.
+  everybody off. Somebody who is no member of the area is exit 9
+  `personNotAnAreaMember`, and nothing is written.
 - `todos edit` changes only what you give. `--title ""` is exit 9
   `todoTitleMissing`; `--notes ""` empties the notes. Notes with files or
   mentions are not replaced unless `--drop-attachments` is given.
@@ -232,7 +232,7 @@ one optional assignee and one optional due day.
   named as neighbour has to stand in the list **and the group** the to-do goes
   to, so to go next to a to-do of another group, name that group with
   `--group`. Anything else is exit 9 `todoPlaceUnknown`; another tool or
-  project is done on the web.
+  area is done on the web.
 - `todos delete` puts a to-do into the trash with its subtasks.
 - `todos subtasks …` name a subtask as `cards steps` do: by ID, by position from 1
   or by its text. `create` adds one at the end; `edit` changes the text,
@@ -255,8 +255,8 @@ change, no move, no subtask, no comment or reaction, not even a tick: exit 9
 moves into an archived list either. What Minka says, in this order: exit 2 for
 a list or a to-do that is not there, whatever the request says, then what is
 wrong with the request itself (a title, a line of a subtask, the days), then
-`projectArchived`, then `todoListArchived`, then the place
-(`todoPlaceUnknown`) or the people (`personNotAProjectMember`). Somebody else's
+`areaArchived`, then `todoListArchived`, then the place
+(`todoPlaceUnknown`) or the people (`personNotAnAreaMember`). Somebody else's
 comment is exit 2 only after all of these: under an archived list it is
 `todoListArchived` as well.
 
@@ -266,9 +266,9 @@ comment is exit 2 only after all of these: under an archived list it is
 `todoNotesTooLong`, `todoNotesNotReadable`, `todoDatesNotADate`,
 `todoDatesOutOfOrder` (a start after the due day), `subtaskMissing`,
 `subtaskTooLong`, `subtaskHasControlCharacters`, `subtaskDueNotADate`,
-`personNotAProjectMember`, `todoPlaceUnknown`, `todoListArchived`,
+`personNotAnAreaMember`, `todoPlaceUnknown`, `todoListArchived`,
 `todosLimitNotANumber`, `completedTodosBeforeUnknown` (a `--before` that is
-no `next`), `todosAfterUnknown` (an `--after` of none of your projects), all
+no `next`), `todosAfterUnknown` (an `--after` of none of your areas), all
 exit 9.
 
 ## Repeating to-dos
@@ -314,7 +314,7 @@ series is **never deleted, only stopped**.
   with the to-do's. **To keep the files and mentions, send `notesSource` back**
   with `--notes-format html`: notes that would drop them are refused (exit 1)
   unless `--drop-attachments` is given. Minka drops a file or person from
-  outside the project without a word and tells nobody the notes mention, so
+  outside the area without a word and tells nobody the notes mention, so
   read the series back.
 - `todos series stop` stops it; the to-dos it made stay. `todos series resume`
   continues a stopped one with its first day **after today**; missed days are
@@ -328,9 +328,9 @@ series is **never deleted, only stopped**.
 `todoToRepeatUnknown`, `todoSeriesNeedsDueDay`, `todoRepeatsAlready`,
 `todoSeriesScheduleInvalid`, `todoSeriesDatesNotADate`,
 `todoSeriesDatesOutOfOrder`, `todoSeriesLeadDaysInvalid`, `todoNotesTooLong`,
-`todoNotesNotReadable`, `personNotAProjectMember`, `todoSeriesStopped` (stop
+`todoNotesNotReadable`, `personNotAnAreaMember`, `todoSeriesStopped` (stop
 or show-now of a stopped series), `todoSeriesNotStopped` (resume of one that
 is not stopped, a finished one included), `todoSeriesOccurrenceAhead`,
-`todoSeriesFinished`, `todoListArchived`, `projectArchived` and
+`todoSeriesFinished`, `todoListArchived`, `areaArchived` and
 `todoSeriesChanged` (409), all exit 9. A series of a list you may not read is
 exit 2.

@@ -111,12 +111,12 @@ func (a *app) runSetup(cmd *cobra.Command, withTheMod bool) error {
 		summary: fmt.Sprintf("Signed in to %s as %s", host, person.Value.Name),
 		notices: installed.notices(),
 		breadcrumbs: []Breadcrumb{
-			{Action: "projects", Cmd: "minka projects list", Description: "List your projects"},
+			{Action: "areas", Cmd: "minka areas list", Description: "List your areas"},
 			{Action: "mine", Cmd: "minka cards mine", Description: "List the cards you are assigned to"},
 			{Action: "doctor", Cmd: "minka doctor", Description: "Check the setup"},
 		},
 		text: func(w io.Writer) {
-			fmt.Fprintf(w, "\nAll set. Try:\n  minka projects list\n  minka cards mine\n  minka doctor\n")
+			fmt.Fprintf(w, "\nAll set. Try:\n  minka areas list\n  minka cards mine\n  minka doctor\n")
 		},
 	})
 }

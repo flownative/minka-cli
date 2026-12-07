@@ -243,7 +243,7 @@ func TestABookIsExportedAsHTML(t *testing.T) {
 		"<!doctype html>", "<title>Tools</title>", `<meta name="minka:id" content="` + toolsPageID + `">`,
 		`<h2 id="h-zugang-pruefen">Zugang prüfen</h2>`, `<h2 id="h-zugang-pruefen-2">Zugang prüfen</h2>`,
 		`<a href="../what-the-tent-costs.html#h-prices">What the tent costs</a>`,
-		`<a href="` + e.server.URL + `/projects/` + f.Project.ID + `/files/` + f.Files.ID + `/` + f.Document.ID + `">How the stage goes up</a>`,
+		`<a href="` + e.server.URL + `/areas/` + f.Area.ID + `/files/` + f.Files.ID + `/` + f.Document.ID + `">How the stage goes up</a>`,
 		`<a href="tools-2.html#h-hammer">the other tools</a>`, `<img src="tools.assets/plan.png" alt="The plan"/>`,
 		`<aside data-callout="warning">`, `<pre data-language="mermaid">`,
 	} {

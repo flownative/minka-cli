@@ -12,7 +12,7 @@ func (a *app) newCardsSubscribeCmd() *cobra.Command {
 		Use:   "subscribe <cardId> <person>",
 		Short: "Have a person notified about a card",
 		Long: `Puts a person on the list of people a card notifies about its comments, its due
-date and its completion. Only members of the project of the card can be on the
+date and its completion. Only members of the area of the card can be on the
 list. Subscribing somebody who is on it already changes nothing and succeeds.
 
 Minka puts people on the list by itself when they create a card, are assigned
@@ -33,7 +33,7 @@ to it or comment on it.
 			if err != nil {
 				return s.fail(err)
 			}
-			members, err := s.client.People(a.ctx, card.Value.ProjectID)
+			members, err := s.client.People(a.ctx, card.Value.AreaID)
 			if err != nil {
 				return s.fail(err)
 			}
@@ -85,7 +85,7 @@ somebody who is not on the list succeeds as well.
 			if err != nil {
 				return s.fail(err)
 			}
-			members, err := s.client.People(a.ctx, card.Value.ProjectID)
+			members, err := s.client.People(a.ctx, card.Value.AreaID)
 			if err != nil {
 				return s.fail(err)
 			}

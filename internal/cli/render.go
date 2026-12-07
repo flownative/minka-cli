@@ -20,7 +20,7 @@ import (
 // it does not for a client.
 func renderBoard(w io.Writer, board api.Board, conventionsNamed bool) {
 	fmt.Fprintf(w, "# %s\n", board.Title)
-	fmt.Fprintf(w, "Board: %s\nProject: %s\nURL: %s\n", board.ID, board.ProjectID, board.AppURL)
+	fmt.Fprintf(w, "Board: %s\nArea: %s\nURL: %s\n", board.ID, board.AreaID, board.AppURL)
 	// Named as it came: Minka names the reader's own entry, and a Minka without
 	// entries per account names whoever coordinates the board.
 	if board.Coordinator != nil {
@@ -197,7 +197,7 @@ func deref(value *string) string {
 // dayFormat is the way Minka writes a day.
 const dayFormat = "2006-01-02"
 
-// renderMyCards lists cards of several projects, in the order the server sent
+// renderMyCards lists cards of several areas, in the order the server sent
 // them, under a heading for every board they hang on.
 func renderMyCards(w io.Writer, cards []api.Card, today string) {
 	if len(cards) == 0 {
@@ -207,7 +207,7 @@ func renderMyCards(w io.Writer, cards []api.Card, today string) {
 
 	heading := ""
 	for _, card := range cards {
-		if where := card.Project.Name + " / " + card.Board.Title; where != heading {
+		if where := card.Area.Name + " / " + card.Board.Title; where != heading {
 			if heading != "" {
 				fmt.Fprintln(w)
 			}
@@ -255,7 +255,7 @@ func renderCard(w io.Writer, card api.Card) {
 	if card.ShortID != nil {
 		fmt.Fprintf(w, "Short ID: %s\n", *card.ShortID)
 	}
-	fmt.Fprintf(w, "Card: %s\nBoard: %s\nProject: %s\n", card.ID, card.BoardID, card.ProjectID)
+	fmt.Fprintf(w, "Card: %s\nBoard: %s\nArea: %s\n", card.ID, card.BoardID, card.AreaID)
 	// A card in the archive stands in no column, and the column it names may
 	// have been deleted from the board since, so the line says where it was
 	// instead of a place it has.

@@ -36,18 +36,18 @@ var decisionRoles = []struct{ role, name string }{
 // afterwards.
 var dayForm = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
-// DecisionsTool is a Decisions tool of a project with its statuses in their
+// DecisionsTool is a Decisions tool of an area with its statuses in their
 // order and its decisions in no particular order: the list orders them.
 type DecisionsTool struct {
-	ID        string
-	ProjectID string
-	Title     string
+	ID     string
+	AreaID string
+	Title  string
 
-	// Archived is a tool no longer in use: the project names it among its
+	// Archived is a tool no longer in use: the area names it among its
 	// tools no more, and at its own address it is read and written as before.
 	Archived bool
 
-	// ShownToClients lets the clients of the project into the tool at all.
+	// ShownToClients lets the clients of the area into the tool at all.
 	ShownToClients bool
 
 	// Prefix numbers the decisions of the tool, "DEC" as in DEC-14; a prefix
@@ -184,8 +184,8 @@ var decisionAudiences = []string{"everybody", "chosen", "nobody"}
 
 // NewDecisionsTool is a tool with the statuses a new tool gets, one per role,
 // numbering its decisions under DEC.
-func NewDecisionsTool(projectID, title string) *DecisionsTool {
-	tool := &DecisionsTool{ID: newID(), ProjectID: projectID, Title: title, ShownToClients: true, Prefix: "DEC", NextNumber: 1}
+func NewDecisionsTool(areaID, title string) *DecisionsTool {
+	tool := &DecisionsTool{ID: newID(), AreaID: areaID, Title: title, ShownToClients: true, Prefix: "DEC", NextNumber: 1}
 	for _, role := range decisionRoles {
 		tool.Statuses = append(tool.Statuses, &DecisionStatus{ID: newID(), Role: role.role})
 	}
@@ -203,7 +203,7 @@ func (t *DecisionsTool) StatusOfRole(role string) *DecisionStatus {
 }
 
 func (s *Server) registerDecisionsRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/decisions", s.authenticated(s.decisionsTools))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/decisions", s.authenticated(s.decisionsTools))
 	mux.HandleFunc("GET /api/v1/decisions-tools/{toolId}", s.authenticated(s.decisionsTool))
 	mux.HandleFunc("GET /api/v1/decisions-tools/{toolId}/statuses", s.authenticated(s.decisionStatuses))
 	mux.HandleFunc("GET /api/v1/decisions-tools/{toolId}/decisions", s.authenticated(s.decisionsList))
@@ -226,14 +226,14 @@ func (s *Server) registerDecisionsRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) decisionsTools(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 	tools := []any{}
 	for _, tool := range s.DecisionsTools {
-		if tool.ProjectID == project.ID && !tool.Archived && (tool.ShownToClients || !s.isAClient(person.ID)) {
+		if tool.AreaID == area.ID && !tool.Archived && (tool.ShownToClients || !s.isAClient(person.ID)) {
 			tools = append(tools, map[string]any{"id": tool.ID, "title": tool.Title, "appUrl": s.decisionsToolURL(tool)})
 		}
 	}
@@ -246,7 +246,7 @@ func (s *Server) decisionsTool(w http.ResponseWriter, r *http.Request, person *P
 		notFound(w)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.ProjectID, tool.Title, s.decisionsToolURL(tool)))
+	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.AreaID, tool.Title, s.decisionsToolURL(tool)))
 }
 
 // decisionStatuses lists the statuses of a tool in their order; a client is
@@ -440,7 +440,7 @@ type decisionFields struct {
 }
 
 // addDecision writes a decision down, refusing in the order the controller
-// refuses: the tool, then each field, then the project, and last what the
+// refuses: the tool, then each field, then the area, and last what the
 // write meets of the subject and the earlier decision.
 func (s *Server) addDecision(w http.ResponseWriter, r *http.Request, person *Person) {
 	fields, ok := readBody(w, r)
@@ -460,7 +460,7 @@ func (s *Server) addDecision(w http.ResponseWriter, r *http.Request, person *Per
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	decision := &Decision{ID: newID(), CreatedAt: s.now, UpdatedAt: s.now, CreatorID: person.ID,
@@ -547,7 +547,7 @@ func (s *Server) addDecisions(w http.ResponseWriter, r *http.Request, person *Pe
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	statusID := tool.StatusOfRole("holds").ID
@@ -637,7 +637,7 @@ func decisionLines(w http.ResponseWriter, value any) ([]string, bool) {
 	return titles, true
 }
 
-// labelsForNewDecisions are the labels of the project that "labelIds" names
+// labelsForNewDecisions are the labels of the area that "labelIds" names
 // by their identifier as Minka keeps it; a client puts on none and meets
 // 404, as on one decision.
 func (s *Server) labelsForNewDecisions(w http.ResponseWriter, tool *DecisionsTool, person *Person, fields map[string]any) ([]*Label, bool) {
@@ -652,13 +652,13 @@ func (s *Server) labelsForNewDecisions(w http.ResponseWriter, tool *DecisionsToo
 	var labels []*Label
 	for _, id := range ids {
 		var named *Label
-		for _, label := range s.labelsOf(tool.ProjectID, "") {
+		for _, label := range s.labelsOf(tool.AreaID, "") {
 			if label.ID == id {
 				named = label
 			}
 		}
 		if named == nil {
-			unprocessable(w, "labelUnknown", "The project has no such label.")
+			unprocessable(w, "labelUnknown", "The area has no such label.")
 			return nil, false
 		}
 		labels = append(labels, named)
@@ -682,11 +682,11 @@ func (s *Server) updateDecision(w http.ResponseWriter, r *http.Request, person *
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	// The handler finds no decision to change in the archive, which the
-	// controller names once the project is known to take writes.
+	// controller names once the area is known to take writes.
 	if decision.Archived {
 		unprocessable(w, "decisionArchived", "An archived decision takes no change.")
 		return
@@ -739,7 +739,7 @@ func (s *Server) removeDecision(w http.ResponseWriter, r *http.Request, person *
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if s.isAClient(person.ID) && decision.CreatorID != person.ID {
@@ -835,8 +835,8 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 		value := strings.ToLower(deref(eventID))
 		if value != "" {
 			eventTool, event := s.visibleEvent(value, person)
-			if event == nil || eventTool.ProjectID != tool.ProjectID {
-				unprocessable(w, "decisionEventUnknown", "The event a decision was taken in is one of its project's calendars.")
+			if event == nil || eventTool.AreaID != tool.AreaID {
+				unprocessable(w, "decisionEventUnknown", "The event a decision was taken in is one of its area's calendars.")
 				return read, false
 			}
 		}
@@ -939,7 +939,7 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 	}
 	for _, personID := range notifyIDs {
 		if !uuidPattern.MatchString(personID) {
-			unprocessable(w, "personNotAProjectMember", "Only a member of the project can be told about a decision.")
+			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a decision.")
 			return read, false
 		}
 		read.notifyIDs = append(read.notifyIDs, strings.ToLower(personID))
@@ -959,25 +959,25 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 // status tells nobody: only one of role proposed or holds is announced. The
 // people chosen are met in the order given, the writer and anybody met before
 // passed over, and the first who cannot be told decides: a client the
-// decision is not shown to, else somebody outside the project.
+// decision is not shown to, else somebody outside the area.
 func (s *Server) announced(w http.ResponseWriter, tool *DecisionsTool, shownToClients bool, statusID string, read decisionFields, writer *Person) (*DecisionAnnouncement, bool) {
 	role := s.statusRole(tool, statusID)
 	if role != "proposed" && role != "holds" {
 		return nil, true
 	}
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	met := []string{writer.ID}
 	for _, personID := range read.notifyIDs {
 		if slices.Contains(met, personID) {
 			continue
 		}
 		met = append(met, personID)
-		if !slices.Contains(project.MemberIDs, personID) {
-			unprocessable(w, "personNotAProjectMember", "Only a member of the project can be told about a decision.")
+		if !slices.Contains(area.MemberIDs, personID) {
+			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a decision.")
 			return nil, false
 		}
 		if s.isAClient(personID) && !(tool.ShownToClients && shownToClients) {
-			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the project, and this decision is not shown to clients.")
+			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this decision is not shown to clients.")
 			return nil, false
 		}
 	}
@@ -1005,7 +1005,7 @@ func (s *Server) dayField(w http.ResponseWriter, fields map[string]any, name, co
 }
 
 // decidersField reads who decided: a list of {"personId"} and {"name"}, a
-// person a member of the project or named on the decision before.
+// person a member of the area or named on the decision before.
 func (s *Server) decidersField(w http.ResponseWriter, fields map[string]any, tool *DecisionsTool, current *Decision) ([]Decider, bool) {
 	value, present := fields["decidedBy"]
 	if !present || value == nil {
@@ -1016,7 +1016,7 @@ func (s *Server) decidersField(w http.ResponseWriter, fields map[string]any, too
 		malformed(w, `The field "decidedBy" has to be a list of {"personId"} and {"name"}.`)
 		return nil, false
 	}
-	known := slices.Clone(s.projectWithID(tool.ProjectID).MemberIDs)
+	known := slices.Clone(s.areaWithID(tool.AreaID).MemberIDs)
 	if current != nil {
 		for _, decider := range current.DecidedBy {
 			known = append(known, decider.PersonID)
@@ -1034,7 +1034,7 @@ func (s *Server) decidersField(w http.ResponseWriter, fields map[string]any, too
 		if hasPerson {
 			personID = strings.ToLower(personID)
 			if !uuidPattern.MatchString(personID) || !slices.Contains(known, personID) {
-				unprocessable(w, "personNotAProjectMember", "Only a member of the project can be named as having decided.")
+				unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be named as having decided.")
 				return nil, false
 			}
 			deciders = appendDistinct(deciders, Decider{PersonID: personID})
@@ -1075,7 +1075,7 @@ func appendDistinct(deciders []Decider, decider Decider) []Decider {
 }
 
 // subjectAndEarlierKnown checks what the write meets: the subject, an event
-// of the project or a card the writer sees, and the earlier decision, an
+// of the area or a card the writer sees, and the earlier decision, an
 // active one of the same tool that does not come after this one. A new
 // decision meets the subject first, a change the earlier decision, as their
 // handlers ask.
@@ -1091,13 +1091,13 @@ func (s *Server) subjectKnown(w http.ResponseWriter, tool *DecisionsTool, read d
 		known := false
 		if read.appliesTo.kind == "event" {
 			eventTool, event := s.visibleEvent(read.appliesTo.id, person)
-			known = event != nil && eventTool.ProjectID == tool.ProjectID
+			known = event != nil && eventTool.AreaID == tool.AreaID
 		} else {
 			_, _, card := s.visibleCard(read.appliesTo.id, person)
 			known = card != nil
 		}
 		if !known {
-			unprocessable(w, "decisionAppliesToUnknown", "A decision applies to an event of its project or a card the writer sees.")
+			unprocessable(w, "decisionAppliesToUnknown", "A decision applies to an event of its area or a card the writer sees.")
 			return false
 		}
 	}
@@ -1242,7 +1242,7 @@ func (s *Server) decisionVersion(w http.ResponseWriter, r *http.Request, person 
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id": version.ID, "decisionId": decision.ID, "number": number + 1, "current": number == len(decision.Versions)-1,
 			"title": version.Title, "reason": nullable(version.Reason), "body": version.Body,
-			"attachments": s.attachmentsIn(tool.ProjectID, version.Body), "decidedOn": nullable(version.DecidedOn),
+			"attachments": s.attachmentsIn(tool.AreaID, version.Body), "decidedOn": nullable(version.DecidedOn),
 			"author": s.personReferenceOrNil(version.AuthorID), "writtenAt": timestamp(version.WrittenAt),
 			"appUrl":    s.decisionURL(tool, decision) + "/versions/" + version.ID,
 			"decidedBy": s.deciderResources(version.DecidedBy), "decidedIn": s.eventReferenceOf(tool, version.EventID, person),
@@ -1265,10 +1265,10 @@ func (s *Server) addDecisionConsequence(w http.ResponseWriter, r *http.Request, 
 // cardAddress, todoAddress, postAddress and decisionAddress are the pages of
 // the fake an entry may name, ending in the identifier of what they show.
 var (
-	decisionAddress = regexp.MustCompile(`^/projects/[0-9a-f-]{36}/decisions/[0-9a-f-]{36}/([0-9a-f-]{36})/?$`)
-	cardAddress     = regexp.MustCompile(`^/projects/[0-9a-f-]{36}/boards/[0-9a-f-]{36}/cards/([0-9a-f-]{36})$`)
-	todoAddress     = regexp.MustCompile(`^/projects/[0-9a-f-]{36}/todos/[0-9a-f-]{36}/todos/([0-9a-f-]{36})$`)
-	postAddress     = regexp.MustCompile(`^/projects/[0-9a-f-]{36}/posts/[0-9a-f-]{36}/([0-9a-f-]{36})$`)
+	decisionAddress = regexp.MustCompile(`^/areas/[0-9a-f-]{36}/decisions/[0-9a-f-]{36}/([0-9a-f-]{36})/?$`)
+	cardAddress     = regexp.MustCompile(`^/areas/[0-9a-f-]{36}/boards/[0-9a-f-]{36}/cards/([0-9a-f-]{36})$`)
+	todoAddress     = regexp.MustCompile(`^/areas/[0-9a-f-]{36}/todos/[0-9a-f-]{36}/todos/([0-9a-f-]{36})$`)
+	postAddress     = regexp.MustCompile(`^/areas/[0-9a-f-]{36}/posts/[0-9a-f-]{36}/([0-9a-f-]{36})$`)
 )
 
 // addDecisionEntry appends what an address names to the history or the
@@ -1320,7 +1320,7 @@ func (s *Server) entryNamed(w http.ResponseWriter, address, description string, 
 		for _, board := range s.Boards {
 			for _, column := range board.Columns {
 				for _, card := range column.Cards {
-					if card.ShortID != "" && strings.EqualFold(card.ShortID, address[1:]) && s.visibleProject(board.ProjectID, person) != nil {
+					if card.ShortID != "" && strings.EqualFold(card.ShortID, address[1:]) && s.visibleArea(board.AreaID, person) != nil {
 						return &DecisionEntry{ID: newID(), Kind: "card", TargetID: card.ID}, true
 					}
 				}
@@ -1443,14 +1443,14 @@ func (s *Server) removeDecisionEntry(w http.ResponseWriter, r *http.Request, per
 }
 
 // decisionToChange finds a decision whose entries change: neither it nor
-// its project in the archive.
+// its area in the archive.
 func (s *Server) decisionToChange(w http.ResponseWriter, r *http.Request, person *Person) (*DecisionsTool, *Decision, bool) {
 	tool, decision := s.visibleDecision(r.PathValue("decisionId"), person)
 	if decision == nil {
 		notFound(w)
 		return nil, nil, false
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return nil, nil, false
 	}
 	if decision.Archived {
@@ -1474,11 +1474,11 @@ func (decision *Decision) entryWithID(id string) (*[]*DecisionEntry, *DecisionEn
 // decisionEntryResource is an entry as the API shows it, with what it names now.
 func (s *Server) decisionEntryResource(entry *DecisionEntry, consequence bool, person *Person) map[string]any {
 	resource := map[string]any{"id": entry.ID, "kind": entry.Kind, "title": entry.Title, "targetId": nullable(entry.TargetID),
-		"commentId": nil, "projectId": nil, "appUrl": entry.URL, "done": nil, "shortId": nil}
+		"commentId": nil, "areaId": nil, "appUrl": entry.URL, "done": nil, "shortId": nil}
 	switch entry.Kind {
 	case "card":
 		if board, column, card := s.visibleCard(entry.TargetID, person); card != nil {
-			resource["title"], resource["projectId"], resource["appUrl"] = card.Title, board.ProjectID, s.cardURL(board, card)
+			resource["title"], resource["areaId"], resource["appUrl"] = card.Title, board.AreaID, s.cardURL(board, card)
 			resource["shortId"] = nullable(card.ShortID)
 			if consequence {
 				resource["done"] = column.Type == "done"
@@ -1486,19 +1486,19 @@ func (s *Server) decisionEntryResource(entry *DecisionEntry, consequence bool, p
 		}
 	case "decision":
 		if tool, decision := s.visibleDecision(entry.TargetID, person); decision != nil {
-			resource["title"], resource["projectId"], resource["appUrl"] = decision.Title, tool.ProjectID, s.decisionURL(tool, decision)
+			resource["title"], resource["areaId"], resource["appUrl"] = decision.Title, tool.AreaID, s.decisionURL(tool, decision)
 			resource["shortId"] = nullable(decision.ShortID)
 		}
 	case "todo":
 		if tool, _, todo := s.visibleTodo(entry.TargetID, person); todo != nil {
-			resource["title"], resource["projectId"], resource["appUrl"] = todo.Title, tool.ProjectID, s.todoURL(tool, todo)
+			resource["title"], resource["areaId"], resource["appUrl"] = todo.Title, tool.AreaID, s.todoURL(tool, todo)
 			if consequence {
 				resource["done"] = todo.CompletedAt != nil
 			}
 		}
 	case "post":
 		if tool, post := s.visiblePost(entry.TargetID, person); post != nil {
-			resource["title"], resource["projectId"], resource["appUrl"] = post.Title, tool.ProjectID, s.postURL(tool, post)
+			resource["title"], resource["areaId"], resource["appUrl"] = post.Title, tool.AreaID, s.postURL(tool, post)
 		}
 	}
 	return resource
@@ -1509,7 +1509,7 @@ func (s *Server) decisionEntryResources(entries []*DecisionEntry, consequence bo
 	done := 0
 	for _, entry := range entries {
 		resource := s.decisionEntryResource(entry, consequence, person)
-		if resource["projectId"] == nil && entry.Kind != "link" {
+		if resource["areaId"] == nil && entry.Kind != "link" {
 			continue
 		}
 		if resource["done"] == true {
@@ -1599,11 +1599,11 @@ func decisionEarlierUnknown(w http.ResponseWriter) {
 	unprocessable(w, "decisionEarlierUnknown", "The earlier decision is an active decision of the same tool, and none that comes after this one.")
 }
 
-// visibleDecisionsTool finds a tool in a project the person is a member of,
+// visibleDecisionsTool finds a tool in an area the person is a member of,
 // and for a client only a tool the clients are let into.
 func (s *Server) visibleDecisionsTool(toolID string, person *Person) *DecisionsTool {
 	for _, tool := range s.DecisionsTools {
-		if tool.ID == toolID && s.visibleProject(tool.ProjectID, person) != nil && (tool.ShownToClients || !s.isAClient(person.ID)) {
+		if tool.ID == toolID && s.visibleArea(tool.AreaID, person) != nil && (tool.ShownToClients || !s.isAClient(person.ID)) {
 			return tool
 		}
 	}
@@ -1677,12 +1677,12 @@ func (s *Server) subjectReferenceOf(decision *Decision, person *Person) any {
 	switch decision.AppliesToKind {
 	case "event":
 		if calendar, event := s.visibleEvent(decision.AppliesToID, person); event != nil {
-			return map[string]any{"kind": "event", "id": event.ID, "projectId": calendar.ProjectID, "toolId": calendar.ID,
+			return map[string]any{"kind": "event", "id": event.ID, "areaId": calendar.AreaID, "toolId": calendar.ID,
 				"title": event.Title, "inTrash": false, "appUrl": s.eventURL(calendar, event)}
 		}
 	case "card":
 		if board, _, card := s.visibleCard(decision.AppliesToID, person); card != nil {
-			return map[string]any{"kind": "card", "id": card.ID, "projectId": board.ProjectID, "toolId": board.ID,
+			return map[string]any{"kind": "card", "id": card.ID, "areaId": board.AreaID, "toolId": board.ID,
 				"title": card.Title, "inTrash": false, "appUrl": s.cardURL(board, card)}
 		}
 	}
@@ -1720,7 +1720,7 @@ func (s *Server) shortDecisionURL(decision *Decision) any {
 
 func (s *Server) decisionListItemResource(tool *DecisionsTool, decision *Decision) map[string]any {
 	return map[string]any{
-		"id": decision.ID, "projectId": tool.ProjectID, "title": decision.Title, "reason": nullable(decision.Reason),
+		"id": decision.ID, "areaId": tool.AreaID, "title": decision.Title, "reason": nullable(decision.Reason),
 		"status": s.statusResourceOf(tool, decision.StatusID), "decidedOn": nullable(decision.DecidedOn),
 		"labels": s.labelResources(s.LabelsOn(decision.ID)), "commentCount": len(decision.Comments),
 		"createdAt": timestamp(decision.CreatedAt), "creator": s.personReference(decision.CreatorID),
@@ -1756,14 +1756,14 @@ func (s *Server) decisionResource(tool *DecisionsTool, decision *Decision, perso
 	history, _ := s.decisionEntryResources(decision.History, false, person)
 	consequences, done := s.decisionEntryResources(decision.Consequences, true, person)
 	return map[string]any{
-		"id": decision.ID, "projectId": tool.ProjectID, "toolId": tool.ID,
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": decision.ID, "areaId": tool.AreaID, "toolId": tool.ID,
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"title": decision.Title, "reason": nullable(decision.Reason), "status": s.statusResourceOf(tool, decision.StatusID),
-		"body": decision.Body, "bodySource": decision.Body, "attachments": s.attachmentsIn(tool.ProjectID, decision.Body),
+		"body": decision.Body, "bodySource": decision.Body, "attachments": s.attachmentsIn(tool.AreaID, decision.Body),
 		"decidedOn": nullable(decision.DecidedOn), "labels": s.labelResources(s.LabelsOn(decision.ID)),
 		"commentCount": len(decision.Comments), "createdAt": timestamp(decision.CreatedAt),
 		"editedAt": editedAt(decision.CreatedAt, decision.UpdatedAt), "creator": s.personReference(decision.CreatorID),
-		"comments": s.commentResources(tool.ProjectID, s.decisionURL(tool, decision), decision.Comments),
+		"comments": s.commentResources(tool.AreaID, s.decisionURL(tool, decision), decision.Comments),
 		"appUrl":   s.decisionURL(tool, decision), "archived": decision.Archived,
 		"decidedBy": s.deciderResources(decision.DecidedBy), "decidedIn": s.eventReferenceOf(tool, decision.EventID, person),
 		"votes": nullable(decision.Votes), "votesFor": countOrNil(decision.VotesFor), "votesAgainst": countOrNil(decision.VotesAgainst),
@@ -1777,7 +1777,7 @@ func (s *Server) decisionResource(tool *DecisionsTool, decision *Decision, perso
 }
 
 func (s *Server) decisionsToolURL(tool *DecisionsTool) string {
-	return s.URL + "/projects/" + tool.ProjectID + "/decisions/" + tool.ID
+	return s.URL + "/areas/" + tool.AreaID + "/decisions/" + tool.ID
 }
 
 func (s *Server) decisionURL(tool *DecisionsTool, decision *Decision) string {

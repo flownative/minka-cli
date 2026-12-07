@@ -163,13 +163,13 @@ unknown or doubled attribute, no tool, a value not in double quotes or no
 identifier is refused before anything is sent, exit 1 with the form and where
 the IDs come from ([C-198](../decisions.md#c-198)). A marker inside a paragraph
 is no block and stays visible text, as any other HTML there. Whether the IDs
-name a tool, label, status, event or card of the project is Minka's to say:
+name a tool, label, status, event or card of the area is Minka's to say:
 `decisionBlockInvalid`, exit 9, its message naming the attribute.
 
 **What Minka checks** (E-473). In a document and a post only: at most 20
 blocks; no tool, a value that is no identifier, a tool that is no Decisions
-tool of the project, a label of neither the project nor that tool, a status not
-of that tool, a `decided-in` that is no event of the project, an `applies-to`
+tool of the area, a label of neither the area nor that tool, a status not
+of that tool, a `decided-in` that is no event of the area, an `applies-to`
 that is neither an event nor a card of it. A block the stored text holds
 already, with the same five values, passes unchecked, so editing around a
 block whose label is gone still works. The check comes after the length of the
@@ -329,13 +329,13 @@ are `action-text-attachment` elements with a freshly signed handle.
   unless it carries a tag of a served element (`CarriesMarkup`): Minka then
   takes it as HTML, and so does the guard.
   Sending the source back as HTML keeps them. Where Minka refuses the write
-  whatever is sent — an archived project, a text of the archive, a comment of
+  whatever is sent — an archived area, a text of the archive, a comment of
   somebody else — the guard stands aside and Minka's refusal is the answer
   ([C-082](../decisions.md#c-082)). The text the command reads says whether
-  it is archived; whether its project is, it does not, so the archived
-  projects are read only where the guard is about to refuse. Where the
+  it is archived; whether its area is, it does not, so the archived
+  areas are read only where the guard is about to refuse. Where the
   readings disagree the guard stays. A text taken out of the archive between
   the read and the write is written without the guard.
-- A handle is valid only within its circle — project or conversation. In a
+- A handle is valid only within its circle — area or conversation. In a
   text elsewhere the server silently removes it on saving, which is why the
   help and the skill advise reading the text back afterwards.

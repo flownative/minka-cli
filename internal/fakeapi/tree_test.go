@@ -6,14 +6,14 @@ import (
 )
 
 // A folder is read by its identifier alone, in the shape of the entries of its
-// tool with its project, the folder it stands in and when it changed; one in
+// tool with its area, the folder it stands in and when it changed; one in
 // the archive as well, one in the trash or below one not.
 func TestAFolderIsReadByItself(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	got, folder := answerTo(t, s, f.Token, http.MethodGet, "/api/v1/files-folders/"+f.ArchivedFolder.ID, "")
 	if got != "200" || folder["folder"].(map[string]any)["id"] != f.ArchivedFolder.ID || folder["archived"] != true ||
-		folder["parent"].(map[string]any)["id"] != f.Folder.ID || folder["projectId"] != f.Project.ID ||
-		folder["project"].(map[string]any)["name"] != "Test-Projekt" || folder["updatedAt"] != timestamp(f.ArchivedFolder.CreatedAt) {
+		folder["parent"].(map[string]any)["id"] != f.Folder.ID || folder["areaId"] != f.Area.ID ||
+		folder["area"].(map[string]any)["name"] != "Test-Projekt" || folder["updatedAt"] != timestamp(f.ArchivedFolder.CreatedAt) {
 		t.Fatalf("%s %v", got, folder)
 	}
 	if !sameIDs(entryIDs(t, folder), f.DocumentBelowTheArchivedFolder.ID) {
@@ -25,7 +25,7 @@ func TestAFolderIsReadByItself(t *testing.T) {
 		t.Fatalf("a folder at the top: %v", top)
 	}
 	_, tool := answerTo(t, s, f.Token, http.MethodGet, "/api/v1/files-tools/"+f.Files.ID+"/entries", "")
-	if tool["parent"] != nil || tool["updatedAt"] != nil || tool["projectId"] != f.Project.ID {
+	if tool["parent"] != nil || tool["updatedAt"] != nil || tool["areaId"] != f.Area.ID {
 		t.Fatalf("the top of the tool: %v", tool)
 	}
 
@@ -47,7 +47,7 @@ func TestAFolderIsReadByItself(t *testing.T) {
 // folder, with its uploads in the order of their folder: drafts and what lies
 // in the archive left out, and a page's version named to the team alone.
 func TestAnyFolderIsReadAsATree(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Files.Arranged = map[string][]string{f.Folder.ID: {f.FilesUpload.ID, f.DocumentInFolder.ID}}
 	f.DocumentInFolder.Edit("<p>Five hundred.</p>")
 	draft := &Document{ID: newID(), Title: "Not finished", FolderID: f.Folder.ID, Draft: true, CreatedAt: f.Folder.CreatedAt, UpdatedAt: f.Folder.CreatedAt}
@@ -101,7 +101,7 @@ func TestAnyFolderIsReadAsATree(t *testing.T) {
 
 // A Minka without the tree answers both addresses with a page of its web.
 func TestAMinkaWithoutTheTreeAnswersWithAPage(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.KnowsNoTree = true
 	for _, path := range []string{"/api/v1/files-folders/" + f.Folder.ID, "/api/v1/files-folders/" + f.Folder.ID + "/tree"} {
 		got, answer := answerTo(t, s, f.Token, http.MethodGet, path, "")

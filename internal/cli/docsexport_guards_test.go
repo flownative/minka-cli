@@ -248,13 +248,28 @@ func TestAnotherFileOfMinkaIsDownloadedAgain(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "book")
 	runOK(t, e, "docs", "export", f.Folder.ID, "--out", out)
 
-	newer := &fakeapi.Upload{ID: newToolsID, Circle: f.Project.ID, Filename: "Plan.PNG", ContentType: "image/png",
+	newer := &fakeapi.Upload{ID: newToolsID, Circle: f.Area.ID, Filename: "Plan.PNG", ContentType: "image/png",
 		Content: []byte("another picture"), Size: 15, UploaderID: f.Bruno.ID, StandsInAText: true}
 	e.server.Uploads = append(e.server.Uploads, newer)
 	b.tools.Edit(strings.Replace(b.tools.Body, b.picture.Handle(), newer.Handle(), 1))
 	runOK(t, e, "docs", "export", f.Folder.ID, "--out", out)
 	if readFile(t, filepath.Join(out, "setup", "tools.assets", "plan.png")) != "another picture" {
 		t.Fatal("the picture was not downloaded again")
+	}
+}
+
+// The page of a document names it under either spelling of the web: a text
+// written while an area was called a project keeps the address of then.
+func TestAPageOfADocumentIsFoundUnderBothSpellings(t *testing.T) {
+	b := newExportBook(t)
+	e, f := b.e, b.e.fixture
+	out := filepath.Join(t.TempDir(), "book")
+	page := "/" + f.Area.ID + "/files/" + f.Files.ID + "/" + b.costs.ID
+	b.tools.Edit(`<p><a href="/areas` + page + `">now</a> and <a href="/projects` + page + `">then</a></p>`)
+	runOK(t, e, "docs", "export", f.Folder.ID, "--out", out)
+	written := readFile(t, filepath.Join(out, "setup", "tools.md"))
+	if !strings.Contains(written, "[now](../what-the-tent-costs.md)") || !strings.Contains(written, "[then](../what-the-tent-costs.md)") {
+		t.Fatalf("page:\n%s", written)
 	}
 }
 

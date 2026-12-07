@@ -39,7 +39,7 @@ func sendAs(t *testing.T, s *Server, token, method, path, mediaType, body string
 // or one of another media type included. The same body at an address that is
 // there is refused for what it is.
 func TestAnAddressIsLookedUpBeforeTheBodyIsRead(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	step := &Step{ID: newID(), Title: "Check"}
 	f.CardInTriage.Steps = []*Step{step}
 	card, comment := f.CardInTriage.ID, f.CardInTriage.Comments[0].ID
@@ -47,7 +47,7 @@ func TestAnAddressIsLookedUpBeforeTheBodyIsRead(t *testing.T) {
 	unknown := newID()
 
 	for _, c := range []struct{ method, hidden, seen string }{
-		{"PATCH", "/projects/" + f.OtherProject.ID, "/projects/" + f.Project.ID},
+		{"PATCH", "/areas/" + f.OtherArea.ID, "/areas/" + f.Area.ID},
 		{"POST", "/boards/" + f.OtherBoard.ID + "/cards", "/boards/" + f.Board.ID + "/cards"},
 		{"PATCH", "/cards/" + f.OtherCard.ID, "/cards/" + card},
 		{"POST", "/cards/" + f.OtherCard.ID + "/moves", "/cards/" + card + "/moves"},
@@ -102,7 +102,7 @@ func TestAnAddressIsLookedUpBeforeTheBodyIsRead(t *testing.T) {
 // be read is refused at any address, but what it says is held only against an
 // address that is there.
 func TestABodyThatCannotBeReadComesFirstWhereMinkaReadsItFirst(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	unknown := newID()
 	post, document, upload := f.Post.ID, f.Document.ID, f.FilesUpload.ID
 
@@ -145,7 +145,7 @@ func TestABodyThatCannotBeReadComesFirstWhereMinkaReadsItFirst(t *testing.T) {
 // A body that names a field the web keeps for its forms is refused before the
 // address is looked at, as Minka refuses it before any action.
 func TestArgumentsOfWebFormsAreRefusedBeforeTheAddress(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for _, path := range []string{"/api/v1/cards/" + newID(), "/api/v1/cards/" + f.CardInTriage.ID} {
 		for _, c := range []struct{ method, query, mediaType, body string }{
 			{"PATCH", "", "application/json", `{"__trustedProperties":"x","title":"Y"}`},
@@ -168,7 +168,7 @@ func TestArgumentsOfWebFormsAreRefusedBeforeTheAddress(t *testing.T) {
 	if got := sendAs(t, s, f.Token, "PATCH", "/api/v1/cards/"+newID(), "", `__trustedProperties=x`); got != "404" {
 		t.Errorf("a body without a media type: %s, want 404", got)
 	}
-	if got := sendAs(t, s, f.Token, "POST", "/api/v1/projects/"+f.Project.ID+"/uploads?filename=a.txt", "text/plain", `__a=1`); got != "201" {
+	if got := sendAs(t, s, f.Token, "POST", "/api/v1/areas/"+f.Area.ID+"/uploads?filename=a.txt", "text/plain", `__a=1`); got != "201" {
 		t.Errorf("an upload whose bytes read like a form: %s, want 201", got)
 	}
 }
@@ -176,7 +176,7 @@ func TestArgumentsOfWebFormsAreRefusedBeforeTheAddress(t *testing.T) {
 // Within the body Minka holds its fields in the order it reads them, and a
 // card in the archive learns why it takes no write only after its body.
 func TestTheFieldsOfABodyAreHeldInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for _, c := range []struct{ method, path, body, want string }{
 		{"POST", "/api/v1/chats/" + f.Chat.ID + "/messages", `{"clientMessageId":"nonsense","body":""}`, "422 chatMessageDraftNotAnIdentifier"},
 		{"POST", "/api/v1/boards/" + f.Board.ID + "/cards", `{"title":"A","dueOn":"tomorrow","description":"` + strings.Repeat("x", 100001) + `"}`, "422 cardDueDateNotADate"},
@@ -201,19 +201,19 @@ func TestTheFieldsOfABodyAreHeldInMinkasOrder(t *testing.T) {
 	}
 }
 
-// A removed message is found in its chat, so an archived project is told
+// A removed message is found in its chat, so an archived area is told
 // first; otherwise a reaction on it is refused like a message that is not
 // there.
 func TestAReactionOnARemovedMessageIsNotFound(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	removed := f.Chat.Messages[1]
 	removed.Removed = true
 	path := "/api/v1/chats/" + f.Chat.ID + "/messages/" + removed.ID + "/reactions"
 	for _, archived := range []bool{false, true} {
-		f.Project.Archived = archived
+		f.Area.Archived = archived
 		want := "404"
 		if archived {
-			want = "422 projectArchived"
+			want = "422 areaArchived"
 		}
 		if got, _ := answerTo(t, s, f.Token, "POST", path, `{"content":"🎉"}`); got != want {
 			t.Errorf("a reaction, archived %v: %s, want %s", archived, got, want)
@@ -231,10 +231,10 @@ func TestAReactionOnARemovedMessageIsNotFound(t *testing.T) {
 // that is not is 404 before the body and before the archive. One that is
 // there has its body held before the archive is told.
 func TestAThingUnderAnAddressIsLookedForBeforeTheBodyAndTheArchive(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	step := &Step{ID: newID(), Title: "Check"}
 	f.CardInTriage.Steps = []*Step{step}
-	f.Project.Archived = true
+	f.Area.Archived = true
 	card, comment := "/api/v1/cards/"+f.CardInTriage.ID, f.CardInTriage.Comments[0].ID
 	chat, message := "/api/v1/chats/"+f.Chat.ID, f.Chat.Messages[0].ID
 	post, postComment := "/api/v1/posts/"+f.Post.ID, f.Post.Comments[0].ID
@@ -266,8 +266,8 @@ func TestAThingUnderAnAddressIsLookedForBeforeTheBodyAndTheArchive(t *testing.T)
 		}
 		// A reaction taken back names itself in the query.
 		there := strings.Replace(c.there, "?content=", "?content=x", 1)
-		if got, _ := answerTo(t, s, f.Token, c.method, there, c.valid); got != "422 projectArchived" {
-			t.Errorf("%s %s: %s, want 422 projectArchived", c.method, there, got)
+		if got, _ := answerTo(t, s, f.Token, c.method, there, c.valid); got != "422 areaArchived" {
+			t.Errorf("%s %s: %s, want 422 areaArchived", c.method, there, got)
 		}
 	}
 }
@@ -276,7 +276,7 @@ func TestAThingUnderAnAddressIsLookedForBeforeTheBodyAndTheArchive(t *testing.T)
 // about the body: an edit that names nothing to change is refused only on
 // their own.
 func TestSomebodyElsesAnswerIsNotFoundBeforeTheBody(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	if got, _ := answerTo(t, s, f.Token, "PATCH", "/api/v1/answers/"+f.AnkesAnswer.ID, `{}`); got != "404" {
 		t.Errorf("somebody else's answer: %s, want 404", got)
 	}
@@ -288,7 +288,7 @@ func TestSomebodyElsesAnswerIsNotFoundBeforeTheBody(t *testing.T) {
 // Every write on a card in the archive is refused with one code, the ways of
 // Minka's own test, and nothing is written.
 func TestEveryWriteToAnArchivedCardIsRefusedWithOneCode(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	archived := f.CardInTriage
 	step := &Step{ID: newID(), Title: "Get an offer"}
 	archived.Steps = []*Step{step}
@@ -344,9 +344,9 @@ func TestEveryWriteToAnArchivedCardIsRefusedWithOneCode(t *testing.T) {
 		t.Errorf("the notes were written: %q", archived.Notes)
 	}
 
-	// In an archived project the project is told first.
-	f.Project.Archived = true
-	if got, _ := answerTo(t, s, f.Token, "POST", card+"/steps", `{"title":"Compare prices"}`); got != "422 projectArchived" {
-		t.Errorf("a step on an archived card of an archived project: %s", got)
+	// In an archived area the area is told first.
+	f.Area.Archived = true
+	if got, _ := answerTo(t, s, f.Token, "POST", card+"/steps", `{"title":"Compare prices"}`); got != "422 areaArchived" {
+		t.Errorf("a step on an archived card of an archived area: %s", got)
 	}
 }

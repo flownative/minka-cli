@@ -37,17 +37,17 @@ const (
 	apiCodeCalendarContentUnknown          = "calendarContentUnknown"
 )
 
-const calendarSettingsNotFoundHint = "There is no such calendar, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project: only its team chooses what a calendar shows. The calendars of a project: minka events tools <projectId>"
+const calendarSettingsNotFoundHint = "There is no such calendar, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area: only its team chooses what a calendar shows. The calendars of an area: minka events tools <areaId>"
 
 const myCalendarUnknownHint = "Its Minka is older than this minka expects and has no My calendar yet. The events of one calendar: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
 
-const datedItemsHelp = `Beside its events a calendar shows what of its project is due on the days of
+const datedItemsHelp = `Beside its events a calendar shows what of its area is due on the days of
 the span, unless its team chose otherwise with "events settings": data.content
 is eventsAndDatedItems or eventsOnly, and data.datedItems holds, with the
-first, the open to-dos and cards of the project due in the span, whoever they
+first, the open to-dos and cards of the area due in the span, whoever they
 belong to, the earliest first, then by title with only A to Z lowercased and
 compared byte by byte (10 before 9, bx before By), then by id. Each has id,
-kind (todo or card), projectId, toolId (the To-dos tool or the board), cardId
+kind (todo or card), areaId, toolId (the To-dos tool or the board), cardId
 (null here, the card of a step on My calendar), title, dueOn, placeTitle (the
 list of a to-do, the board of a card) and appUrl. Done items, a card completed
 in a column other than Done among them, items in the trash or the archive,
@@ -55,9 +55,9 @@ those in a list, group or column that is not in use, and what a client is not
 shown are left out. A dated item is no event and has no time:
 it is read with "todos show" or "cards show".`
 
-const calendarNotFoundHint = "There is no such calendar, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. The calendars of a project: minka events tools <projectId>"
+const calendarNotFoundHint = "There is no such calendar, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. The calendars of an area: minka events tools <areaId>"
 
-const eventNotFoundHint = "There is no such event, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. The events of a calendar: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
+const eventNotFoundHint = "There is no such event, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. The events of a calendar: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
 
 const eventTimeHelp = `The time is given in one of two ways. A timed event takes --starts-at and
 --ends-at, both, each a moment in ISO 8601 with seconds and an offset, such as
@@ -98,9 +98,9 @@ all-day series keeps none.
 
 The CLI works out no day of a series: the occurrences are what Minka answers.`
 
-const eventParticipantsHelp = `--participant names a member of the project who takes part; it can be given
+const eventParticipantsHelp = `--participant names a member of the area who takes part; it can be given
 more than once. ` + personHelp + ` Only somebody the event is shown to can take
-part: an event added by the team is shown to no client of the project, so
+part: an event added by the team is shown to no client of the area, so
 naming a client, or an agent working for one, is refused with
 personCannotSeeIt. Whoever is put on is told so by Minka, and the writer
 follows the event, taking part or not.`
@@ -122,7 +122,7 @@ func (a *app) newEventsCmd() *cobra.Command {
 }
 
 // eventComments are the comments under an event, a series included: they are
-// on the event as a whole. Only the archive of its project closes an event to
+// on the event as a whole. Only the archive of its area closes an event to
 // them, and events show carries only their number.
 var eventComments = commentedKind{
 	parent: "events", noun: "event", aNoun: "an event", arg: "eventId", kind: api.CommentedEvent, showOmitsComments: true,
@@ -135,20 +135,20 @@ var eventComments = commentedKind{
 		if err != nil {
 			return commentedItem{}, err
 		}
-		return commentedItem{projectID: event.Value.ProjectID, closed: closedIf(false), comments: comments.Value}, nil
+		return commentedItem{areaID: event.Value.AreaID, closed: closedIf(false), comments: comments.Value}, nil
 	},
 	refusal: func(s *session, err error, _ string) *Error { return eventRefusal(s, err, eventNotFoundHint) },
 }
 
 func (a *app) newEventsToolsCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "tools <projectId>",
-		Short: "List the calendars of a project",
-		Long: `Lists the calendars of a project that are in use, in the order of the project
-page. A project can have more than one. A calendar no longer in use is not
+		Use:   "tools <areaId>",
+		Short: "List the calendars of an area",
+		Long: `Lists the calendars of an area that are in use, in the order of the area
+page. An area can have more than one. A calendar no longer in use is not
 listed and is still read and written at its own ID. Its events are read with
 "events list <toolId>".`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -243,14 +243,14 @@ func (a *app) newEventsMineCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "mine",
-		Short: "List what is on your own calendar between two days, across all projects",
+		Short: "List what is on your own calendar between two days, across all areas",
 		Long: `Lists My calendar between --from and --to, both included and both required: at
 most 366 days, nothing paged, and the days yours, as for "events list". data is
 {from, to, timeZone, events, datedItems} as Minka answers it, across every
-project you are a member of that is not archived.
+area you are a member of that is not archived.
 
 events are the events you take part in, each a line as "events list" gives it
-with toolId, its calendar, and project, {id, name}, besides. An event you do
+with toolId, its calendar, and area, {id, name}, besides. An event you do
 not take part in is not here, whoever added it. Each of its occurrences
 carries day, as in "events list": the day the schedule of a series gives,
 which "events meeting" takes as --day, and null for an event that does not
@@ -258,7 +258,7 @@ repeat.
 
 datedItems are the open to-dos, cards and steps assigned to you and due in the
 span, in the order of "events list", each with kind (todo, card or step),
-projectId and project, toolId (the To-dos tool or the board), cardId (the card
+areaId and area, toolId (the To-dos tool or the board), cardId (the card
 of a step, else null), title, dueOn, placeTitle (the list of a to-do, the board
 of a card, the card of a step) and appUrl, which for a step opens its card. A
 to-do of which only a subtask is yours is not here, and a subtask never is. A
@@ -316,16 +316,16 @@ func (a *app) newEventsSettingsCmd() *cobra.Command {
 		Long: `Chooses what a calendar shows beside its events, for everybody who reads it.
 --content is required and takes Minka's word: eventsAndDatedItems, which a
 calendar shows until somebody chooses, lets "events list" carry the open to-dos
-and cards of the project due in the span; eventsOnly leaves datedItems empty.
+and cards of the area due in the span; eventsOnly leaves datedItems empty.
 Choosing what stands already succeeds and changes nothing. My calendar, read
 with "events mine", is not touched by the choice.
 
-Only the team of the project chooses: a client of the project exits 2 like
+Only the team of the area chooses: a client of the area exits 2 like
 somebody who is not in it, though only once the value and the archive have
-been found right. An archived project takes no choice: exit 9 with
-projectArchived. A calendar no longer in use takes one.
+been found right. An archived area takes no choice: exit 9 with
+areaArchived. A calendar no longer in use takes one.
 
-data is the calendar as Minka answers it: id, projectId, project, title,
+data is the calendar as Minka answers it: id, areaId, area, title,
 content and appUrl.`,
 		Example: `  minka events settings 0199... --content eventsOnly --json
   minka events settings 0199... --content eventsAndDatedItems`,
@@ -543,7 +543,7 @@ func (a *app) newEventsCreateCmd() *cobra.Command {
 		Use:   "create",
 		Short: "Add an event to a calendar, once, all-day or repeating",
 		Long: "Adds an event to a calendar. What the team adds is shown to no client of the\n" +
-			"project; what a client adds is shown to clients.\n\n" +
+			"area; what a client adds is shown to clients.\n\n" +
 			eventTimeHelp + "\n\n" +
 			eventScheduleHelp + "\n\n" +
 			eventParticipantsHelp + `
@@ -575,7 +575,7 @@ event in the calendar.`,
 					if err != nil {
 						return "", toolRefusal(s, err, calendarNotFoundHint)
 					}
-					return calendar.Value.ProjectID, nil
+					return calendar.Value.AreaID, nil
 				}, f.participants)
 				if err != nil {
 					return err
@@ -671,12 +671,12 @@ A change that asks for what stands already succeeds and writes nothing.`,
 				return current, nil
 			}
 			if len(f.participants) > 0 {
-				people := newProjectPeople(a, s, func() (string, error) {
+				people := newAreaPeople(a, s, func() (string, error) {
 					event, err := read()
 					if err != nil {
 						return "", err
 					}
-					return event.ProjectID, nil
+					return event.AreaID, nil
 				})
 				ids, err := people.resolve(f.participants)
 				if err != nil {
@@ -689,7 +689,7 @@ A change that asks for what stands already succeeds and writes nothing.`,
 				if err != nil {
 					return err
 				}
-				dropped, err := a.guardOverFiles(s, event.ProjectID, closedIf(false), firstNonEmpty(event.DescriptionSource, event.Description), *input.Description, f.dropAttachments,
+				dropped, err := a.guardOverFiles(s, event.AreaID, closedIf(false), firstNonEmpty(event.DescriptionSource, event.Description), *input.Description, f.dropAttachments,
 					"the description has %s, and the new description would drop them",
 					"Change descriptionSource from events show --json and send it back with --description-format html, or give --drop-attachments.")
 				if err != nil {
@@ -785,10 +785,10 @@ func eventRefusal(s *session, err error, notFoundHint string) *Error {
 		e.Hint = "The schedule does not fall on the first day of the event, such as a weekly one on other weekdays. Give the details that hold that day, or leave them out to take them from it."
 	case apiCodeEventRepetitionKeepsItsFirstDay:
 		e.Hint = "The event repeats, and a change without a schedule keeps the first day of the series and whether it is all-day. To move it, give the new time with --repeat, and with the details that hold the new first day where the stored ones do not; --no-repeat stops the repetition instead."
-	case apiCodePersonNotAProjectMember:
-		e.Hint = "Only members of the project can take part in an event of it. The members: minka people list <projectId>"
+	case apiCodePersonNotAnAreaMember:
+		e.Hint = "Only members of the area can take part in an event of it. The members: minka people list <areaId>"
 	case apiCodePersonCannotSeeIt:
-		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --participant is a client of the project, or an agent working for one, and the event is not shown to clients. An event added by the team is shown to no client; name somebody else."
+		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --participant is a client of the area, or an agent working for one, and the event is not shown to clients. An event added by the team is shown to no client; name somebody else."
 	default:
 		if e.Code == CodeNotFound {
 			e.Hint = notFoundHint
@@ -893,13 +893,13 @@ func renderMyCalendar(w io.Writer, mine api.MyCalendar) {
 	for i, event := range mine.Events {
 		lines[i] = event.EventLine
 	}
-	renderEventLines(w, lines, func(i int) string { return mine.Events[i].Project.Name })
+	renderEventLines(w, lines, func(i int) string { return mine.Events[i].Area.Name })
 	renderDatedItems(w, mine.DatedItems, true)
 }
 
 // renderDatedItems shows what is due apart from the events, under a heading
 // of its own and with its kind, since it has a day and no time.
-func renderDatedItems(w io.Writer, items []api.DatedItem, withProject bool) {
+func renderDatedItems(w io.Writer, items []api.DatedItem, withArea bool) {
 	fmt.Fprintln(w, "\nDue on these days (not events):")
 	if len(items) == 0 {
 		fmt.Fprintln(w, "  Nothing.")
@@ -908,8 +908,8 @@ func renderDatedItems(w io.Writer, items []api.DatedItem, withProject bool) {
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	for _, item := range items {
 		place := map[string]string{"todo": "in list ", "card": "on board ", "step": "on card "}[item.Kind] + item.PlaceTitle
-		if withProject && item.Project != nil {
-			place += ", " + item.Project.Name
+		if withArea && item.Area != nil {
+			place += ", " + item.Area.Name
 		}
 		kind := map[string]string{"todo": "to-do"}[item.Kind]
 		if kind == "" {
@@ -921,7 +921,7 @@ func renderDatedItems(w io.Writer, items []api.DatedItem, withProject bool) {
 }
 
 // renderEventLines shows each event with its occurrences; where suffix is
-// given, it names what stands behind the title, such as the project.
+// given, it names what stands behind the title, such as the area.
 func renderEventLines(w io.Writer, events []api.EventLine, suffix func(int) string) {
 	if len(events) == 0 {
 		fmt.Fprintln(w, "No events.")
@@ -974,7 +974,7 @@ func meetingDayOf(occurrence api.EventOccurrence) string {
 
 func renderEvent(w io.Writer, event api.Event) {
 	fmt.Fprintf(w, "# %s\n", event.Title)
-	fmt.Fprintf(w, "Event: %s\nCalendar: %s (%s)\nProject: %s (%s)\n", event.ID, event.Tool.Title, event.ToolID, event.Project.Name, event.ProjectID)
+	fmt.Fprintf(w, "Event: %s\nCalendar: %s (%s)\nArea: %s (%s)\n", event.ID, event.Tool.Title, event.ToolID, event.Area.Name, event.AreaID)
 	fmt.Fprintf(w, "When: %s\n", describeEventTime(event.EventTime))
 	if event.Schedule != nil {
 		repeats := describeRepetition(*event.Schedule)

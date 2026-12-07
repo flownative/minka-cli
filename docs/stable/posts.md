@@ -1,11 +1,11 @@
 # Posts
 
-A Posts tool — the message board of a project — holds **posts**: a title, a
+A Posts tool — the message board of an area — holds **posts**: a title, a
 body, a kind it may be filed under, and comments. `posts tools`, `posts
 categories`, `posts list` and `posts show` read; `posts create`, `edit`, `pin`,
 `unpin`, `archive`, `unarchive` and `delete` write; `posts comments …` reads
 and writes the comments under a post ([C-081](../decisions.md#c-081)). `posts
-tool <toolId>` reads one Posts tool by its ID alone, with the project it stands
+tool <toolId>` reads one Posts tool by its ID alone, with the area it stands
 in, as `todolists tool` reads a To-dos tool ([C-120](../decisions.md#c-120)).
 
 Everything here was read in Minka's code — `PostsApiController`, its
@@ -20,15 +20,15 @@ A **draft** is at no address, its author included: it is written, read and
 sent out on the web. Taking a post **out of the trash**, reacting to a **post
 itself** (the web offers it; the API only reacts to comments), the list of
 **whom a post tells** and changing it, **showing a post to clients**, and
-writing the **list of kinds** are web only as well. The trash of a project is
+writing the **list of kinds** are web only as well. The trash of an area is
 listed with `trash list`, and a post there says so.
 
 ## What a read hands over
 
-`GET projects/{projectId}/posts` lists the tools in use as `id`, `title` and
+`GET areas/{areaId}/posts` lists the tools in use as `id`, `title` and
 `appUrl`; one no longer in use is not listed and is still read and written at
-its own address. `GET projects/{projectId}/post-categories` lists the kinds of
-the project as `id` and `name`, in the order the members put them. An emoji is
+its own address. `GET areas/{areaId}/post-categories` lists the kinds of
+the area as `id` and `name`, in the order the members put them. An emoji is
 part of the name ("📢 Announcement"); the `emoji` Minka still sends beside it is
 always empty, goes away in a later release and is not read (C-114).
 
@@ -56,7 +56,7 @@ Minka noted either), `appUrl`, the one archived last first. It is not paged,
 and `posts list --archived` refuses `--limit` and `--before`, which would do
 nothing there.
 
-`GET posts/{postId}` gives `id`, `projectId`, `toolId`, `project`, `tool`,
+`GET posts/{postId}` gives `id`, `areaId`, `toolId`, `area`, `tool`,
 `title`, `body`, `bodySource`, `attachments`, `category`, `categoryId`,
 `archived`, `pinned`, `commentCount`, `createdAt`, `editedAt`, `creator`, `comments` (oldest first) and `appUrl`. A
 post of the archive is read here and says `archived: true`. **The post carries
@@ -74,7 +74,7 @@ leave it as it is.
 `POST posts-tools/{toolId}/posts` takes `title`, `body` (HTML), `categoryId`
 and `audience`, and answers 201 with the post and no `Location`.
 
-The **body** is cleaned against the files of the project like any text, and a
+The **body** is cleaned against the files of the area like any text, and a
 body without an element Minka serves is kept as the characters it consists of
 ([C-068](../decisions.md#c-068)), so Markdown is converted here and
 `--body-format html` draws the notice. Unlike a document, **a post says
@@ -98,13 +98,13 @@ is `postCategoryUnknown`, which the CLI never sends ([C-013](../decisions.md#c-0
 words; `chosen` without a `--notify` is `notifyIdsMissing`, a `--notify` under
 another audience `notifyIdsWithoutChosenAudience`, both with the hint that
 names the flag. The writer is always told. `everybody` tells every member of
-the project. `--notify` takes an ID, `me`, an e-mail address or a name, and
-reads the tool, `GET posts-tools/{id}`, for its project only where a name or an
+the area. `--notify` takes an ID, `me`, an e-mail address or a name, and
+reads the tool, `GET posts-tools/{id}`, for its area only where a name or an
 address is to be looked up among its members.
 
 **A post is shown to no client.** Whether a client sees a post is the post's
 own switch together with its tool's, and neither the API nor the web sets the
-post's: only an import does. So a client of the project, or an agent working
+post's: only an import does. So a client of the area, or an agent working
 for one, named with `--notify` is always `personCannotSeeIt`, nothing is
 written, and repeating it changes nothing — the hint says to name somebody
 else and names no place to change it, because there is none. `everybody`
@@ -113,8 +113,8 @@ notified of it (`NotificationRecipients` keeps out whom a place is not shown
 to) and cannot open it.
 
 The people are met one at a time in the order given, each asked first whether
-they belong to the project and then whether the post is shown to them, so the
-first name refused decides between `personNotAProjectMember` and
+they belong to the area and then whether the post is shown to them, so the
+first name refused decides between `personNotAnAreaMember` and
 `personCannotSeeIt`. **A person named twice is told once**: the list passes
 over whoever is on it already, the writer from the start. That is the same code
 path as for a document (`PeopleAPostTells::enrolEachOf`). The CLI sends
@@ -123,7 +123,7 @@ path as for a document (`PeopleAPostTells::enrolEachOf`). The CLI sends
 ## Changing a post
 
 `PATCH posts/{postId}` takes `title`, `body` and `categoryId`; what the body
-leaves out stays, and **the change tells nobody**. Anybody in the project may
+leaves out stays, and **the change tells nobody**. Anybody in the area may
 change any post that went out. There is no guard: two writers are two writes,
 the last one wins. The same text again is answered 200 and changes nothing,
 and `editedAt` stays.
@@ -137,10 +137,10 @@ exclude each other. An edit without a flag is a usage error.
 `posts edit --body` reads the post first, for the one thing the new body has to
 be held against: whether the old one carries files or mentions that Markdown
 cannot hold. The guard stands aside where Minka refuses the body whatever it
-is: on a post of the archive, which the post says, and in an archived project,
+is: on a post of the archive, which the post says, and in an archived area,
 which it does not say. That one is asked only where the guard is about to
-refuse, with one read of the archived projects, and then the request goes out
-and Minka's `projectArchived` is the answer ([C-082](../decisions.md#c-082)).
+refuse, with one read of the archived areas, and then the request goes out
+and Minka's `areaArchived` is the answer ([C-082](../decisions.md#c-082)).
 
 ## Pinning
 
@@ -148,7 +148,7 @@ and Minka's `projectArchived` is the answer ([C-082](../decisions.md#c-082)).
 stands above every other in the list, the one pinned last on top, and there is
 **no limit** to how many. Pinning a pinned post and unpinning one that is not
 succeed and change nothing — the pinned one keeps its moment and its place.
-Anybody in the project may pin.
+Anybody in the area may pin.
 
 ## The archive and the trash
 
@@ -163,10 +163,10 @@ going into the trash is open. Its pin stays, so a pinned post comes back on top.
 that archiving it says `postInTrash`; bringing it back from the archive is 404.
 `DELETE posts/{postId}` puts a post into the trash from the list **or from the
 archive**, and the archive notes go with it; it answers 204, and a second time
-404. Anybody in the project may. It comes back on the web, among the posts.
+404. Anybody in the area may. It comes back on the web, among the posts.
 
-**An archived project** is read like any other and refuses every write with
-`projectArchived`.
+**An archived area** is read like any other and refuses every write with
+`areaArchived`.
 
 ## Comments
 
@@ -182,7 +182,7 @@ and a to-do list, and the commands are the ones `todos comments` and
 comment of one's own may carry, and where the comment carries them it reads the
 person of the token to know whose it is. The guard asks only where the write
 could land: a comment of somebody else, any comment under a post of the
-archive and any comment in an archived project are refused by Minka whatever is
+archive and any comment in an archived area are refused by Minka whatever is
 sent, so there the request goes out and Minka's answer comes
 ([C-082](../decisions.md#c-082)).
 
@@ -199,7 +199,7 @@ Minka keeps some things otherwise than they were sent, with the same success:
 - a page above 100, cut — `next` says there is more;
 - the title trimmed of blanks — only its form, no notice
   ([C-080](../decisions.md#c-080));
-- a file of another project in the body, dropped by the cleaning — no notice,
+- a file of another area in the body, dropped by the cleaning — no notice,
   as for every text of this CLI;
 - `everybody` putting clients on the list of a post they are not notified of
   and cannot open — said in the help, since nothing in the answer shows the
@@ -215,51 +215,51 @@ and is unreachable from here.
 - **A new post:** the tool (404), the title, the body (`postBodyTooLong`,
   `postBodyNotReadable`, `decisionBlockInvalid`, `postBodyMissing`), a `categoryId` that is no
   identifier, the audience (`postAudienceMissing`, unreachable), a `notifyIds`
-  entry that is no identifier (`personNotAProjectMember`, unreachable), then
+  entry that is no identifier (`personNotAnAreaMember`, unreachable), then
   `notifyIdsMissing` / `notifyIdsWithoutChosenAudience`, then
-  `projectArchived`, then `postCategoryUnknown` for a kind the project does not
+  `areaArchived`, then `postCategoryUnknown` for a kind the area does not
   offer, then the people one at a time.
 - **An edit:** the post (404), the title, the body, a `categoryId` that is no
-  identifier, then `projectArchived`, `postArchived`, `postCategoryUnknown`.
-- **Pin and unpin:** the post (404), `projectArchived`, `postArchived`.
+  identifier, then `areaArchived`, `postArchived`, `postCategoryUnknown`.
+- **Pin and unpin:** the post (404), `areaArchived`, `postArchived`.
 - **Archive:** a post in the trash (`postInTrash`) or none (404), then
-  `projectArchived`, then `postArchived`.
-- **Unarchive:** the post (404, also for one in the trash), `projectArchived`,
+  `areaArchived`, then `postArchived`.
+- **Unarchive:** the post (404, also for one in the trash), `areaArchived`,
   `postNotArchived`.
-- **Delete:** the post (404), `projectArchived`.
+- **Delete:** the post (404), `areaArchived`.
 - **A page:** the tool (404), `postsLimitNotANumber`, `postsBeforeUnknown`.
 - **A comment:** the post (404), a comment that is no identifier (404), the
-  text, then `projectArchived` and `postArchived`, then 404 for a comment that
+  text, then `areaArchived` and `postArchived`, then 404 for a comment that
   is not one's own. A reaction: the post, the comment identifier, the reaction,
-  the comment (404), then `projectArchived` and `postArchived`.
+  the comment (404), then `areaArchived` and `postArchived`.
 
 The CLI changes this order where it reads or refuses before it writes. An ID
 that is no UUID — of a post, a tool, a kind, a comment, a person — is exit 1
 without a request ([C-013](../decisions.md#c-013)). `--notify me` reads the
 person of the token; a `--notify` by name or address reads the tool and the
-members of its project, so an unknown tool is then exit 2 before anything
+members of its area, so an unknown tool is then exit 2 before anything
 else. `posts edit --body` and `posts comments edit` read the
 post, which is 404 first as Minka's own order has it; `posts comments edit`
 reads the person of the token as well where the comment carries files or
-mentions, and both read the archived projects where their guard is about to
+mentions, and both read the archived areas where their guard is about to
 refuse. After the reads the guard comes before the title and the body on an
 edit, and before the text of a comment; it never comes before
-`projectArchived` or `postArchived`.
+`areaArchived` or `postArchived`.
 
 | Answer | Command | Exit |
 |---|---|---|
 | 404 | every command, for a tool or post that is unknown, foreign, a draft, in the trash or hidden from a client; a comment that is not one's own | 2 |
 | 422 `postTitleMissing`, `postTitleTooLong`, `postTitleHasControlCharacters` | `posts create`, `posts edit` | 9 |
 | 422 `postBodyMissing`, `postBodyTooLong`, `postBodyNotReadable` | `posts create`, `posts edit` | 9 |
-| 422 `decisionBlockInvalid` | `posts create`, `posts edit` with a block naming what the project has not got, or more than 20 blocks; the hint says where the IDs come from | 9 |
-| 422 `postCategoryUnknown` | `--category` naming a kind the project does not offer | 9 |
+| 422 `decisionBlockInvalid` | `posts create`, `posts edit` with a block naming what the area has not got, or more than 20 blocks; the hint says where the IDs come from | 9 |
+| 422 `postCategoryUnknown` | `--category` naming a kind the area does not offer | 9 |
 | 422 `notifyIdsMissing`, `notifyIdsWithoutChosenAudience` | `posts create --audience` and `--notify` that do not go together | 9 |
-| 422 `personNotAProjectMember` | `posts create --notify` naming somebody outside the project | 9 |
+| 422 `personNotAnAreaMember` | `posts create --notify` naming somebody outside the area | 9 |
 | 422 `personCannotSeeIt` | `posts create --notify` naming a client or an agent of one | 9 |
 | 422 `postArchived` | every write but delete on a post of the archive, comments included | 9 |
 | 422 `postNotArchived` | `posts unarchive` of a post among the posts | 9 |
 | 422 `postInTrash` | `posts archive` of a post in the trash | 9 |
 | 422 `postsLimitNotANumber`, `postsBeforeUnknown` | `posts list --limit`, `--before` | 9 |
-| 422 `projectArchived` | every write | 9 |
+| 422 `areaArchived` | every write | 9 |
 | 422 the comment and reaction codes | `posts comments …`, as under a card | 9 |
 | 422 `postAudienceMissing`, 400 `malformedBody`, 415 | unreachable: the audience is held here and every write sends JSON | — |

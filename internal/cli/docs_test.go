@@ -12,10 +12,10 @@ import (
 	"github.com/flownative/minka-cli/internal/fakeapi"
 )
 
-func TestTheToolsOfAProjectAreListed(t *testing.T) {
+func TestTheToolsOfAnAreaAreListed(t *testing.T) {
 	e := newTestEnv(t)
 
-	env, r := e.runJSON("", "docs", "tools", e.fixture.Project.ID)
+	env, r := e.runJSON("", "docs", "tools", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	var tools []struct{ ID, Title, AppURL string }
 	if err := json.Unmarshal(env.Data, &tools); err != nil {
@@ -226,8 +226,8 @@ func TestSayingWhomADocumentReachesIsRequired(t *testing.T) {
 
 // Which people go with which audience is Minka's rule, and the CLI keeps none
 // of its own: the request goes out, and the answer says which flag to change.
-// Minka reads the request before the write meets the project, so both refusals
-// come after an unknown folder and before an archived project.
+// Minka reads the request before the write meets the area, so both refusals
+// come after an unknown folder and before an archived area.
 func TestAnAudienceAndTheNamesUnderItAreRefusedTogetherByMinka(t *testing.T) {
 	for name, one := range map[string]struct {
 		rest []string
@@ -265,11 +265,11 @@ func TestAnAudienceAndTheNamesUnderItAreRefusedTogetherByMinka(t *testing.T) {
 		t.Errorf("apiCode %v, want the folder before the people it names", env.Meta["apiCode"])
 	}
 
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 	env, r = e.runJSON("", newDocument(e, "--audience", "nobody", "--notify", "me")...)
 	expectCode(t, r, ExitValidation)
 	if env.Meta["apiCode"] != apiCodeNotifyIDsWithoutChosenAudience {
-		t.Errorf("apiCode %v, want the request before the project", env.Meta["apiCode"])
+		t.Errorf("apiCode %v, want the request before the area", env.Meta["apiCode"])
 	}
 }
 
@@ -289,7 +289,7 @@ func TestAClientIsToldOnlyAboutADocumentInAFolderShownToThem(t *testing.T) {
 	before := len(f.Files.Documents)
 
 	// At the top of the tool, where a new document is shown to no client, and
-	// in a folder the project does not show them.
+	// in a folder the area does not show them.
 	for _, folder := range []string{"", f.Folder.ID} {
 		args := create
 		if folder != "" {
@@ -311,24 +311,24 @@ func TestAClientIsToldOnlyAboutADocumentInAFolderShownToThem(t *testing.T) {
 		t.Fatalf("%d documents after the refusals, want the %d of before", len(f.Files.Documents), before)
 	}
 
-	// The same person, told about a document standing where the project lets
+	// The same person, told about a document standing where the area lets
 	// its clients in.
 	_, r := e.runJSON("", append(create, "--folder", f.FolderShownToClients.ID)...)
 	expectCode(t, r, ExitOK)
 
-	// Of one person, membership is answered first: a client of no project of
+	// Of one person, membership is answered first: a client of no area of
 	// this Minka hears that they do not belong, not that something is hidden
 	// from them.
 	outside, r := e.runJSON("", newDocument(e, "--audience", "chosen", "--notify", f.ForeignClient.ID)...)
 	expectCode(t, r, ExitValidation)
-	if outside.Meta["apiCode"] != "personNotAProjectMember" {
+	if outside.Meta["apiCode"] != "personNotAnAreaMember" {
 		t.Fatalf("apiCode %v, want the membership before the visibility", outside.Meta["apiCode"])
 	}
 
 	// Of a list, the first name that is refused decides.
 	for want, names := range map[string][]string{
-		apiCodePersonCannotSeeIt:  {f.Client.ID, f.Stranger.ID},
-		"personNotAProjectMember": {f.Stranger.ID, f.Client.ID},
+		apiCodePersonCannotSeeIt: {f.Client.ID, f.Stranger.ID},
+		"personNotAnAreaMember":  {f.Stranger.ID, f.Client.ID},
 	} {
 		args := newDocument(e, "--audience", "chosen", "--notify", names[0], "--notify", names[1])
 		env, r := e.runJSON("", args...)
@@ -379,7 +379,7 @@ func TestTheAgentOfAClientIsToldAsAClientIs(t *testing.T) {
 	f := e.fixture
 	agent := &fakeapi.Person{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e503", Name: "Claude (Nele)", Email: "claude-nele@agents.invalid", PrincipalID: f.Client.ID}
 	e.server.People[agent.ID] = agent
-	f.Project.MemberIDs = append(f.Project.MemberIDs, agent.ID)
+	f.Area.MemberIDs = append(f.Area.MemberIDs, agent.ID)
 	create := newDocument(e, "--audience", "chosen", "--notify", agent.ID)
 
 	env, r := e.runJSON("", create...)
@@ -392,7 +392,7 @@ func TestTheAgentOfAClientIsToldAsAClientIs(t *testing.T) {
 }
 
 // A member named twice is told once, and so is the writer, however often they
-// are named. Somebody outside the project is refused however often they are.
+// are named. Somebody outside the area is refused however often they are.
 func TestSomebodyNamedTwiceIsToldOnce(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
@@ -402,29 +402,29 @@ func TestSomebodyNamedTwiceIsToldOnce(t *testing.T) {
 
 	env, r := e.runJSON("", newDocument(e, "--audience", "chosen", "--notify", f.Anke.ID, "--notify", f.Anke.ID, "--notify", f.Stranger.ID)...)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodePersonNotAProjectMember || strings.Contains(env.Hint, "twice") {
+	if env.Meta["apiCode"] != apiCodePersonNotAnAreaMember || strings.Contains(env.Hint, "twice") {
 		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 	}
 }
 
-// Whom a document tells is looked up after it is written, so a project that
+// Whom a document tells is looked up after it is written, so an area that
 // takes no writes says so before anybody is looked for.
-func TestSomebodyOutsideTheProjectIsNamedAfterTheProjectItself(t *testing.T) {
+func TestSomebodyOutsideTheAreaIsNamedAfterTheAreaItself(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	create := []string{"docs", "create", "--tool", f.Files.ID, "--title", "A page", "--audience", "chosen", "--notify", f.Stranger.ID}
 
 	env, r := e.runJSON("", create...)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "personNotAProjectMember" {
+	if env.Meta["apiCode"] != "personNotAnAreaMember" {
 		t.Fatalf("apiCode %v", env.Meta["apiCode"])
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	archived, r := e.runJSON("", create...)
 	expectCode(t, r, ExitValidation)
-	if archived.Meta["apiCode"] != apiCodeProjectArchived {
-		t.Fatalf("apiCode %v, want the project before the person", archived.Meta["apiCode"])
+	if archived.Meta["apiCode"] != apiCodeAreaArchived {
+		t.Fatalf("apiCode %v, want the area before the person", archived.Meta["apiCode"])
 	}
 }
 
@@ -739,9 +739,9 @@ func crumbFor(t *testing.T, crumbs []Breadcrumb, action string) string {
 }
 
 // A person given by name or e-mail address for something new in a tool is
-// looked up among the members of the project the tool stands in, which the
+// looked up among the members of the area the tool stands in, which the
 // tool is read for once; an ID and "me" need neither read.
-func TestThePeopleOfSomethingNewAreLookedUpInTheProjectOfItsTool(t *testing.T) {
+func TestThePeopleOfSomethingNewAreLookedUpInTheAreaOfItsTool(t *testing.T) {
 	for _, c := range []struct {
 		command string
 		tool    func(f *fakeapi.Fixture) string
@@ -765,7 +765,7 @@ func TestThePeopleOfSomethingNewAreLookedUpInTheProjectOfItsTool(t *testing.T) {
 			if got := fmt.Sprint(e.lastWriteBody()[c.field]); got != fmt.Sprint([]any{f.Anke.ID, f.Bruno.ID}) {
 				t.Fatalf("%s %s", c.field, got)
 			}
-			if requestsTo(e, http.MethodGet, c.tool(f)) != 1 || requestsTo(e, http.MethodGet, "/api/v1/projects/"+f.Project.ID+"/people") != 1 {
+			if requestsTo(e, http.MethodGet, c.tool(f)) != 1 || requestsTo(e, http.MethodGet, "/api/v1/areas/"+f.Area.ID+"/people") != 1 {
 				t.Fatalf("the tool and its people were not read once each: %v", e.server.Requests())
 			}
 		})
@@ -776,7 +776,7 @@ func TestThePeopleOfSomethingNewAreLookedUpInTheProjectOfItsTool(t *testing.T) {
 			if got := fmt.Sprint(e.lastWriteBody()[c.field]); got != fmt.Sprint([]any{f.Anke.ID, f.Bruno.ID}) {
 				t.Fatalf("%s %s", c.field, got)
 			}
-			if requestsTo(e, http.MethodGet, c.tool(f)) != 0 || requestsTo(e, http.MethodGet, "/api/v1/projects/"+f.Project.ID+"/people") != 0 {
+			if requestsTo(e, http.MethodGet, c.tool(f)) != 0 || requestsTo(e, http.MethodGet, "/api/v1/areas/"+f.Area.ID+"/people") != 0 {
 				t.Fatalf("an ID and me read the tool or its people: %v", e.server.Requests())
 			}
 		})

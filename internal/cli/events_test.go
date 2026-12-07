@@ -8,16 +8,16 @@ import (
 	"testing"
 )
 
-func TestTheCalendarsInUseOfAProjectAreListed(t *testing.T) {
+func TestTheCalendarsInUseOfAnAreaAreListed(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
-	env := runOK(t, e, "events", "tools", f.Project.ID)
+	env := runOK(t, e, "events", "tools", f.Area.ID)
 	calendars := listOfObjects(t, env.Data)
 	if len(calendars) != 1 || calendars[0]["id"] != f.Calendar.ID {
 		t.Fatalf("calendars %v: one no longer in use is listed, or the one in use is missing", calendars)
 	}
-	_, r := e.runJSON("", "events", "tools", f.OtherProject.ID)
+	_, r := e.runJSON("", "events", "tools", f.OtherArea.ID)
 	expectCode(t, r, ExitNotFound)
 }
 
@@ -197,7 +197,7 @@ func TestTheRefusalsOfAnEventSayWhatToDo(t *testing.T) {
 		"a zone PHP does not list":   {append(slices.Clone(create), "--starts-at", "2026-10-20T09:00:00Z", "--ends-at", "2026-10-20T10:00:00Z", "--repeat", "--time-zone", "europe/Berlin"), apiCodeEventRepetitionTimeZoneUnknown},
 		"an end before the series":   {append(slices.Clone(create), "--first-day", "2026-10-20", "--repeat", "--ends-on", "2026-10-01"), apiCodeEventRepetitionDatesOutOfOrder},
 		"a series moved without it":  {[]string{"events", "edit", f.WeeklyEvent.ID, "--starts-at", "2026-10-20T08:00:00Z", "--ends-at", "2026-10-20T08:30:00Z"}, apiCodeEventRepetitionKeepsItsFirstDay},
-		"a stranger taking part":     {[]string{"events", "edit", f.OnceEvent.ID, "--participant", f.Stranger.ID}, apiCodePersonNotAProjectMember},
+		"a stranger taking part":     {[]string{"events", "edit", f.OnceEvent.ID, "--participant", f.Stranger.ID}, apiCodePersonNotAnAreaMember},
 		"a client taking part":       {[]string{"events", "edit", f.OnceEvent.ID, "--participant", f.Client.ID}, apiCodePersonCannotSeeIt},
 	} {
 		env, r := e.runJSON("", c.args...)

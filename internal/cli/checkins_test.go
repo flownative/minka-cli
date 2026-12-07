@@ -13,12 +13,12 @@ import (
 	"github.com/flownative/minka-cli/internal/fakeapi"
 )
 
-func TestTheCheckinsToolsOfAProjectAreListed(t *testing.T) {
+func TestTheCheckinsToolsOfAnAreaAreListed(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	e.server.CheckinsTools = append(e.server.CheckinsTools, &fakeapi.CheckinsTool{ID: unknownID, ProjectID: f.Project.ID, Title: "Old check-ins", Archived: true})
+	e.server.CheckinsTools = append(e.server.CheckinsTools, &fakeapi.CheckinsTool{ID: unknownID, AreaID: f.Area.ID, Title: "Old check-ins", Archived: true})
 
-	env := runOK(t, e, "checkins", "tools", f.Project.ID)
+	env := runOK(t, e, "checkins", "tools", f.Area.ID)
 	tools := listOfObjects(t, env.Data)
 	if len(tools) != 1 || tools[0]["id"] != f.CheckinsTool.ID || tools[0]["title"] != "Check-ins" {
 		t.Fatalf("tools %v: a tool out of use is not listed", tools)
@@ -26,7 +26,7 @@ func TestTheCheckinsToolsOfAProjectAreListed(t *testing.T) {
 	// Out of use, a tool is still read at its own address.
 	runOK(t, e, "checkins", "list", unknownID)
 
-	_, r := e.runJSON("", "checkins", "tools", f.OtherProject.ID)
+	_, r := e.runJSON("", "checkins", "tools", f.OtherArea.ID)
 	expectCode(t, r, ExitNotFound)
 }
 
@@ -178,14 +178,14 @@ func TestAClientTheQuestionIsNotShownToIsRefusedWhenNamed(t *testing.T) {
 	f := e.fixture
 	agent := &fakeapi.Person{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e503", Name: "Claude (Nele)", Email: "claude-nele@agents.invalid", PrincipalID: f.Client.ID}
 	e.server.People[agent.ID] = agent
-	f.Project.MemberIDs = append(f.Project.MemberIDs, agent.ID)
+	f.Area.MemberIDs = append(f.Area.MemberIDs, agent.ID)
 	questions := len(f.CheckinsTool.Questions)
 
 	for _, person := range []string{f.Client.ID, agent.ID} {
 		env, r := e.runJSON("", "checkins", "create", "--tool", f.CheckinsTool.ID, "--title", "Q", "--rhythm", "weekly", "--weekday", "mon",
 			"--time", "09:00", "--ask", person, "--ask", "me")
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodePersonNotAProjectMember || !strings.Contains(env.Hint, "agent") {
+		if env.Meta["apiCode"] != apiCodePersonNotAnAreaMember || !strings.Contains(env.Hint, "agent") {
 			t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 		}
 	}
@@ -196,7 +196,7 @@ func TestAClientTheQuestionIsNotShownToIsRefusedWhenNamed(t *testing.T) {
 	before := slices.Clone(f.DailyQuestion.AskedIDs)
 	env, r := e.runJSON("", "checkins", "edit", f.DailyQuestion.ID, "--ask", "Nele", "--ask", "anke@example.com")
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodePersonNotAProjectMember || !slices.Equal(f.DailyQuestion.AskedIDs, before) {
+	if env.Meta["apiCode"] != apiCodePersonNotAnAreaMember || !slices.Equal(f.DailyQuestion.AskedIDs, before) {
 		t.Fatalf("apiCode %v, asked %v", env.Meta["apiCode"], f.DailyQuestion.AskedIDs)
 	}
 
@@ -279,7 +279,7 @@ func TestAnEditWithoutPeopleKeepsWhoIsAsked(t *testing.T) {
 }
 
 // --ask takes off only whom Minka shows as asked, so the people read from a
-// question and named back take nobody off: not a member who left the project,
+// question and named back take nobody off: not a member who left the area,
 // and not a client the question is not shown to.
 func TestThePeopleShownAndNamedBackTakeNobodyOff(t *testing.T) {
 	e := newTestEnv(t)
@@ -367,7 +367,7 @@ func TestPausingAndResumingSucceedTwice(t *testing.T) {
 
 // Minka looks for the tool before it holds the body of a question, and asks
 // whom the question asks only after the body: nobody, then the archived
-// project, then a stranger.
+// area, then a stranger.
 func TestTheRefusalsOfANewQuestionComeInMinkasOrder(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
@@ -389,7 +389,7 @@ func TestTheRefusalsOfANewQuestionComeInMinkasOrder(t *testing.T) {
 		"the tool before nobody":              {valid(unknownID), ExitNotFound, ""},
 		"the tool before a stranger":          {valid(f.OtherCheckinsTool.ID, "--ask", f.Stranger.ID), ExitNotFound, ""},
 		"nobody":                              {valid(f.CheckinsTool.ID), ExitValidation, apiCodeQuestionNobodyAsked},
-		"a stranger":                          {valid(f.CheckinsTool.ID, "--ask", f.Stranger.ID), ExitValidation, apiCodePersonNotAProjectMember},
+		"a stranger":                          {valid(f.CheckinsTool.ID, "--ask", f.Stranger.ID), ExitValidation, apiCodePersonNotAnAreaMember},
 		"a name nobody has, before the title": {[]string{"checkins", "create", "--tool", f.CheckinsTool.ID, "--title", " ", "--ask", "Nobody"}, ExitUsage, ""},
 		"the tool before a name":              {[]string{"checkins", "create", "--tool", unknownID, "--title", " ", "--ask", "Anke"}, ExitNotFound, ""},
 	} {
@@ -397,18 +397,18 @@ func TestTheRefusalsOfANewQuestionComeInMinkasOrder(t *testing.T) {
 		if r.code != c.exit || c.code != "" && env.Meta["apiCode"] != c.code {
 			t.Fatalf("%s: exit %d, apiCode %v, want %d %s", name, r.code, env.Meta["apiCode"], c.exit, c.code)
 		}
-		if c.code == apiCodePersonNotAProjectMember && env.Hint != askedPeopleHint {
+		if c.code == apiCodePersonNotAnAreaMember && env.Hint != askedPeopleHint {
 			t.Fatalf("%s: hint %q", name, env.Hint)
 		}
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	for name, c := range map[string]struct {
 		args []string
 		code string
 	}{
 		"nobody before the archive":     {valid(f.CheckinsTool.ID), apiCodeQuestionNobodyAsked},
-		"the archive before a stranger": {valid(f.CheckinsTool.ID, "--ask", f.Stranger.ID), apiCodeProjectArchived},
+		"the archive before a stranger": {valid(f.CheckinsTool.ID, "--ask", f.Stranger.ID), apiCodeAreaArchived},
 	} {
 		env, r := e.runJSON("", c.args...)
 		expectCode(t, r, ExitValidation)
@@ -441,7 +441,7 @@ func TestTheRefusalsOfAnEditComeInMinkasOrderOrAfterTheRead(t *testing.T) {
 		"read first for a name":            {[]string{"checkins", "edit", unknownID, "--title", "", "--ask", "Anke"}, ExitNotFound, ""},
 		"an empty time":                    {[]string{"checkins", "edit", f.DailyQuestion.ID, "--time", ""}, ExitValidation, apiCodeQuestionTimeInvalid},
 		"an empty set of weekdays":         {[]string{"checkins", "edit", f.DailyQuestion.ID, "--weekday", ""}, ExitValidation, apiCodeQuestionWeekdaysMissing},
-		"a stranger":                       {[]string{"checkins", "edit", f.DailyQuestion.ID, "--ask", f.Stranger.ID}, ExitValidation, apiCodePersonNotAProjectMember},
+		"a stranger":                       {[]string{"checkins", "edit", f.DailyQuestion.ID, "--ask", f.Stranger.ID}, ExitValidation, apiCodePersonNotAnAreaMember},
 	} {
 		env, r := e.runJSON("", c.args...)
 		if r.code != c.exit || c.code != "" && env.Meta["apiCode"] != c.code {
@@ -452,7 +452,7 @@ func TestTheRefusalsOfAnEditComeInMinkasOrderOrAfterTheRead(t *testing.T) {
 		}
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	for name, args := range map[string][]string{
 		"a stranger":            {"checkins", "edit", f.DailyQuestion.ID, "--ask", f.Stranger.ID},
 		"a paused one paused":   {"checkins", "pause", f.PausedQuestion.ID},
@@ -460,7 +460,7 @@ func TestTheRefusalsOfAnEditComeInMinkasOrderOrAfterTheRead(t *testing.T) {
 	} {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodeProjectArchived {
+		if env.Meta["apiCode"] != apiCodeAreaArchived {
 			t.Fatalf("%s: apiCode %v", name, env.Meta["apiCode"])
 		}
 	}
@@ -470,7 +470,7 @@ func TestTheRefusalsOfAnEditComeInMinkasOrderOrAfterTheRead(t *testing.T) {
 	} {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] == apiCodeProjectArchived {
+		if env.Meta["apiCode"] == apiCodeAreaArchived {
 			t.Fatalf("%v: the archive answered before the body", args)
 		}
 	}
@@ -506,7 +506,7 @@ func TestTheAnswersToAQuestionComeAPageAtATimeTheNewestDayFirst(t *testing.T) {
 		t.Fatalf("answers %v, notice %q", ids, env.Notice)
 	}
 
-	// A person given by name is looked up among the members of the project,
+	// A person given by name is looked up among the members of the area,
 	// and the next page keeps the person and the day.
 	env = runOK(t, e, "checkins", "answers", "list", f.DailyQuestion.ID, "--person", "Anke", "--on", "2026-09-11", "--limit", "1")
 	if ids := answerIDs(t, env.Data); !slices.Equal(ids, []string{f.AnkesAnswer.ID}) {
@@ -707,13 +707,13 @@ func TestTheRefusalsOfAnAnswerComeInMinkasOrder(t *testing.T) {
 		}
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	for name, c := range map[string]struct {
 		args []string
 		code string
 	}{
 		"a day not asked before the archive": {[]string{"checkins", "answers", "create", f.WeeklyQuestion.ID, "Hello", "--asked-for", "2026-09-08"}, apiCodeAnswerDayNotAsked},
-		"the archive for a day asked":        {[]string{"checkins", "answers", "create", f.WeeklyQuestion.ID, "Hello", "--asked-for", "2026-09-07"}, apiCodeProjectArchived},
+		"the archive for a day asked":        {[]string{"checkins", "answers", "create", f.WeeklyQuestion.ID, "Hello", "--asked-for", "2026-09-07"}, apiCodeAreaArchived},
 	} {
 		env, r := e.runJSON("", c.args...)
 		expectCode(t, r, ExitValidation)
@@ -776,11 +776,11 @@ func TestOnlyTheWriterChangesAnAnswer(t *testing.T) {
 		t.Fatalf("apiCode %v", env.Meta["apiCode"])
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	env, r = e.runJSON("", "checkins", "answers", "edit", f.BrunosAnswer.ID, "Counted the tents and the benches.")
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodeProjectArchived {
-		t.Fatalf("the same text in an archived project: apiCode %v", env.Meta["apiCode"])
+	if env.Meta["apiCode"] != apiCodeAreaArchived {
+		t.Fatalf("the same text in an archived area: apiCode %v", env.Meta["apiCode"])
 	}
 }
 
@@ -830,9 +830,9 @@ func TestTheRemindersAreTheOpenOnesTheOneAskedLastFirst(t *testing.T) {
 		t.Fatalf("reminders %v", reminders)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	if reminders := listOfObjects(t, runOK(t, e, "checkins", "reminders").Data); len(reminders) != 0 {
-		t.Fatalf("an archived project reminds: %v", reminders)
+		t.Fatalf("an archived area reminds: %v", reminders)
 	}
 }
 
@@ -863,13 +863,13 @@ func TestAFullListOfRemindersSaysThereMayBeMore(t *testing.T) {
 	}
 }
 
-func TestAQuestionOfAnArchivedProjectIsStillRead(t *testing.T) {
+func TestAQuestionOfAnArchivedAreaIsStillRead(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	f.Project.Archived = true
+	f.Area.Archived = true
 
 	for _, args := range [][]string{
-		{"checkins", "tools", f.Project.ID},
+		{"checkins", "tools", f.Area.ID},
 		{"checkins", "list", f.CheckinsTool.ID},
 		{"checkins", "show", f.DailyQuestion.ID},
 		{"checkins", "answers", "list", f.DailyQuestion.ID},
@@ -928,19 +928,19 @@ func TestSomebodyElsesAnswerWithFilesIsNotFoundBeforeTheGuard(t *testing.T) {
 	}
 }
 
-// A body that says nothing comes before the archived project, and an edit of
+// A body that says nothing comes before the archived area, and an edit of
 // a question that shows nobody meets the archive like any other.
-func TestWhatIsWrongWithAnEditComesBeforeTheArchivedProject(t *testing.T) {
+func TestWhatIsWrongWithAnEditComesBeforeTheArchivedArea(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	f.WeeklyQuestion.AskedIDs = []string{f.Client.ID}
-	f.Project.Archived = true
+	f.Area.Archived = true
 
 	for name, c := range map[string]struct {
 		args []string
 		code string
 	}{
-		"an edit of a question that shows nobody": {[]string{"checkins", "edit", f.WeeklyQuestion.ID, "--title", "Renamed"}, apiCodeProjectArchived},
+		"an edit of a question that shows nobody": {[]string{"checkins", "edit", f.WeeklyQuestion.ID, "--title", "Renamed"}, apiCodeAreaArchived},
 		"an answer changed to nothing":            {[]string{"checkins", "answers", "edit", f.BrunosAnswer.ID, "<p> </p>", "--format", "html"}, apiCodeAnswerMissing},
 	} {
 		env, r := e.runJSON("", c.args...)
@@ -965,13 +965,13 @@ func TestSomebodyNamedAndNotAskedIsNamedOnce(t *testing.T) {
 	}
 }
 
-// An agent that stepped down stays a member of the projects archived then, and
+// An agent that stepped down stays a member of the areas archived then, and
 // Minka lists it among the people asked there.
 func TestAnAgentThatSteppedDownIsListedWhereItIsStillAMember(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	f.DailyQuestion.AskedIDs = append(f.DailyQuestion.AskedIDs, f.RetiredAgent.ID)
-	f.Project.Archived = true
+	f.Area.Archived = true
 
 	if asked := idsOf(t, decode(t, runOK(t, e, "checkins", "show", f.DailyQuestion.ID).Data), "asked"); !slices.Contains(asked, f.RetiredAgent.ID) {
 		t.Fatalf("asked %v", asked)

@@ -9,7 +9,7 @@ short identifier such as `ENT-14`. `decisions …` reads and writes them;
 ## Commands
 
 ```bash
-minka decisions tools <projectId> --json
+minka decisions tools <areaId> --json
 minka decisions tool <toolId> --json
 minka decisions statuses <toolId> --json
 minka decisions list <toolId> [--holds | --status <id|role|all>] [--label <label>] [--applies-to-card <card> | --applies-to-event <eventId>] [--set-by-agent] --json
@@ -40,8 +40,8 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
 
 ## Looking up what holds
 
-- Before you work in a project, read what holds: `decisions tools
-  <projectId>` names the tools, `decisions list <toolId> --holds` the
+- Before you work in an area, read what holds: `decisions tools
+  <areaId>` names the tools, `decisions list <toolId> --holds` the
   decisions in force, each with its ID, sentence and reason. Nothing is paged.
   `decisions show <decisionId>` gives the whole decision, with the votes a
   meeting counted: `votesFor`, `votesAgainst`, `abstentions` (each null where
@@ -57,7 +57,7 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   `decisionStatusUnknown`). A status the team added has no role; `decisions
   statuses <toolId>` lists all with their IDs. A client is never offered
   `draft` and never meets a draft.
-- `--label` takes a label's ID or the name of a label of the project.
+- `--label` takes a label's ID or the name of a label of the area.
   `--applies-to-card` (an ID or a short identifier such as `MNK-1A`) and
   `--applies-to-event` narrow to the decisions that apply to that card or
   event. `--set-by-agent` narrows to the decisions whose status an agent set,
@@ -93,7 +93,7 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   and `--reason` as one sentence of why. The body is Markdown, for what more
   there is to say.
 - `--decided-by` is repeatable, in the order the names are to stand: an ID or
-  `me` names a member of the project, anything else is a name given freely
+  `me` names a member of the area, anything else is a name given freely
   ("Board") and links nobody. `--event <eventId>` is the event it was decided
   in; without `--decided-on` the decision takes its day.
 - `--valid-until` is the day Minka sets a decision in force to done,
@@ -108,9 +108,9 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   --status` that moves it there. A draft tells nobody, and `edit` refuses
   `--audience` without `--status` (exit 1). Minka refuses `--notify` without
   `chosen` (`notifyIdsWithoutChosenAudience`), `chosen` without a person
-  (`notifyIdsMissing`), a non-member (`personNotAProjectMember`) and a client
+  (`notifyIdsMissing`), a non-member (`personNotAnAreaMember`) and a client
   who is not shown the decision (`personCannotSeeIt`).
-- `--label <label>`, repeatable, puts a label of the project on: its ID or
+- `--label <label>`, repeatable, puts a label of the area on: its ID or
   its name. An unknown one exits 2 and two of one scope exit 9
   (`labelsShareAScope`), before anything
   is written. One decision takes its labels right after it is written; should

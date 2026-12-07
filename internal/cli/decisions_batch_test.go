@@ -26,7 +26,7 @@ func writtenTo(e *testEnv, before int) []string {
 func TestSeveralTitlesAreWrittenDownAtOnceWithWhatTheyShare(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	label := e.server.AddLabel(f.Project.ID, "", "Budget", "red")
+	label := e.server.AddLabel(f.Area.ID, "", "Budget", "red")
 	before := len(e.server.Requests())
 
 	env := runOK(t, e, "decisions", "create", "--tool", f.Decisions.ID, "--title", "The budget passes", "--title", "The grant is approved",
@@ -150,15 +150,15 @@ func TestRefusedSentencesComeBackWithWhereTheyWereGiven(t *testing.T) {
 	}
 }
 
-// The labels of new decisions are looked up among the project's before
+// The labels of new decisions are looked up among the area's before
 // anything is written; one decision takes them right after it is written.
 func TestTheLabelsOfNewDecisionsAreLookedUpBeforeAnythingIsWritten(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	plain := e.server.AddLabel(f.Project.ID, "", "Plain", "gray")
-	high := e.server.AddLabel(f.Project.ID, "", "Priority::High", "red")
-	e.server.AddLabel(f.Project.ID, "", "Priority::Low", "blue")
-	boardLabel := e.server.AddLabel(f.Project.ID, f.Board.ID, "Board only", "red")
+	plain := e.server.AddLabel(f.Area.ID, "", "Plain", "gray")
+	high := e.server.AddLabel(f.Area.ID, "", "Priority::High", "red")
+	e.server.AddLabel(f.Area.ID, "", "Priority::Low", "blue")
+	boardLabel := e.server.AddLabel(f.Area.ID, f.Board.ID, "Board only", "red")
 
 	before := len(e.server.Requests())
 	env := runOK(t, e, "decisions", "create", "--tool", f.Decisions.ID, "--title", "We buy a tent", "--label", "plain", "--label", up(high.ID), "--label", "Plain")
@@ -204,8 +204,8 @@ func TestTheLabelsOfNewDecisionsAreLookedUpBeforeAnythingIsWritten(t *testing.T)
 func TestALabelThatFailsAfterTheDecisionSaysWhatWasWritten(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	e.server.AddLabel(f.Project.ID, "", "Plain", "gray")
-	e.server.AddLabel(f.Project.ID, "", "Other", "red")
+	e.server.AddLabel(f.Area.ID, "", "Plain", "gray")
+	e.server.AddLabel(f.Area.ID, "", "Other", "red")
 	e.server.FailNextWriteWith("/labels", http.StatusBadGateway)
 
 	env, r := e.runJSON("", "decisions", "create", "--tool", f.Decisions.ID, "--title", "We buy a tent", "--label", "Plain", "--label", "Other")
@@ -250,8 +250,8 @@ func TestTwoFlagsReadingStdinAreRefused(t *testing.T) {
 func TestLabelsOfOneScopeRefusedBeforehandCarryMinkasCode(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	e.server.AddLabel(f.Project.ID, "", "Priority::High", "red")
-	e.server.AddLabel(f.Project.ID, "", "Priority::Low", "blue")
+	e.server.AddLabel(f.Area.ID, "", "Priority::High", "red")
+	e.server.AddLabel(f.Area.ID, "", "Priority::Low", "blue")
 
 	env, r := e.runJSON("", "decisions", "create", "--tool", f.Decisions.ID, "--title", "One", "--label", "Priority::High", "--label", "Priority::Low")
 	expectCode(t, r, ExitValidation)

@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-func TestTheTodosToolsInUseOfAProjectAreListed(t *testing.T) {
+func TestTheTodosToolsInUseOfAnAreaAreListed(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
-	env, r := e.runJSON("", "todolists", "tools", f.Project.ID)
+	env, r := e.runJSON("", "todolists", "tools", f.Area.ID)
 	expectCode(t, r, ExitOK)
 	var tools []struct{ ID, Title, AppURL string }
 	if err := json.Unmarshal(env.Data, &tools); err != nil {
@@ -22,15 +22,15 @@ func TestTheTodosToolsInUseOfAProjectAreListed(t *testing.T) {
 		t.Fatalf("tools %+v: a tool no longer in use is among them, or the one in use is missing", tools)
 	}
 
-	// A tool the project no longer names is still read at its own address.
+	// A tool the area no longer names is still read at its own address.
 	_, r = e.runJSON("", "todolists", "list", f.TodosOutOfUse.ID)
 	expectCode(t, r, ExitOK)
 
-	env, r = e.runJSON("", "todolists", "tools", f.OtherProject.ID)
+	env, r = e.runJSON("", "todolists", "tools", f.OtherArea.ID)
 	expectCode(t, r, ExitNotFound)
 	env, r = e.runJSON("", "todolists", "list", f.OtherTodos.ID)
 	expectCode(t, r, ExitNotFound)
-	if !strings.Contains(env.Hint, "minka todolists tools <projectId>") {
+	if !strings.Contains(env.Hint, "minka todolists tools <areaId>") {
 		t.Fatalf("hint %q does not say where the tools are listed", env.Hint)
 	}
 }
@@ -323,10 +323,10 @@ func TestAListGoesIntoTheArchiveAndComesBack(t *testing.T) {
 	}
 }
 
-func TestAnArchivedProjectAnswersBeforeTheArchiveOfTheList(t *testing.T) {
+func TestAnArchivedAreaAnswersBeforeTheArchiveOfTheList(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	f.Project.Archived = true
+	f.Area.Archived = true
 
 	for name, args := range map[string][]string{
 		"archiving an archived list":   {"todolists", "archive", f.ArchivedList.ID},
@@ -337,7 +337,7 @@ func TestAnArchivedProjectAnswersBeforeTheArchiveOfTheList(t *testing.T) {
 	} {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodeProjectArchived {
+		if env.Meta["apiCode"] != apiCodeAreaArchived {
 			t.Fatalf("%s: apiCode %v", name, env.Meta["apiCode"])
 		}
 	}
@@ -575,7 +575,7 @@ func TestAGroupMoveNamesExactlyOnePlace(t *testing.T) {
 }
 
 // A group named as its own neighbour is Minka's to refuse, so what it says
-// reaches the caller: todoPlaceUnknown, and in an archived project that it is
+// reaches the caller: todoPlaceUnknown, and in an archived area that it is
 // archived.
 func TestAGroupIsNotMovedNextToItself(t *testing.T) {
 	e := newTestEnv(t)
@@ -592,10 +592,10 @@ func TestAGroupIsNotMovedNextToItself(t *testing.T) {
 		t.Fatalf("a refused move moved something: %v", ids)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	env, r := e.runJSON("", "todogroups", "move", f.StageGroup.ID, "--after", f.StageGroup.ID)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodeProjectArchived {
+	if env.Meta["apiCode"] != apiCodeAreaArchived {
 		t.Fatalf("apiCode %v", env.Meta["apiCode"])
 	}
 }

@@ -1,7 +1,7 @@
 # Calendars and events
 
 A calendar holds **events**: one-off, all-day or repeating. `events …` reads
-and writes them; `events tools <projectId>` lists the calendars in use, and
+and writes them; `events tools <areaId>` lists the calendars in use, and
 `events tool <toolId>` gives one calendar by its ID alone, with `content`
 (what it shows beside its events) next to the fields of every tool. There
 is no way back out of the trash through the API.
@@ -9,7 +9,7 @@ is no way back out of the trash through the API.
 ## Commands
 
 ```bash
-minka events tools <projectId> --json
+minka events tools <areaId> --json
 minka events tool <toolId> --json
 minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD --json
 minka events mine --from YYYY-MM-DD --to YYYY-MM-DD --json
@@ -41,15 +41,15 @@ minka events meeting close <eventId> --audience everybody|chosen|nobody [--notif
   else the installation's, named by `timeZone`.
 - **`datedItems` are no events.** While the calendar's `content` is
   `eventsAndDatedItems` (the default), they are the open to-dos and cards of
-  the project due in the span, **whoever they belong to**, the earliest first,
+  the area due in the span, **whoever they belong to**, the earliest first,
   then by title with only A to Z lowercased (`10` before `9`), then by `id`:
   `kind` (`todo`, `card`), `toolId` (To-dos tool or board), `cardId`, `title`,
   `dueOn`, `placeTitle` (list or board) and `appUrl`. With `eventsOnly` the
   list is empty. They have a day and no time; read one with `todos show` or
   `cards show`. The text view puts them under a heading of their own.
 - `events mine --from <day> --to <day>` is **My calendar**, across every
-  project of yours that is not archived: `events` you **take part in** (each
-  line with `toolId` and `project` besides), and `datedItems` assigned **to
+  area of yours that is not archived: `events` you **take part in** (each
+  line with `toolId` and `area` besides), and `datedItems` assigned **to
   you**, steps included (`kind` `step`, `cardId` its card, `placeTitle` the
   card, `appUrl` opens the card), in the order of `events list`. A to-do of
   which only a subtask is yours is not there, nor is a card in Done or
@@ -116,7 +116,7 @@ meetings".
   on is exit 2. An event that does not repeat needs no `--day`. A cancelled
   day reads with `cancelled: true` and takes no agenda and no other change
   (exit 2).
-- `events meeting show <eventId>`: `data` is `{eventId, projectId, toolId,
+- `events meeting show <eventId>`: `data` is `{eventId, areaId, toolId,
   title, day, cancelled, closed, closedAt, closedBy, mayClose, items,
   appUrl}`. An item has `id` (its own, not the decision's), `number` (from 1,
   as you are shown the agenda), `current` (the first item without an
@@ -131,10 +131,10 @@ meetings".
   `--before`) goes to Minka as given, which answers `agendaPlaceUnknown`.
 - `events meeting agenda add <eventId> <decision>...` puts decisions (ID or
   short identifier) at the end, in one request, all or none. Only a decision
-  of the event's project that is still to be taken goes on: role `proposed`
+  of the event's area that is still to be taken goes on: role `proposed`
   or `deferred`, or a status the team added; else exit 9
   `decisionNotForAMeetingAgenda`, `decisionUnknown` (unknown, archived, other
-  project, hidden) or `decisionAlreadyOnMeetingAgenda`. Putting on changes
+  area, hidden) or `decisionAlreadyOnMeetingAgenda`. Putting on changes
   nothing on the decision.
 - `events meeting agenda move <eventId> <item>` needs exactly one of `--top`,
   `--bottom` (the end of the agenda as you are shown it), `--after <item>`, `--before <item>`. `events meeting agenda
@@ -154,7 +154,7 @@ meetings".
   clears the votes a correction leaves out instead: give them again there.
 - **`events meeting close <eventId> --audience everybody|chosen|nobody`
   cannot be undone and tells people.** `--audience` is required, and
-  `everybody` is the humans of the project, no agent; `--notify
+  `everybody` is the humans of the area, no agent; `--notify
   <person>` (repeatable) goes with `chosen` alone. Ask the person before you
   close a meeting or choose whom it tells. A closed meeting takes no decision,
   move or removal, and only the correction of an outcome it has: anything
@@ -166,7 +166,7 @@ meetings".
   `agendaPlaceUnknown`, `meetingOutcomeHasNoStatus` (the decision's tool has
   no status of the role), `decisionTitleTooLong`, `decisionVotesTooLong`,
   `notifyIdsMissing`, `notifyIdsWithoutChosenAudience`,
-  `personNotAProjectMember`, `personCannotSeeIt`, `projectArchived`.
+  `personNotAnAreaMember`, `personCannotSeeIt`, `areaArchived`.
 
 ## Comments
 
@@ -176,8 +176,8 @@ meetings".
   `bodySource`, come from `events comments list`.
 - A series has its comments **on the event as a whole**, never on one
   occurrence. A calendar no longer in use takes comments; an event in the
-  trash is exit 2; in an archived project every write is exit 9
-  `projectArchived`, reading stays open.
+  trash is exit 2; in an archived area every write is exit 9
+  `areaArchived`, reading stays open.
 - Only the author changes or removes a comment; somebody else's is exit 2.
   `events comments edit` reads the event and its comments first, for the
   files and mentions a comment of yours may carry.
@@ -187,8 +187,8 @@ meetings".
 Exit 2 for a calendar or event not there **before** anything else; then the
 type of every field (400); then title, time, `--join-url`, a participant that
 is no ID, the schedule, the zone, `--ends-on`, the schedule against the first
-day, the description; then `projectArchived`; then the people
-(`personNotAProjectMember`, `personCannotSeeIt`).
+day, the description; then `areaArchived`; then the people
+(`personNotAnAreaMember`, `personCannotSeeIt`).
 
 ## Codes of this part
 
@@ -200,5 +200,5 @@ day, the description; then `projectArchived`; then the people
 `eventRepetitionScheduleInvalid`, `eventRepetitionDatesNotADate`,
 `eventRepetitionDatesOutOfOrder`, `eventRepetitionTimeZoneUnknown`,
 `eventRepetitionDoesNotFit`, `eventRepetitionKeepsItsFirstDay`,
-`calendarContentUnknown`, `personNotAProjectMember`, `personCannotSeeIt`,
-`projectArchived`, all exit 9.
+`calendarContentUnknown`, `personNotAnAreaMember`, `personCannotSeeIt`,
+`areaArchived`, all exit 9.

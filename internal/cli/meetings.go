@@ -70,11 +70,11 @@ nobody counted it then.`
 
 const meetingDayMissingHint = "The event repeats, and a series meets on each of its days: give --day YYYY-MM-DD. The day is occurrences[].day of minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD, the day the schedule gives: not the first day of the series, and for a moved occurrence not the day it takes place on."
 
-const meetingNotFoundHint = "There is no such event, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you; or the event repeats and --day is no day its schedule gives. The days of a series: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
+const meetingNotFoundHint = "There is no such event, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you; or the event repeats and --day is no day its schedule gives. The days of a series: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
 
 const meetingWriteNotFoundHint = "The event is not there for you, --day is no day the schedule of the series gives or a cancelled one, which takes no change, or the item is none of this agenda that you may change: it is gone, hidden from you, or its decision lies in the archive. The agenda as it stands: minka events meeting show <eventId>"
 
-const meetingAddNotFoundHint = "There is no such event, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you; or the event repeats and --day is no day its schedule gives, or a cancelled one: a cancelled day takes no agenda. The days of a series: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
+const meetingAddNotFoundHint = "There is no such event, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you; or the event repeats and --day is no day its schedule gives, or a cancelled one: a cancelled day takes no agenda. The days of a series: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
 
 const meetingCloseNotFoundHint = "There is nothing to close here, or you may not close it: the agenda is empty, or it holds an item you may not change, one hidden from you included. Minka gives the same answer for an event that is not there for you and for a day the series does not meet on or that is cancelled. The agenda as it stands: minka events meeting show <eventId>"
 
@@ -124,7 +124,7 @@ func (a *app) newMeetingShowCmd() *cobra.Command {
 		Short: "Show the meeting of an event: its agenda, the outcomes and whether it is closed",
 		Long: `Shows the meeting of an event. Every event you can see has one: without an
 agenda it is open and empty. data is the meeting as Minka answers it:
-{eventId, projectId, toolId, title, day, cancelled, closed, closedAt,
+{eventId, areaId, toolId, title, day, cancelled, closed, closedAt,
 closedBy, mayClose, items, appUrl}.
 
 items are the decisions on the agenda that you are shown, in their order,
@@ -134,7 +134,7 @@ status, archived, appUrl, shortId}), outcome (null until recorded, else
 {outcome, status, withChanges, votes, votesFor, votesAgainst, abstentions,
 recordedBy, recordedAt}) and what you may do with it: mayMove, mayTakeOff and
 mayRecordOutcome. mayClose says whether you may close the meeting; it is
-false for an empty agenda. A client of the project sees only the decisions
+false for an empty agenda. A client of the area sees only the decisions
 shown to them. The cancelled day of a series reads with cancelled true and
 takes no change.
 
@@ -169,10 +169,10 @@ func (a *app) newAgendaAddCmd() *cobra.Command {
 		Long: `Puts one or more decisions at the end of the agenda, in the order given and
 in one request: all of them or none. A decision is named by its ID or its
 short identifier such as ENT-14, which is looked up first. It may be of any
-Decisions tool of the event's project, and it has to be still to be taken: a
+Decisions tool of the event's area, and it has to be still to be taken: a
 status of the role proposed or deferred, or one the team added. Anything else
 is exit 9 (validation) with decisionNotForAMeetingAgenda; a decision that is
-unknown, in the archive, in another project or hidden from you is
+unknown, in the archive, in another area or hidden from you is
 decisionUnknown.
 
 A decision stands on one agenda once: putting it on again is exit 9 with
@@ -242,7 +242,7 @@ meeting keeps its order: meetingClosed.
 
 --bottom means behind the last item as read: the command reads the meeting
 first, as it does to find the item. It is the end of the agenda as you are
-shown it: where items are hidden from you, as from a client of the project,
+shown it: where items are hidden from you, as from a client of the area,
 the item goes behind the last one you see, and hidden ones may follow it.
 
 data is the meeting.
@@ -529,12 +529,12 @@ can still be corrected. Closing a closed meeting is exit 9 (validation) with
 meetingClosed.
 
 Closing tells people. --audience says whom and is required, so that nobody is
-told by a flag left out: "everybody", the humans of the project, "chosen" with one
+told by a flag left out: "everybody", the humans of the area, "chosen" with one
 --notify per person, or "nobody". --notify belongs to "chosen" alone: Minka
 refuses names under any other audience with notifyIdsWithoutChosenAudience
 and "chosen" without a name with notifyIdsMissing. ` + personHelp + ` A name
-or an e-mail address is looked up among the members of the event's project.
-Somebody who is no member is personNotAProjectMember, a client where the
+or an e-mail address is looked up among the members of the event's area.
+Somebody who is no member is personNotAnAreaMember, a client where the
 event is not shown to clients personCannotSeeIt; either leaves the meeting
 open.
 
@@ -565,14 +565,14 @@ data is the meeting.
 				return err
 			}
 			input := api.DecisionInput{}
-			project := func() (string, error) {
+			area := func() (string, error) {
 				read, err := s.client.Meeting(a.ctx, args[0], day)
 				if err != nil {
 					return "", meetingRefusal(s, err, meetingNotFoundHint)
 				}
-				return read.Value.ProjectID, nil
+				return read.Value.AreaID, nil
 			}
-			if err := a.audienceInput(cmd, s, input, audience, notify, project); err != nil {
+			if err := a.audienceInput(cmd, s, input, audience, notify, area); err != nil {
 				return err
 			}
 			meeting, err := s.client.CloseMeeting(a.ctx, args[0], day, api.MeetingInput(input))
@@ -582,7 +582,7 @@ data is the meeting.
 				case apiCodeMeetingClosed:
 					e.Hint = "The meeting is closed already, and stays closed. Read it with: minka events meeting show " + args[0] + daySuffix(day)
 				case apiCodePersonCannotSeeIt:
-					e.Hint = "The meeting stays open, and the same request will be refused again: somebody named with --notify is a client of the project, or an agent working for one, and the event is not shown to clients. Name somebody else."
+					e.Hint = "The meeting stays open, and the same request will be refused again: somebody named with --notify is a client of the area, or an agent working for one, and the event is not shown to clients. Name somebody else."
 				}
 				return e
 			}
@@ -814,7 +814,7 @@ func meetingRefusal(s *session, err error, notFoundHint string) *Error {
 	case apiCodeDecisionNotForAMeetingAgenda:
 		e.Hint = "Only a decision still to be taken goes on an agenda: one whose status has the role proposed or deferred, or a status the team added. None was put on. Propose it first: minka decisions status <decisionId> proposed --audience nobody"
 	case apiCodeDecisionUnknown:
-		e.Hint = "One of the decisions is none of the event's project that you may change: it does not exist, is in the trash or the archive, belongs to another project or is hidden from you. None was put on. The decisions of a tool: minka decisions list <toolId>"
+		e.Hint = "One of the decisions is none of the event's area that you may change: it does not exist, is in the trash or the archive, belongs to another area or is hidden from you. None was put on. The decisions of a tool: minka decisions list <toolId>"
 	case apiCodeDecisionsMissing:
 		e.Hint = "An agenda takes at least one decision: name it by its ID or its short identifier."
 	case apiCodeAgendaPlaceUnknown:
@@ -835,7 +835,7 @@ func meetingRefusal(s *session, err error, notFoundHint string) *Error {
 		e.Hint = "The Decisions tool of this decision has no status of the role this outcome puts it in: holds for an accepted one, rejected or deferred. Nothing was recorded. The statuses of the tool: minka decisions statuses <toolId>; the team sets them up in Minka on the web."
 	case apiCodeMeetingAudienceUnknown:
 		e.Hint = "A closed meeting is told to everybody, to chosen people with one --notify each, or to nobody."
-	case apiCodeNotifyIDsMissing, apiCodeNotifyIDsWithoutChosenAudience, apiCodePersonNotAProjectMember:
+	case apiCodeNotifyIDsMissing, apiCodeNotifyIDsWithoutChosenAudience, apiCodePersonNotAnAreaMember:
 		e.Hint, _ = audienceHint(e.APICode)
 	default:
 		if e.Code != CodeNotFound {

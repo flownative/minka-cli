@@ -17,7 +17,7 @@ func conventionsPath(f *Fixture) string {
 // three takes or gives up a role. The role is judged before the title and the
 // colour, and a refusal writes nothing.
 func TestTheFakeGivesAWorkingColumnARoleAndSystemColumnsCarryTheirsByType(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	doing := "/api/v1/columns/" + f.Doing.ID
 
 	got, answer := answerTo(t, s, f.Token, "PATCH", doing, `{"role":"ready"}`)
@@ -54,9 +54,9 @@ func TestTheFakeGivesAWorkingColumnARoleAndSystemColumnsCarryTheirsByType(t *tes
 	if got, answer := answerTo(t, s, f.Token, "PATCH", doing, `{"role":null}`); got != "200" || answer["role"] != nil {
 		t.Errorf("taking the role away: %s %v", got, answer["role"])
 	}
-	f.Project.Archived = true
-	if got := sendAs(t, s, f.Token, "PATCH", doing, "application/json", `{"role":"ready"}`); got != "422 projectArchived" {
-		t.Errorf("in an archived project: %s", got)
+	f.Area.Archived = true
+	if got := sendAs(t, s, f.Token, "PATCH", doing, "application/json", `{"role":"ready"}`); got != "422 areaArchived" {
+		t.Errorf("in an archived area: %s", got)
 	}
 }
 
@@ -64,7 +64,7 @@ func TestTheFakeGivesAWorkingColumnARoleAndSystemColumnsCarryTheirsByType(t *tes
 // conventions: a member and an agent are refused with 403 before the text is
 // read, a client and an outsider are not told the board exists.
 func TestTheFakeLetsOnlyAHumanOwnerOrAdminWriteTheConventions(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[clientToken] = f.Client.ID
 	s.Tokens[ankeToken] = f.Anke.ID
 	f.Agent.OrganizationRole = "admin"
@@ -97,9 +97,9 @@ func TestTheFakeLetsOnlyAHumanOwnerOrAdminWriteTheConventions(t *testing.T) {
 // Each new text is a version counted from 1; the text in force again writes
 // nothing and answers it, an empty text on a board that never had any answers
 // 204, and an emptied version is a version. The board reads the one in force,
-// a client reads none. An archived project refuses only a write.
+// a client reads none. An archived area refuses only a write.
 func TestTheFakeKeepsTheConventionsInVersions(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[clientToken] = f.Client.ID
 
 	if got := sendAs(t, s, f.Token, "PUT", conventionsPath(f), "application/json", `{"text":""}`); got != "204" {
@@ -131,11 +131,11 @@ func TestTheFakeKeepsTheConventionsInVersions(t *testing.T) {
 		t.Error("a client reads the conventions")
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	if got := sendAs(t, s, f.Token, "PUT", conventionsPath(f), "application/json", `{"text":""}`); got != "200" {
 		t.Errorf("the text in force, archived: %s", got)
 	}
-	if got := sendAs(t, s, f.Token, "PUT", conventionsPath(f), "application/json", `{"text":"New"}`); got != "422 projectArchived" {
+	if got := sendAs(t, s, f.Token, "PUT", conventionsPath(f), "application/json", `{"text":"New"}`); got != "422 areaArchived" {
 		t.Errorf("a new text, archived: %s", got)
 	}
 }
@@ -144,7 +144,7 @@ func TestTheFakeKeepsTheConventionsInVersions(t *testing.T) {
 // and the conventions in force; a new version is told to every live
 // coordinator but the writer, and to nobody whose entry expired.
 func TestTheFakeClaimCarriesRolesAndConventionsAndAChangeIsToldToTheCoordinators(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[ankeToken] = f.Anke.ID
 	ready := "ready"
 	f.Doing.Role = &ready

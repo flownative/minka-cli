@@ -7,18 +7,18 @@ import (
 )
 
 // Reminder is one "Remind me" of the person of the token: of an item, of a
-// comment or of a line of a project chat. Kind and ID are the address that
+// comment or of a line of an area chat. Kind and ID are the address that
 // moves or removes it.
 type Reminder struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
 	// Title is the item's title; for a comment, a chat line and an answer the
 	// writer and the start of the words.
-	Title    string           `json:"title"`
-	Project  ProjectReference `json:"project"`
-	RemindAt string           `json:"remindAt"`
-	IsDue    bool             `json:"isDue"`
-	AppURL   string           `json:"appUrl"`
+	Title    string        `json:"title"`
+	Area     AreaReference `json:"area"`
+	RemindAt string        `json:"remindAt"`
+	IsDue    bool          `json:"isDue"`
+	AppURL   string        `json:"appUrl"`
 }
 
 // RemindersMaxOnASide is the most reminders the server reads on either side of

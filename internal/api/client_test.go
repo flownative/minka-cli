@@ -16,7 +16,7 @@ func TestIdentifiersAreEscapedInThePath(t *testing.T) {
 	var paths []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.EscapedPath())
-		w.WriteHeader(http.StatusNotFound)
+		writeMinkasNotFound(w)
 	}))
 	defer server.Close()
 	client := New(server.URL, "minka_pat_x", "")
@@ -37,15 +37,15 @@ func TestIdentifiersAreEscapedInThePath(t *testing.T) {
 	_, _ = client.UploadToConversation(context.Background(), "../c", "plan.png", "image/png", strings.NewReader("x"), 1)
 	_, _ = client.ConversationPeople(context.Background(), "../p")
 	_, _ = client.Trash(context.Background(), "p/t")
-	_, _ = client.UploadToProject(context.Background(), "p/q", "../plan.png", "image/png", strings.NewReader("x"), 1)
+	_, _ = client.UploadToArea(context.Background(), "p/q", "../plan.png", "image/png", strings.NewReader("x"), 1)
 	_, _ = client.NextCard(context.Background(), "../b")
 
 	want := []string{
 		"/api/v1/cards/..%2Fme",
 		"/api/v1/boards/a%2Fb",
-		"/api/v1/projects/x%3Fy/boards",
+		"/api/v1/areas/x%3Fy/boards",
 		"/api/v1/cards/c%2Fd/assignees/..%2Fe",
-		"/api/v1/projects/p%2Fq/people",
+		"/api/v1/areas/p%2Fq/people",
 		"/api/v1/cards/s%2Ft/steps",
 		"/api/v1/cards/c/steps/..%2Fs",
 		"/api/v1/chats/x%2Fy/messages",
@@ -56,8 +56,8 @@ func TestIdentifiersAreEscapedInThePath(t *testing.T) {
 		"/api/v1/messages/with/..%2Fp",
 		"/api/v1/messages/..%2Fc/uploads",
 		"/api/v1/messages/..%2Fp/people",
-		"/api/v1/projects/p%2Ft/trash",
-		"/api/v1/projects/p%2Fq/uploads",
+		"/api/v1/areas/p%2Ft/trash",
+		"/api/v1/areas/p%2Fq/uploads",
 		"/api/v1/boards/..%2Fb/next-card",
 	}
 	if !slices.Equal(paths, want) {
@@ -130,14 +130,17 @@ func TestTheNextCardIsNilWhereNothingIsReleased(t *testing.T) {
 func TestWhatRidesInTheQueryIsEscaped(t *testing.T) {
 	var queries []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		queries = append(queries, r.URL.RawQuery)
-		w.WriteHeader(http.StatusNotFound)
+		// A read that carries no query is the one before the first file.
+		if r.Method != http.MethodGet {
+			queries = append(queries, r.URL.RawQuery)
+		}
+		writeMinkasNotFound(w)
 	}))
 	defer server.Close()
 	client := New(server.URL, "minka_pat_x", "")
 
 	for _, filename := range []string{"../plan.png", "a b&limit=1.png"} {
-		_, _ = client.UploadToProject(context.Background(), "p", filename, "image/png", strings.NewReader("x"), 1)
+		_, _ = client.UploadToArea(context.Background(), "p", filename, "image/png", strings.NewReader("x"), 1)
 	}
 	_ = client.UnreactFromComment(context.Background(), "c", "k", "a b&x=1")
 	_ = client.UnreactFromMessage(context.Background(), "c", "m", "👍&x=1")

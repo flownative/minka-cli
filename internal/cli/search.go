@@ -22,18 +22,18 @@ var searchSorts = []string{"best", "recent"}
 // answers a search without a tool or a folder.
 const apiCodeSearchScopeMissing = "searchScopeMissing"
 
-const searchScopeNotFoundHint = "There is no such Docs & Files tool or folder, it is in the trash, the folder does not stand in the tool --tool names, or it belongs to a project you are not a member of. Find a tool with: minka docs tools <projectId>, a folder with: minka docs list <toolId>"
+const searchScopeNotFoundHint = "There is no such Docs & Files tool or folder, it is in the trash, the folder does not stand in the tool --tool names, or it belongs to an area you are not a member of. Find a tool with: minka docs tools <areaId>, a folder with: minka docs list <toolId>"
 
-const searchProjectNotFoundHint = "There is no such project, or you are not a member of it. Find one with: minka projects list"
+const searchAreaNotFoundHint = "There is no such area, or you are not a member of it. Find one with: minka areas list"
 
-const searchWithinFilesOnlyHint = "Its Minka is older than this minka expects and searches only the documents and uploads of a Docs & Files tool or folder. Find a tool with: minka docs tools <projectId>"
+const searchWithinFilesOnlyHint = "Its Minka is older than this minka expects and searches only the documents and uploads of a Docs & Files tool or folder. Find a tool with: minka docs tools <areaId>"
 
 // searchDeepestNotice says where a search stops and how to reach what lies
 // behind it. It holds for every host, an older one without the ceiling too.
-const searchDeepestNotice = "minka reads no further than offset 500, and there may be more hits behind it: narrow the search with --kind, --project, --tool or --folder, or a sharper term"
+const searchDeepestNotice = "minka reads no further than offset 500, and there may be more hits behind it: narrow the search with --kind, --area, --tool or --folder, or a sharper term"
 
 func (a *app) newSearchCmd() *cobra.Command {
-	var toolID, folderID, projectID, sort, offset string
+	var toolID, folderID, areaID, sort, offset string
 	var kindFlags []string
 	var limit int
 
@@ -43,7 +43,7 @@ func (a *app) newSearchCmd() *cobra.Command {
 		Long: `Searches everything you may read in Minka the way its search on the web
 does: cards, comments, posts, to-do lists, groups and to-dos, folders,
 documents, uploads, events, decisions, the lines of the chats of your
-projects and of your own private conversations. Drafts, the trash, archived projects and
+areas and of your own private conversations. Drafts, the trash, archived areas and
 lines taken back are never found. Several words are one term, joined by a
 space; Minka reads phrases in double quotes and the operators of its web
 search in it, and cuts it at 200 characters. A term that starts with a dash,
@@ -52,16 +52,16 @@ behind -- every word is part of the term.
 
 --kind narrows to the hits of tools: board, posts, todos, files, calendar,
 decisions, chat or conversation, repeated or separated by commas. A comment counts
-toward the tool of what it stands under. --project narrows to one project and
+toward the tool of what it stands under. --area narrows to one area and
 leaves the private conversations out.
 
 --tool searches the documents and uploads of a Docs & Files tool, --folder
 those of a folder and everything beneath it, both those of a folder within a
 tool. Beside them only documents and uploads are found, so --kind has to
-name files there, and --project stands beside neither: a tool or folder lies
-in one project already.
+name files there, and --area stands beside neither: a tool or folder lies
+in one area already.
 
-Every hit names its kind, its title, the project and the text around the
+Every hit names its kind, its title, the area and the text around the
 match; a comment names what it stands under, a line of a chat the chat, a
 line of a private conversation the other person. A card, and a comment under
 one, carries the card's short identifier where its board shows them. A
@@ -78,12 +78,12 @@ it came. Minka serves no page beyond offset 500, so the command reads no
 further, hands out no next beyond it and says so in a notice: narrow the
 search to reach what lies behind.
 
-A project, tool or folder that is not there, that you may not read, or a
+An area, tool or folder that is not there, that you may not read, or a
 folder outside the tool --tool names, exits 2 (not_found). A Minka that
 searches only within a Docs & Files tool or folder answers a search without
 --tool or --folder with exit 2 as well.`,
 		Example: `  minka search tent --json
-  minka search tent costs --kind board,posts --project 0199... --json
+  minka search tent costs --kind board,posts --area 0199... --json
   minka search '"site plan"' --folder 0199... --sort recent --json
   minka search tent --limit 50 --offset 25 --json
   minka search --kind todos --json -- -draft tent`,
@@ -117,11 +117,11 @@ searches only within a Docs & Files tool or folder answers a search without
 			if withinFiles && len(kinds) > 0 && !slices.Contains(kinds, api.SearchKindFiles) {
 				return usageErrorf(cmd, "beside --tool or --folder Minka finds documents and uploads alone, which are of the kind files; --kind %s would find nothing", strings.Join(kinds, ","))
 			}
-			if flags.Changed("project") {
+			if flags.Changed("area") {
 				if withinFiles {
-					return usageErrorf(cmd, "--project stands beside neither --tool nor --folder: a tool or folder lies in one project already, and another project would find nothing")
+					return usageErrorf(cmd, "--area stands beside neither --tool nor --folder: a tool or folder lies in one area already, and another area would find nothing")
 				}
-				if err := requireID(cmd, "--project", &projectID); err != nil {
+				if err := requireID(cmd, "--area", &areaID); err != nil {
 					return err
 				}
 			}
@@ -136,7 +136,7 @@ searches only within a Docs & Files tool or folder answers a search without
 					return usageErrorf(cmd, "--offset takes the next of an earlier search exactly as it came, a whole number, not %q", offset)
 				}
 				if n, _ := strconv.Atoi(offset); n > api.SearchDeepestOffset {
-					return usageErrorf(cmd, "--offset goes up to %d, not %s: Minka serves no page beyond it; narrow the search with --kind, --project, --tool or --folder, or a sharper term", api.SearchDeepestOffset, offset)
+					return usageErrorf(cmd, "--offset goes up to %d, not %s: Minka serves no page beyond it; narrow the search with --kind, --area, --tool or --folder, or a sharper term", api.SearchDeepestOffset, offset)
 				}
 			}
 
@@ -149,7 +149,7 @@ searches only within a Docs & Files tool or folder answers a search without
 			if err != nil {
 				return err
 			}
-			query := api.SearchQuery{Term: term, Kinds: kinds, ProjectID: projectID, ToolID: toolID, FolderID: folderID, Sort: sort, Offset: offset}
+			query := api.SearchQuery{Term: term, Kinds: kinds, AreaID: areaID, ToolID: toolID, FolderID: folderID, Sort: sort, Offset: offset}
 			run, err := s.client.SearchUpTo(a.ctx, query, limit)
 			if err != nil {
 				e := s.fail(err)
@@ -160,8 +160,8 @@ searches only within a Docs & Files tool or folder answers a search without
 					e.Hint = searchWithinFilesOnlyHint
 				case e.Code == CodeNotFound && withinFiles:
 					e.Hint = searchScopeNotFoundHint
-				case e.Code == CodeNotFound && projectID != "":
-					e.Hint = searchProjectNotFoundHint
+				case e.Code == CodeNotFound && areaID != "":
+					e.Hint = searchAreaNotFoundHint
 				}
 				return e
 			}
@@ -188,7 +188,7 @@ searches only within a Docs & Files tool or folder answers a search without
 		},
 	}
 	cmd.Flags().StringArrayVar(&kindFlags, "kind", nil, "Kind of hits: board, posts, todos, files, calendar, decisions, chat or conversation; repeated or separated by commas")
-	cmd.Flags().StringVar(&projectID, "project", "", "ID of the project to search")
+	areaFlag(cmd, &areaID, "ID of the area to search")
 	cmd.Flags().StringVar(&toolID, "tool", "", "ID of the Docs & Files tool to search")
 	cmd.Flags().StringVar(&folderID, "folder", "", "ID of the folder to search, with everything beneath it")
 	cmd.Flags().StringVar(&sort, "sort", "best", "Order of the hits: best or recent")
@@ -230,8 +230,8 @@ func searchCommand(query api.SearchQuery, limit int, next string) string {
 	if len(query.Kinds) > 0 {
 		command += " --kind " + strings.Join(query.Kinds, ",")
 	}
-	if query.ProjectID != "" {
-		command += " --project " + query.ProjectID
+	if query.AreaID != "" {
+		command += " --area " + query.AreaID
 	}
 	if query.ToolID != "" {
 		command += " --tool " + query.ToolID
@@ -355,8 +355,8 @@ func searchHitLine(hit api.SearchHit) string {
 		}
 	}
 	var details []string
-	if hit.Project != "" {
-		details = append(details, "in "+hit.Project)
+	if hit.Area != "" {
+		details = append(details, "in "+hit.Area)
 	}
 	if hit.Archived {
 		details = append(details, "archived")

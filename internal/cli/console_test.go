@@ -450,7 +450,7 @@ func TestConsoleRefusalsNameTheWayOn(t *testing.T) {
 	bot := &fakeapi.Person{ID: "0199bbbb-0000-7000-8000-000000000001", Name: "Deploy bot", Kind: "bot"}
 	e.server.People[bot.ID] = bot
 	e.server.Tokens["minka_pat_bot"] = bot.ID
-	e.fixture.Project.MemberIDs = append(e.fixture.Project.MemberIDs, bot.ID)
+	e.fixture.Area.MemberIDs = append(e.fixture.Area.MemberIDs, bot.ID)
 	for _, args := range [][]string{{"show", board}, {"show", board, "--unread"}, {"write", board, "A word"}, {"mark-read", board, "--up-to", "0"}} {
 		env, r := e.as("minka_pat_bot").runJSON("", append([]string{"boards", "console"}, args...)...)
 		expectCode(t, r, ExitForbidden)
@@ -460,15 +460,15 @@ func TestConsoleRefusalsNameTheWayOn(t *testing.T) {
 	}
 }
 
-// In an archived project the agent that holds the board and the owner are
-// told that the project is archived, not to claim the board, also for an
+// In an archived area the agent that holds the board and the owner are
+// told that the area is archived, not to claim the board, also for an
 // entry that is sent again; the console is still read and marked read.
-func TestNothingIsWrittenIntoTheConsoleOfAnArchivedProject(t *testing.T) {
+func TestNothingIsWrittenIntoTheConsoleOfAnArchivedArea(t *testing.T) {
 	e := withAConsole(t)
 	board := e.fixture.Board.ID
 	const first = "7f1c2b9e-5d4a-4e3b-9c8d-1a2b3c4d5e6f"
 	expectCode(t, e.run("", "boards", "console", "write", board, "Before", "--client-entry-id", first, "--json"), ExitOK)
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 
 	for who, args := range map[string][]string{
 		"the agent":       {"boards", "console", "write", board, "After"},
@@ -481,19 +481,19 @@ func TestNothingIsWrittenIntoTheConsoleOfAnArchivedProject(t *testing.T) {
 		}
 		env, r := e.as(token).runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != "projectArchived" || env.Retryable {
+		if env.Meta["apiCode"] != "areaArchived" || env.Retryable {
 			t.Errorf("%s: %v, retryable %t", who, env.Meta, env.Retryable)
 		}
-		if !strings.Contains(env.Hint, "minka projects list --archived") || strings.Contains(env.Hint, "coordinator claim") || strings.Contains(env.Hint, "--client-entry-id") {
+		if !strings.Contains(env.Hint, "minka areas list --archived") || strings.Contains(env.Hint, "coordinator claim") || strings.Contains(env.Hint, "--client-entry-id") {
 			t.Errorf("%s: hint %q", who, env.Hint)
 		}
 	}
-	// An agent that holds the board no more is told of the project, not of
+	// An agent that holds the board no more is told of the area, not of
 	// the claim, which would not help it.
 	expectCode(t, e.as(e.fixture.AgentToken).run("", "boards", "coordinator", "release", board, "--json"), ExitOK)
 	env, r := e.runJSON("", "boards", "console", "write", board, "After")
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "projectArchived" || !strings.Contains(env.Hint, "minka projects list --archived") || strings.Contains(env.Hint, "coordinator claim") {
+	if env.Meta["apiCode"] != "areaArchived" || !strings.Contains(env.Hint, "minka areas list --archived") || strings.Contains(env.Hint, "coordinator claim") {
 		t.Errorf("the agent without a claim: %v, hint %q", env.Meta, env.Hint)
 	}
 	if console := e.fixture.Board.Consoles[e.fixture.Bruno.ID]; console.LastSeq != 1 {
@@ -504,7 +504,7 @@ func TestNothingIsWrittenIntoTheConsoleOfAnArchivedProject(t *testing.T) {
 		env, r := e.as(token).runJSON("", "boards", "console", "show", board)
 		expectCode(t, r, ExitOK)
 		if texts := textsOf(t, env); len(texts) != 1 {
-			t.Errorf("reading in an archived project: %v", texts)
+			t.Errorf("reading in an archived area: %v", texts)
 		}
 		expectCode(t, e.as(token).run("", "boards", "console", "mark-read", board, "--up-to", "1", "--json"), ExitOK)
 	}
@@ -577,7 +577,7 @@ func TestAMinkaWithoutTheConsole(t *testing.T) {
 // aConsoleLine is a line of the bell about the console of a board.
 func (e *testEnv) aConsoleLine(occasion string, board *fakeapi.Board) *fakeapi.Notification {
 	return &fakeapi.Notification{
-		PersonID: e.fixture.Agent.ID, Occasion: occasion, ActorID: e.fixture.Bruno.ID, ProjectID: board.ProjectID,
+		PersonID: e.fixture.Agent.ID, Occasion: occasion, ActorID: e.fixture.Bruno.ID, AreaID: board.AreaID,
 		SubjectType: "board", SubjectID: board.ID, SubjectTitle: board.Title,
 		Summary: "New in the coordinator console of " + board.Title,
 	}
@@ -609,7 +609,7 @@ func TestAWaitNamesTheCommandThatReadsTheConsole(t *testing.T) {
 		t.Fatalf("--board let through %v", lines)
 	}
 	subject := lines[0]["subject"].(map[string]any)
-	if _, named := lines[0]["card"]; !named || lines[0]["card"] != nil || subject["type"] != "board" || subject["id"] != board.ID || len(lines[0]) != 10 {
+	if _, named := lines[0]["card"]; !named || lines[0]["card"] != nil || subject["type"] != "board" || subject["id"] != board.ID || len(lines[0]) != 11 {
 		t.Errorf("the line is not as Minka sent it: %v", lines[0])
 	}
 	if got := crumbs(env); !slices.Equal(got, []string{read + " --json"}) {
@@ -623,7 +623,7 @@ func TestAWaitNamesTheCommandThatReadsTheConsole(t *testing.T) {
 		t.Errorf("--column let the line about the console through: %v, %v", lines, crumbs(env))
 	}
 
-	second := &fakeapi.Board{ID: "0199cccc-0000-7000-8000-000000000002", ProjectID: board.ProjectID, Title: "Second board"}
+	second := &fakeapi.Board{ID: "0199cccc-0000-7000-8000-000000000002", AreaID: board.AreaID, Title: "Second board"}
 	e.server.Boards = append(e.server.Boards, second)
 	e.aLineArrivesInTheWait(e.aConsoleLine("console.message", second), e.aMoveFor(e.fixture.Agent, e.fixture.CardInDoing))
 	env, r = e.runWaitJSON(nil, "--board", board.ID)
