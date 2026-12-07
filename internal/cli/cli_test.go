@@ -291,7 +291,7 @@ func TestWithoutHostOrTokenTheCLIIsNotSignedIn(t *testing.T) {
 	delete(e.vars, "MINKA_TOKEN")
 	delete(e.vars, "MINKA_HOST")
 
-	env, r := e.runJSON("", "projects", "list")
+	env, r := e.runJSON("", "areas", "list")
 	expectCode(t, r, ExitAuth)
 	if !strings.Contains(env.Hint, "minka auth login") {
 		t.Errorf("hint %q", env.Hint)
@@ -372,9 +372,9 @@ func TestCardsShowAsText(t *testing.T) {
 	}
 }
 
-func TestProjectsListShowsOnlyTheProjectsOfThePerson(t *testing.T) {
+func TestAreasListShowsOnlyTheAreasOfThePerson(t *testing.T) {
 	e := newTestEnv(t)
-	r := e.run("", "projects", "list", "--styled")
+	r := e.run("", "areas", "list", "--styled")
 	expectCode(t, r, ExitOK)
 	if !strings.Contains(r.stdout, "Test-Projekt") || strings.Contains(r.stdout, "Secret") {
 		t.Errorf("output:\n%s", r.stdout)
@@ -700,7 +700,7 @@ func TestFailuresHaveACodeAndAnExitCodePerClass(t *testing.T) {
 			exitCode: ExitNotFound, code: CodeNotFound, apiCode: "notFound",
 		},
 		{
-			name:     "card of a project the person is not in",
+			name:     "card of an area the person is not in",
 			args:     func(f *fakeapi.Fixture) []string { return []string{"cards", "show", f.OtherCard.ID} },
 			exitCode: ExitNotFound, code: CodeNotFound, apiCode: "notFound",
 		},
@@ -893,16 +893,16 @@ func TestAnAgentSaysWhomItActsFor(t *testing.T) {
 	}
 
 	// An agent that stepped down is in no list any more.
-	env, r = e.runJSON("", "people", "list", e.fixture.Project.ID)
+	env, r = e.runJSON("", "people", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	if strings.Contains(string(env.Data), e.fixture.RetiredAgent.ID) {
 		t.Errorf("the retired agent is still listed: %s", env.Data)
 	}
 
-	// The people of a project say which of them is an agent, and for whom.
-	env, r = e.runJSON("", "people", "list", e.fixture.Project.ID)
+	// The people of an area say which of them is an agent, and for whom.
+	env, r = e.runJSON("", "people", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
-	var people []api.ProjectMember
+	var people []api.AreaMember
 	if err := json.Unmarshal(env.Data, &people); err != nil {
 		t.Fatal(err)
 	}
@@ -919,7 +919,7 @@ func TestAnAgentSaysWhomItActsFor(t *testing.T) {
 		}
 	}
 
-	r = e.run("", "people", "list", e.fixture.Project.ID, "--styled")
+	r = e.run("", "people", "list", e.fixture.Area.ID, "--styled")
 	expectCode(t, r, ExitOK)
 	if !strings.Contains(r.stdout, "agent for Bruno") {
 		t.Errorf("the agent is not named in:\n%s", r.stdout)
@@ -931,9 +931,9 @@ func TestAnAgentSaysWhomItActsFor(t *testing.T) {
 func TestThePeopleOfACircleCarryTheirMention(t *testing.T) {
 	e := newTestEnv(t)
 
-	env, r := e.runJSON("", "people", "list", e.fixture.Project.ID)
+	env, r := e.runJSON("", "people", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
-	var members []api.ProjectMember
+	var members []api.AreaMember
 	if err := json.Unmarshal(env.Data, &members); err != nil {
 		t.Fatal(err)
 	}
@@ -958,7 +958,7 @@ func TestThePeopleOfACircleCarryTheirMention(t *testing.T) {
 	// The two of a conversation carry mentions of their own conversation.
 	env, r = e.runJSON("", "conversations", "people", e.fixture.Conversation.ID)
 	expectCode(t, r, ExitOK)
-	var partners []api.ProjectMember
+	var partners []api.AreaMember
 	if err := json.Unmarshal(env.Data, &partners); err != nil {
 		t.Fatal(err)
 	}
@@ -1125,9 +1125,9 @@ func TestReactionsStandUnderACommentAndAMessage(t *testing.T) {
 	}
 }
 
-// A private conversation is a chat without a project: it is not among the
-// chats of a project, but its identifier reads and writes at the same place.
-func TestAConversationIsAChatWithoutAProject(t *testing.T) {
+// A private conversation is a chat without an area: it is not among the
+// chats of an area, but its identifier reads and writes at the same place.
+func TestAConversationIsAChatWithoutAnArea(t *testing.T) {
 	e := newTestEnv(t)
 	conversation := e.fixture.Conversation
 
@@ -1146,11 +1146,11 @@ func TestAConversationIsAChatWithoutAProject(t *testing.T) {
 		t.Errorf("conversation %+v", first)
 	}
 
-	// The chats of the project are the chats of the project.
-	env, r = e.runJSON("", "chats", "list", e.fixture.Project.ID)
+	// The chats of the area are the chats of the area.
+	env, r = e.runJSON("", "chats", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	if strings.Contains(string(env.Data), conversation.ID) {
-		t.Errorf("the conversation is among the chats of the project: %s", env.Data)
+		t.Errorf("the conversation is among the chats of the area: %s", env.Data)
 	}
 
 	// Reading and writing go through the commands for messages.
@@ -1184,13 +1184,13 @@ func TestAConversationWithSomebodyIsBegunOnlyOnce(t *testing.T) {
 		t.Errorf("a second conversation with the same person: %s", env.Data)
 	}
 
-	// A name is looked up among the members of a project, and only then.
+	// A name is looked up among the members of an area, and only then.
 	env, r = e.runJSON("", "conversations", "with", "anke@example.com")
 	expectCode(t, r, ExitUsage)
-	if !strings.Contains(env.Error, "--project") {
+	if !strings.Contains(env.Error, "--area") {
 		t.Errorf("error %q", env.Error)
 	}
-	env, r = e.runJSON("", "conversations", "with", "anke@example.com", "--project", e.fixture.Project.ID)
+	env, r = e.runJSON("", "conversations", "with", "anke@example.com", "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	if withAnke := decode(t, env.Data); withAnke["id"] != e.fixture.Conversation.ID {
 		t.Errorf("conversation %s", env.Data)
@@ -1209,13 +1209,13 @@ func TestAConversationWithSomebodyIsBegunOnlyOnce(t *testing.T) {
 	}
 }
 
-// The trash of a project says what was taken out of it, and what a long list
+// The trash of an area says what was taken out of it, and what a long list
 // leaves out.
-func TestTheTrashListsWhatWasTakenOutOfAProject(t *testing.T) {
+func TestTheTrashListsWhatWasTakenOutOfAnArea(t *testing.T) {
 	e := newTestEnv(t)
 	card := e.fixture.CardInDoing
 
-	env, r := e.runJSON("", "trash", "list", e.fixture.Project.ID)
+	env, r := e.runJSON("", "trash", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	if string(env.Data) != "[]" || env.Summary != "0 entries" {
 		t.Errorf("an empty trash: %s, %q", env.Data, env.Summary)
@@ -1223,7 +1223,7 @@ func TestTheTrashListsWhatWasTakenOutOfAProject(t *testing.T) {
 
 	_, r = e.runJSON("", "cards", "delete", card.ID)
 	expectCode(t, r, ExitOK)
-	env, r = e.runJSON("", "trash", "list", e.fixture.Project.ID)
+	env, r = e.runJSON("", "trash", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	var entries []api.TrashEntry
 	if err := json.Unmarshal(env.Data, &entries); err != nil {
@@ -1242,7 +1242,7 @@ func TestTheTrashListsWhatWasTakenOutOfAProject(t *testing.T) {
 		t.Errorf("notice %q", env.Notice)
 	}
 
-	r = e.run("", "trash", "list", e.fixture.Project.ID, "--styled")
+	r = e.run("", "trash", "list", e.fixture.Area.ID, "--styled")
 	expectCode(t, r, ExitOK)
 	for _, want := range []string{"Review the API", "API-3 Abnahme / Doing", "by Bruno", "yes"} {
 		if !strings.Contains(r.stdout, want) {
@@ -1256,7 +1256,7 @@ func TestTheTrashListsWhatWasTakenOutOfAProject(t *testing.T) {
 			Card: &fakeapi.Card{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6", Title: "Older"}, Column: e.fixture.Doing,
 		})
 	}
-	env, r = e.runJSON("", "trash", "list", e.fixture.Project.ID)
+	env, r = e.runJSON("", "trash", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	if err := json.Unmarshal(env.Data, &entries); err != nil {
 		t.Fatal(err)
@@ -1265,8 +1265,8 @@ func TestTheTrashListsWhatWasTakenOutOfAProject(t *testing.T) {
 		t.Errorf("%d entries, notice %q", len(entries), env.Notice)
 	}
 
-	// The trash of a project somebody is no member of is none of theirs.
-	_, r = e.runJSON("", "trash", "list", e.fixture.OtherProject.ID)
+	// The trash of an area somebody is no member of is none of theirs.
+	_, r = e.runJSON("", "trash", "list", e.fixture.OtherArea.ID)
 	expectCode(t, r, ExitNotFound)
 }
 
@@ -1295,19 +1295,19 @@ func TestACardComesBackFromTheTrashOnce(t *testing.T) {
 	if !strings.Contains(env.Hint, "trash") {
 		t.Errorf("hint %q", env.Hint)
 	}
-	// A card in the trash of a project somebody is no member of stays there.
+	// A card in the trash of an area somebody is no member of stays there.
 	e.server.Trash = append(e.server.Trash, &fakeapi.TrashedCard{Card: e.fixture.OtherCard, Column: e.fixture.OtherBoard.Columns[0]})
 	_, r = e.runJSON("", "cards", "restore", e.fixture.OtherCard.ID)
 	expectCode(t, r, ExitNotFound)
 	if len(e.server.Trash) != 1 {
-		t.Error("the card of the other project left the trash")
+		t.Error("the card of the other area left the trash")
 	}
 }
 
-// The cards somebody is responsible for come from every project at once, in
-// the order of the page: by project, then by due date with the ones without a
+// The cards somebody is responsible for come from every area at once, in
+// the order of the page: by area, then by due date with the ones without a
 // date last.
-func TestMyCardsComeFromEveryProjectInTheOrderOfThePage(t *testing.T) {
+func TestMyCardsComeFromEveryAreaInTheOrderOfThePage(t *testing.T) {
 	e := newTestEnv(t)
 	fixture := e.fixture
 	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
@@ -1337,7 +1337,7 @@ func TestMyCardsComeFromEveryProjectInTheOrderOfThePage(t *testing.T) {
 	if strings.Join(titles, ", ") != "Review the API, Write the CLI, "+undated.Title {
 		t.Errorf("cards %v", titles)
 	}
-	if cards[0].Project.Name != fixture.Project.Name || cards[0].Board.Title != fixture.Board.Title {
+	if cards[0].Area.Name != fixture.Area.Name || cards[0].Board.Title != fixture.Board.Title {
 		t.Errorf("card %+v", cards[0])
 	}
 	if env.Summary != "3 cards" {
@@ -1366,7 +1366,7 @@ func TestAFileIsUploadedAsItIsAndComesBackAsAnAttachment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	env, r := e.runJSON("", "uploads", "create", path, "--project", e.fixture.Project.ID)
+	env, r := e.runJSON("", "uploads", "create", path, "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	upload := decode(t, env.Data)
 	if upload["filename"] != "plan.png" || upload["contentType"] != "image/png" || upload["kind"] != "image" {
@@ -1377,11 +1377,12 @@ func TestAFileIsUploadedAsItIsAndComesBackAsAnAttachment(t *testing.T) {
 		t.Errorf("attachment source %q", source)
 	}
 
+	// Before the file leaves, a read says where the host knows the areas.
 	requests := e.server.Requests()
-	if len(requests) != 1 {
-		t.Fatalf("%d requests, want one", len(requests))
+	if len(requests) != 2 || requests[0].Method != "GET" || requests[0].Path != "/api/v1/areas" {
+		t.Fatalf("%d requests, want the read of the areas and the file", len(requests))
 	}
-	request := requests[0]
+	request := requests[1]
 	if request.Query != "filename=plan.png" {
 		t.Errorf("query %q", request.Query)
 	}
@@ -1403,14 +1404,14 @@ func TestAFileIsUploadedAsItIsAndComesBackAsAnAttachment(t *testing.T) {
 	if err := os.WriteFile(page, []byte("<html><body>notes</body></html>"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, r = e.runJSON("", "uploads", "create", page, "--project", e.fixture.Project.ID)
+	_, r = e.runJSON("", "uploads", "create", page, "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	requests = e.server.Requests()
 	if got := requests[len(requests)-1].Header.Get("Content-Type"); got != "text/plain; charset=utf-8" {
 		t.Errorf("content type of a text file %q", got)
 	}
 
-	// The attachment goes into a text of the same project as it is.
+	// The attachment goes into a text of the same area as it is.
 	_, r = e.runJSON(source, "cards", "edit", e.fixture.CardInTriage.ID, "--description", "-", "--description-format", "html")
 	expectCode(t, r, ExitOK)
 	if description := e.fixture.CardInTriage.Description; !strings.Contains(description, "action-text-attachment") {
@@ -1442,11 +1443,11 @@ func TestAFileGoesIntoTheCircleTheFlagNames(t *testing.T) {
 		}
 	}
 
-	// A file of a project carries a handle of that project, not of a talk.
-	env, r = e.runJSON("", "uploads", "create", path, "--project", e.fixture.Project.ID)
+	// A file of an area carries a handle of that area, not of a talk.
+	env, r = e.runJSON("", "uploads", "create", path, "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	if source, _ := decode(t, env.Data)["attachmentSource"].(string); strings.Contains(source, "conversation:") {
-		t.Errorf("attachment of a project %q", source)
+		t.Errorf("attachment of an area %q", source)
 	}
 
 	// Somebody outside the two finds nothing at that address.
@@ -1467,16 +1468,16 @@ func TestAnUploadNamesOneCircleToGoInto(t *testing.T) {
 
 	for _, args := range [][]string{
 		{},
-		{"--project", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6", "--conversation", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f7"},
+		{"--area", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6", "--conversation", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f7"},
 	} {
 		env, r := e.runJSON("", append([]string{"uploads", "create", path}, args...)...)
 		expectCode(t, r, ExitUsage)
-		if !strings.Contains(env.Error, "--project or --conversation") {
+		if !strings.Contains(env.Error, "--area or --conversation") {
 			t.Errorf("error for %v: %q", args, env.Error)
 		}
 	}
 
-	env, r := e.runJSON("", "uploads", "create", path, "--project", "not-an-id")
+	env, r := e.runJSON("", "uploads", "create", path, "--area", "not-an-id")
 	expectCode(t, r, ExitUsage)
 	if !strings.Contains(env.Error, "not an ID") {
 		t.Errorf("error %q", env.Error)
@@ -1499,26 +1500,26 @@ func TestAnUploadIsRefusedWhenTheFileOrItsTypeIsWrong(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	env, r := e.runJSON("", "uploads", "create", words, "--project", e.fixture.Project.ID)
+	env, r := e.runJSON("", "uploads", "create", words, "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitValidation)
 	if env.Meta["apiCode"] != "contentTypeMismatch" || !strings.Contains(env.Hint, "--content-type") {
 		t.Errorf("envelope %+v", env)
 	}
 
 	// Named for what it is, the same file goes through.
-	_, r = e.runJSON("", "uploads", "create", words, "--project", e.fixture.Project.ID, "--content-type", "text/plain", "--name", "notes.txt")
+	_, r = e.runJSON("", "uploads", "create", words, "--area", e.fixture.Area.ID, "--content-type", "text/plain", "--name", "notes.txt")
 	expectCode(t, r, ExitOK)
 	if last := e.server.Requests()[len(e.server.Requests())-1]; last.Query != "filename=notes.txt" {
 		t.Errorf("query %q", last.Query)
 	}
 
 	sent := len(e.server.Requests())
-	env, r = e.runJSON("", "uploads", "create", filepath.Join(dir, "nothing.png"), "--project", e.fixture.Project.ID)
+	env, r = e.runJSON("", "uploads", "create", filepath.Join(dir, "nothing.png"), "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitUsage)
 	if !strings.Contains(env.Error, "cannot read") {
 		t.Errorf("a file that is not there: %q", env.Error)
 	}
-	env, r = e.runJSON("", "uploads", "create", dir, "--project", e.fixture.Project.ID)
+	env, r = e.runJSON("", "uploads", "create", dir, "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitUsage)
 	if !strings.Contains(env.Error, "is a directory, not a file") {
 		t.Errorf("a directory: %q", env.Error)
@@ -1532,7 +1533,7 @@ func TestAnUploadIsRefusedWhenTheFileOrItsTypeIsWrong(t *testing.T) {
 	if err := os.Truncate(tooBig, maxUploadBytes+1); err != nil {
 		t.Fatal(err)
 	}
-	env, r = e.runJSON("", "uploads", "create", tooBig, "--project", e.fixture.Project.ID)
+	env, r = e.runJSON("", "uploads", "create", tooBig, "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitUsage)
 	if !strings.Contains(env.Error, "Minka takes at most") {
 		t.Errorf("a file over the limit: %q", env.Error)
@@ -1541,11 +1542,11 @@ func TestAnUploadIsRefusedWhenTheFileOrItsTypeIsWrong(t *testing.T) {
 		t.Errorf("%d requests for files that cannot be sent", now-sent)
 	}
 
-	_, r = e.runJSON("", "uploads", "create", png, "--project", e.fixture.OtherProject.ID)
+	_, r = e.runJSON("", "uploads", "create", png, "--area", e.fixture.OtherArea.ID)
 	expectCode(t, r, ExitNotFound)
 
 	e.server.FailNextWith(http.StatusRequestEntityTooLarge)
-	env, r = e.runJSON("", "uploads", "create", png, "--project", e.fixture.Project.ID)
+	env, r = e.runJSON("", "uploads", "create", png, "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitValidation)
 	if env.Retryable {
 		t.Errorf("envelope %+v", env)
@@ -1593,7 +1594,7 @@ func TestTheCatalogListsEveryCommandWithItsFlags(t *testing.T) {
 	for _, cmd := range catalog.Commands {
 		byName[cmd.Command] = cmd
 	}
-	for _, name := range []string{"minka auth login", "minka me", "minka projects list", "minka boards list", "minka boards show", "minka cards show", "minka cards create", "minka cards edit", "minka cards move", "minka cards done", "minka cards delete", "minka cards assign", "minka cards unassign", "minka people list", "minka cards steps list", "minka cards steps create", "minka cards steps complete", "minka cards steps reopen", "minka cards steps delete", "minka comments create", "minka chats list", "minka chats mark-read", "minka messages list", "minka messages create", "minka messages edit", "minka messages delete", "minka cards subscribe", "minka cards unsubscribe", "minka comments edit", "minka comments delete", "minka uploads create", "minka uploads download", "minka cards mine", "minka cards restore", "minka conversations list", "minka conversations with", "minka conversations people", "minka trash list", "minka comments react", "minka comments unreact", "minka messages react", "minka messages unreact", "minka columns on-hold"} {
+	for _, name := range []string{"minka auth login", "minka me", "minka areas list", "minka boards list", "minka boards show", "minka cards show", "minka cards create", "minka cards edit", "minka cards move", "minka cards done", "minka cards delete", "minka cards assign", "minka cards unassign", "minka people list", "minka cards steps list", "minka cards steps create", "minka cards steps complete", "minka cards steps reopen", "minka cards steps delete", "minka comments create", "minka chats list", "minka chats mark-read", "minka messages list", "minka messages create", "minka messages edit", "minka messages delete", "minka cards subscribe", "minka cards unsubscribe", "minka comments edit", "minka comments delete", "minka uploads create", "minka uploads download", "minka cards mine", "minka cards restore", "minka conversations list", "minka conversations with", "minka conversations people", "minka trash list", "minka comments react", "minka comments unreact", "minka messages react", "minka messages unreact", "minka columns on-hold"} {
 		if _, ok := byName[name]; !ok {
 			t.Errorf("catalog misses %q", name)
 		}
@@ -2122,7 +2123,7 @@ func TestDeleteMovesACardToTheTrash(t *testing.T) {
 	}
 }
 
-func TestDeletingACardOfAnotherProjectIsNotFound(t *testing.T) {
+func TestDeletingACardOfAnotherAreaIsNotFound(t *testing.T) {
 	e := newTestEnv(t)
 	_, r := e.runJSON("", "cards", "delete", e.fixture.OtherCard.ID)
 	expectCode(t, r, ExitNotFound)
@@ -2137,12 +2138,12 @@ func TestTrashIsAnotherNameForDelete(t *testing.T) {
 	}
 }
 
-func TestPeopleListShowsTheMembersOfAProject(t *testing.T) {
+func TestPeopleListShowsTheMembersOfAnArea(t *testing.T) {
 	e := newTestEnv(t)
-	env, r := e.runJSON("", "people", "list", e.fixture.Project.ID)
+	env, r := e.runJSON("", "people", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 
-	var people []api.ProjectMember
+	var people []api.AreaMember
 	if err := json.Unmarshal(env.Data, &people); err != nil {
 		t.Fatal(err)
 	}
@@ -2150,13 +2151,13 @@ func TestPeopleListShowsTheMembersOfAProject(t *testing.T) {
 	for _, person := range people {
 		names = append(names, person.Name)
 	}
-	// A client of the project is among them, and nothing says which one it is:
+	// A client of the area is among them, and nothing says which one it is:
 	// the API tells no client apart, so neither can a reader of this list.
 	if got := strings.Join(names, ","); got != "Bruno,Anke,Claude (Bruno),Nele" {
 		t.Errorf("people %q", got)
 	}
 
-	_, r = e.runJSON("", "people", "list", e.fixture.OtherProject.ID)
+	_, r = e.runJSON("", "people", "list", e.fixture.OtherArea.ID)
 	expectCode(t, r, ExitNotFound)
 }
 
@@ -2196,12 +2197,12 @@ func TestAssigningTwiceSucceedsAndSaysSo(t *testing.T) {
 	}
 }
 
-func TestSomebodyOutsideTheProjectIsNotAssigned(t *testing.T) {
+func TestSomebodyOutsideTheAreaIsNotAssigned(t *testing.T) {
 	e := newTestEnv(t)
 
 	env, r := e.runJSON("", "cards", "assign", e.fixture.CardInTriage.ID, e.fixture.Stranger.ID)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "personNotAProjectMember" {
+	if env.Meta["apiCode"] != "personNotAnAreaMember" {
 		t.Errorf("meta %v", env.Meta)
 	}
 
@@ -2209,7 +2210,7 @@ func TestSomebodyOutsideTheProjectIsNotAssigned(t *testing.T) {
 	_, r = e.runJSON("", "cards", "assign", e.fixture.CardInTriage.ID, "Stranger")
 	expectCode(t, r, ExitUsage)
 	if n := len(e.server.WritingRequests()); n != before {
-		t.Errorf("%d assignments sent for a name nobody in the project has", n-before)
+		t.Errorf("%d assignments sent for a name nobody in the area has", n-before)
 	}
 }
 
@@ -2217,7 +2218,7 @@ func TestANameOfTwoPeopleIsAmbiguous(t *testing.T) {
 	e := newTestEnv(t)
 	other := &fakeapi.Person{ID: "44444444-4444-4444-8444-444444444444", Name: "Anke", Email: "anke2@example.com"}
 	e.server.People[other.ID] = other
-	e.fixture.Project.MemberIDs = append(e.fixture.Project.MemberIDs, other.ID)
+	e.fixture.Area.MemberIDs = append(e.fixture.Area.MemberIDs, other.ID)
 
 	env, r := e.runJSON("", "cards", "assign", e.fixture.CardInTriage.ID, "Anke")
 	expectCode(t, r, ExitAmbiguous)
@@ -2251,7 +2252,7 @@ func TestUnassignTakesSomebodyOffAndSucceedsAgain(t *testing.T) {
 	}
 }
 
-func TestUnassignFindsSomebodyWhoLeftTheProject(t *testing.T) {
+func TestUnassignFindsSomebodyWhoLeftTheArea(t *testing.T) {
 	e := newTestEnv(t)
 	former := &fakeapi.Person{ID: "33333333-3333-4333-8333-333333333333", Name: "Former", Email: "former@example.com"}
 	e.server.People[former.ID] = former
@@ -2324,13 +2325,13 @@ func TestCreateWithADueDate(t *testing.T) {
 	}
 }
 
-func TestCreateWithSomebodyOutsideTheProjectLeavesNoCard(t *testing.T) {
+func TestCreateWithSomebodyOutsideTheAreaLeavesNoCard(t *testing.T) {
 	e := newTestEnv(t)
 	before := len(e.fixture.Triage.Cards)
 
 	env, r := e.runJSON("", "cards", "create", "--board", e.fixture.Board.ID, "--title", "x", "--assignee", "me", "--assignee", e.fixture.Stranger.ID)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "personNotAProjectMember" {
+	if env.Meta["apiCode"] != "personNotAnAreaMember" {
 		t.Errorf("meta %v", env.Meta)
 	}
 	if n := len(e.fixture.Triage.Cards); n != before {
@@ -2631,14 +2632,14 @@ func sameInts(a, b []int) bool {
 func TestChatsListShowsWhatIsUnread(t *testing.T) {
 	e := newTestEnv(t)
 
-	env, r := e.runJSON("", "chats", "list", e.fixture.Project.ID)
+	env, r := e.runJSON("", "chats", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	var chats []api.Chat
 	if err := json.Unmarshal(env.Data, &chats); err != nil || len(chats) != 1 || chats[0].Name != "Planung" || chats[0].UnreadCount != 1 {
 		t.Errorf("data %s", env.Data)
 	}
 
-	_, r = e.runJSON("", "chats", "list", e.fixture.OtherProject.ID)
+	_, r = e.runJSON("", "chats", "list", e.fixture.OtherArea.ID)
 	expectCode(t, r, ExitNotFound)
 }
 
@@ -2831,7 +2832,7 @@ func decodeMessages(t *testing.T, raw json.RawMessage) []api.ChatMessage {
 // unreadIn is what chats list says is unread in the chat of the fixture.
 func unreadIn(t *testing.T, e *testEnv) int {
 	t.Helper()
-	env, r := e.runJSON("", "chats", "list", e.fixture.Project.ID)
+	env, r := e.runJSON("", "chats", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	var chats []api.Chat
 	if err := json.Unmarshal(env.Data, &chats); err != nil || len(chats) != 1 {
@@ -3262,13 +3263,13 @@ func TestSubscribeAndUnsubscribeAPerson(t *testing.T) {
 	}
 }
 
-func TestSomebodyOutsideTheProjectIsNotSubscribed(t *testing.T) {
+func TestSomebodyOutsideTheAreaIsNotSubscribed(t *testing.T) {
 	e := newTestEnv(t)
 	card := e.fixture.CardInTriage.ID
 
 	env, r := e.runJSON("", "cards", "subscribe", card, e.fixture.Stranger.ID)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "personNotAProjectMember" {
+	if env.Meta["apiCode"] != "personNotAnAreaMember" {
 		t.Errorf("meta %v", env.Meta)
 	}
 
@@ -3276,7 +3277,7 @@ func TestSomebodyOutsideTheProjectIsNotSubscribed(t *testing.T) {
 	_, r = e.runJSON("", "cards", "subscribe", card, "Stranger")
 	expectCode(t, r, ExitUsage)
 	if n := len(e.server.WritingRequests()); n != before {
-		t.Errorf("%d requests written for a name nobody in the project has", n-before)
+		t.Errorf("%d requests written for a name nobody in the area has", n-before)
 	}
 }
 

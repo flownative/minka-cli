@@ -11,7 +11,7 @@ import (
 // and two of the same moment in the order they were written in: the newest is
 // the last one, wherever in the list a comment was put.
 func TestACardServesItsCommentsOldestFirst(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	card := f.CardInTriage
 	first := card.Comments[0]
 	earlier := &Comment{ID: "0199e7b0-0000-4000-8000-000000000001", AuthorID: f.Anke.ID, Body: "Earlier", CreatedAt: first.CreatedAt.Add(-time.Hour)}

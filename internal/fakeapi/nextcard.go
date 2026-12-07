@@ -12,7 +12,7 @@ func (s *Server) registerNextCardRoutes(mux *http.ServeMux) {
 // nextCard answers the card the person takes up next on a board: of the
 // columns with the role ready from left to right, each read from the bottom
 // as the board shows it, the first card assigned to them that is neither on
-// hold nor completed, and none in an archived project. It is the card as the
+// hold nor completed, and none in an archived area. It is the card as the
 // list of their cards gives it, or null where nothing is released to them.
 //
 // A board this person cannot see, or one in the trash, answers as the board
@@ -29,7 +29,7 @@ func (s *Server) nextCard(w http.ResponseWriter, r *http.Request, person *Person
 		return
 	}
 
-	// A board in the trash is not seen at all; one in an archived project still
+	// A board in the trash is not seen at all; one in an archived area still
 	// is, with its columns, but releases nothing.
 	open := s.openForWork(board)
 	released := false

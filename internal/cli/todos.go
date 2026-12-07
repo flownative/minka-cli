@@ -18,11 +18,11 @@ const (
 	apiCodeTodosAfterUnknown           = "todosAfterUnknown"
 )
 
-const todoNotFoundHint = "There is no such to-do, it is in the trash, its list or its group is in the trash, or it belongs to a project you are not a member of. The open to-dos of a list are named by: minka todolists show <listId>, your own by: minka todos mine"
+const todoNotFoundHint = "There is no such to-do, it is in the trash, its list or its group is in the trash, or it belongs to an area you are not a member of. The open to-dos of a list are named by: minka todolists show <listId>, your own by: minka todos mine"
 
 const todoListOfTheTodoArchivedHint = "The list of the to-do lies in the archive of its tool: the to-do can be read, and nothing about it changes until the list is back. minka todos show <todoId> names the list; bring it back with: minka todolists unarchive <listId>"
 
-const todoPeopleHint = "Only members of the project can be named on a to-do or a subtask. The members are listed by: minka people list <projectId>"
+const todoPeopleHint = "Only members of the area can be named on a to-do or a subtask. The members are listed by: minka people list <areaId>"
 
 const todoNotesHelp = `The notes are Markdown by default and are sent as HTML, the way the
 description of a card is. Use --notes - to read them from stdin.
@@ -36,7 +36,7 @@ const todoDaysHelp = `A day is written as YYYY-MM-DD. Minka keeps a start only o
 due day: a start alone, or one on the due day, becomes the due day, and the
 command says so in a notice.`
 
-const todoPeopleFlagsHelp = `--assignee and --notify-when-done name a member of the project each and can
+const todoPeopleFlagsHelp = `--assignee and --notify-when-done name a member of the area each and can
 be given more than once. ` + personHelp
 
 func (a *app) newTodosCmd() *cobra.Command {
@@ -67,7 +67,7 @@ var todoComments = commentedKind{
 			return commentedItem{}, err
 		}
 		archived := "The list of the to-do lies in the archive of its tool: the to-do can be read, and nothing about it changes until the list is back: minka todolists unarchive " + todo.Value.ListID
-		return commentedItem{projectID: todo.Value.ProjectID, closed: closedIf(todo.Value.ListArchived), comments: todo.Value.Comments,
+		return commentedItem{areaID: todo.Value.AreaID, closed: closedIf(todo.Value.ListArchived), comments: todo.Value.Comments,
 			refusal: func(s *session, err error) *Error { return todoRefusal(s, err, todoHints{archived: archived}) }}, nil
 	},
 	refusal: func(s *session, err error, _ string) *Error { return todoRefusal(s, err, todoHints{}) },
@@ -161,14 +161,14 @@ meta.apiCode todoListArchived.`,
 			if err != nil {
 				return err
 			}
-			projectOfTheList := func() (string, error) {
+			areaOfTheList := func() (string, error) {
 				list, err := s.client.TodoList(a.ctx, listID)
 				if err != nil {
 					return "", todoListRefusal(s, err, listID)
 				}
-				return list.Value.ProjectID, nil
+				return list.Value.AreaID, nil
 			}
-			people := newProjectPeople(a, s, projectOfTheList)
+			people := newAreaPeople(a, s, areaOfTheList)
 			if input.AssigneeIDs, err = people.resolve(assignees); err != nil {
 				return err
 			}
@@ -182,7 +182,7 @@ meta.apiCode todoListArchived.`,
 				switch e.APICode {
 				case apiCodeTodoPlaceUnknown:
 					e.Hint = "--group names no group of the list, or one in the trash. The groups of the list: minka todolists show " + listID
-				case apiCodePersonNotAProjectMember:
+				case apiCodePersonNotAnAreaMember:
 					e.Hint = todoPeopleHint
 				case apiCodeTemplateTakesNoDates:
 					e.Hint = templateTakesNoDatesHint
@@ -307,12 +307,12 @@ todoListArchived.`,
 				}
 				return current, nil
 			}
-			people := newProjectPeople(a, s, func() (string, error) {
+			people := newAreaPeople(a, s, func() (string, error) {
 				todo, err := read()
 				if err != nil {
 					return "", err
 				}
-				return todo.ProjectID, nil
+				return todo.AreaID, nil
 			})
 			if len(assignees) > 0 {
 				ids, err := people.resolve(assignees)
@@ -334,7 +334,7 @@ todoListArchived.`,
 					return err
 				}
 				// A to-do of a list in the archive takes no notes at all.
-				dropped, err := a.guardOverFiles(s, todo.ProjectID, closedIf(todo.ListArchived), firstNonEmpty(todo.NotesSource, todo.Notes), *input.Notes, dropAttachments,
+				dropped, err := a.guardOverFiles(s, todo.AreaID, closedIf(todo.ListArchived), firstNonEmpty(todo.NotesSource, todo.Notes), *input.Notes, dropAttachments,
 					"the notes have %s, and the new notes would drop them",
 					"Change notesSource from todos show --json and send it back with --notes-format html, or give --drop-attachments.")
 				if err != nil {
@@ -447,7 +447,7 @@ The to-do named with --after or --before has to stand in the list and the
 group the to-do goes to. One of another group, the to-do itself, a list or
 group that is not there, and a list of another tool are refused with exit 9
 (validation) and meta.apiCode todoPlaceUnknown, and nothing moves. Taking a
-to-do into another tool or project is done in Minka on the web.
+to-do into another tool or area is done in Minka on the web.
 
 A to-do of a list in the archive does not move, and none moves into such a
 list: exit 9 with todoListArchived.`,
@@ -484,7 +484,7 @@ list: exit 9 with todoListArchived.`,
 			todo, err := s.client.MoveTodo(a.ctx, args[0], input)
 			if err != nil {
 				return todoRefusal(s, err, todoHints{
-					place:    "The list, the group or the to-do named is not there. A to-do named with --after or --before has to stand in the list and the group the to-do goes to: without --group the to-do keeps its group within its own list, so name the neighbour's group with --group, or give --no-group for one standing in no group. --list takes a list of the same To-dos tool; another tool or project is done in Minka on the web. The groups and open to-dos of a list: minka todolists show <listId>",
+					place:    "The list, the group or the to-do named is not there. A to-do named with --after or --before has to stand in the list and the group the to-do goes to: without --group the to-do keeps its group within its own list, so name the neighbour's group with --group, or give --no-group for one standing in no group. --list takes a list of the same To-dos tool; another tool or area is done in Minka on the web. The groups and open to-dos of a list: minka todolists show <listId>",
 					archived: "The list the to-do stands in, or the one named with --list, lies in the archive of its tool, and nothing in it changes until it is back: minka todolists unarchive <listId>",
 				})
 			}
@@ -518,9 +518,9 @@ func (a *app) newTodosDeleteCmd() *cobra.Command {
 		Use:     "delete <todoId>",
 		Aliases: []string{"trash"},
 		Short:   "Move a to-do to the trash",
-		Long: `Moves a to-do into the trash of its project, with its subtasks. It leaves its
+		Long: `Moves a to-do into the trash of its area, with its subtasks. It leaves its
 list and the counts of it. Showing, changing or deleting it again exits with 2
-(not_found). "trash list <projectId>" shows it, and it comes back from there
+(not_found). "trash list <areaId>" shows it, and it comes back from there
 in Minka on the web.`,
 		Args: requireArgs("todoId"),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -611,17 +611,17 @@ func (a *app) newTodosMineCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "mine",
-		Short: "List the open to-dos you are responsible for, across all projects",
+		Short: "List the open to-dos you are responsible for, across all areas",
 		Long: `Lists the open to-dos the account of the token is assigned to or holds an open
-subtask of, in every project it is a member of, as a bare array. Each names
-its project, its tool and its list; isAssigned is false where only a subtask
+subtask of, in every area it is a member of, as a bare array. Each names
+its area, its tool and its list; isAssigned is false where only a subtask
 of it is yours, and subtasks holds only your own open ones.
 
 Done to-dos, to-dos in the trash, to-dos of a list in the archive and to-dos of
-an archived project are not among them, so a to-do missing here is not
+an archived area are not among them, so a to-do missing here is not
 necessarily done.
 
-The order is the one of the page of your tasks: projects by name, then by due
+The order is the one of the page of your tasks: areas by name, then by due
 day with those without one last, then by title.
 
 The list comes a page at a time, and Minka marks its end by nothing but a page
@@ -648,7 +648,7 @@ in a notice where the next one starts: --after <the last todoId>.`,
 			if err != nil {
 				e := s.fail(err)
 				if e.APICode == apiCodeTodosAfterUnknown {
-					e.Hint = "--after names no to-do of a project you are a member of. The first page: minka todos mine"
+					e.Hint = "--after names no to-do of an area you are a member of. The first page: minka todos mine"
 				}
 				return e
 			}
@@ -694,7 +694,7 @@ func todoRefusal(s *session, err error, hints todoHints) *Error {
 		e.Hint = firstNonEmpty(hints.archived, todoListOfTheTodoArchivedHint)
 	case e.APICode == apiCodeTodoPlaceUnknown && hints.place != "":
 		e.Hint = hints.place
-	case e.APICode == apiCodePersonNotAProjectMember:
+	case e.APICode == apiCodePersonNotAnAreaMember:
 		e.Hint = todoPeopleHint
 	case e.APICode == apiCodeTemplateTakesNoDates:
 		e.Hint = templateTakesNoDatesHint
@@ -736,24 +736,24 @@ func checkNotesFormat(cmd *cobra.Command, format string) error {
 	return nil
 }
 
-// projectPeople turns the people given for a to-do or a subtask into IDs. The
-// members of the project are read only where a name, an e-mail address or
+// areaPeople turns the people given for a to-do or a subtask into IDs. The
+// members of the area are read only where a name, an e-mail address or
 // "me" asks for them, and at most once; an ID goes out as it is, so that Minka
 // says what it thinks of it. A person named twice goes out twice, and Minka
 // takes them once.
-type projectPeople struct {
-	a         *app
-	s         *session
-	projectID func() (string, error)
-	members   []api.ProjectMember
-	read      bool
+type areaPeople struct {
+	a       *app
+	s       *session
+	areaID  func() (string, error)
+	members []api.AreaMember
+	read    bool
 }
 
-func newProjectPeople(a *app, s *session, projectID func() (string, error)) *projectPeople {
-	return &projectPeople{a: a, s: s, projectID: projectID}
+func newAreaPeople(a *app, s *session, areaID func() (string, error)) *areaPeople {
+	return &areaPeople{a: a, s: s, areaID: areaID}
 }
 
-func (p *projectPeople) resolve(values []string) ([]string, error) {
+func (p *areaPeople) resolve(values []string) ([]string, error) {
 	var ids []string
 	for _, value := range values {
 		id, isID := asID(strings.TrimSpace(value))
@@ -772,15 +772,15 @@ func (p *projectPeople) resolve(values []string) ([]string, error) {
 	return ids, nil
 }
 
-func (p *projectPeople) readMembers() error {
+func (p *areaPeople) readMembers() error {
 	if p.read {
 		return nil
 	}
-	projectID, err := p.projectID()
+	areaID, err := p.areaID()
 	if err != nil {
 		return err
 	}
-	members, err := p.s.client.People(p.a.ctx, projectID)
+	members, err := p.s.client.People(p.a.ctx, areaID)
 	if err != nil {
 		return p.s.fail(err)
 	}
@@ -831,7 +831,7 @@ func renderTodo(w io.Writer, todo api.Todo) {
 	if todo.Group != nil {
 		fmt.Fprintf(w, "Group: %s (%s)\n", todo.Group.Title, todo.Group.ID)
 	}
-	fmt.Fprintf(w, "Tool: %s (%s)\nProject: %s (%s)\n", todo.Tool.Title, todo.ToolID, todo.Project.Name, todo.ProjectID)
+	fmt.Fprintf(w, "Tool: %s (%s)\nArea: %s (%s)\n", todo.Tool.Title, todo.ToolID, todo.Area.Name, todo.AreaID)
 	if todo.ListArchived {
 		fmt.Fprintln(w, "Archived: its list lies in the archive of its tool")
 	}
@@ -900,7 +900,7 @@ func renderMyTodos(w io.Writer, todos []api.AssignedTodo) {
 		return
 	}
 	for _, todo := range todos {
-		details := []string{todo.Project.Name + " / " + todo.List.Title}
+		details := []string{todo.Area.Name + " / " + todo.List.Title}
 		if todo.DueOn != nil {
 			due := "due " + *todo.DueOn
 			if todo.IsOverdue {

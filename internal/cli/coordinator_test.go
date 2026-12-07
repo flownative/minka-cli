@@ -93,7 +93,7 @@ func TestASessionIsNamedAsMinkaTakesAName(t *testing.T) {
 	}
 }
 
-// A client of the project is not shown a coordinator: the board leaves the
+// A client of the area is not shown a coordinator: the board leaves the
 // field out, show says so and hands over null with a notice, and boards show
 // names none.
 func TestAClientIsNotShownTheCoordinator(t *testing.T) {

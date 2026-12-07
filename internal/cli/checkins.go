@@ -27,15 +27,15 @@ const (
 	apiCodeAnswersBeforeUnknown    = "answersBeforeUnknown"
 )
 
-const checkinsToolNotFoundHint = "There is no such Check-ins tool, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. The tools of a project: minka checkins tools <projectId>"
+const checkinsToolNotFoundHint = "There is no such Check-ins tool, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. The tools of an area: minka checkins tools <areaId>"
 
-const questionNotFoundHint = "There is no such question, it is in the trash, its tool or project is in the trash, or it belongs to a project you are not a member of. The questions of a tool: minka checkins list <toolId>"
+const questionNotFoundHint = "There is no such question, it is in the trash, its tool or area is in the trash, or it belongs to an area you are not a member of. The questions of a tool: minka checkins list <toolId>"
 
-const answerNotFoundHint = "There is no such answer, it or its question is in the trash, or it belongs to a project you are not a member of. The answers to a question: minka checkins answers list <questionId>"
+const answerNotFoundHint = "There is no such answer, it or its question is in the trash, or it belongs to an area you are not a member of. The answers to a question: minka checkins answers list <questionId>"
 
 const answerWriterHint = "There is no such answer, it or its question is in the trash, or somebody else wrote it: only its writer can change an answer, and an answer of somebody else is answered as if it were not there."
 
-const askedPeopleHint = "Only members of the project who may see the question can be asked, and a question set up here is shown to no client: a client of the project, or an agent working for one, is refused like a stranger. The members are listed by: minka people list <projectId>"
+const askedPeopleHint = "Only members of the area who may see the question can be asked, and a question set up here is shown to no client: a client of the area, or an agent working for one, is refused like a stranger. The members are listed by: minka people list <areaId>"
 
 const scheduleHelp = `--rhythm is one of Minka's four words: daily (on each weekday given),
 weekly, everyOtherWeek and monthly (on the first of the weekday in a month),
@@ -66,11 +66,11 @@ func (a *app) newCheckinsCmd() *cobra.Command {
 
 func (a *app) newCheckinsToolsCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "tools <projectId>",
-		Short: "List the Check-ins tools of a project",
-		Long: `Lists the Check-ins tools of a project that are in use, in the order of the
-project page. The questions of one are read with "checkins list <toolId>".`,
-		Args: requireArgs("projectId"),
+		Use:   "tools <areaId>",
+		Short: "List the Check-ins tools of an area",
+		Long: `Lists the Check-ins tools of an area that are in use, in the order of the
+area page. The questions of one are read with "checkins list <toolId>".`,
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -187,10 +187,10 @@ zone, and asks nobody at once: the first reminders follow the schedule.
 
 --ask names a person to be asked and can be given more than once.
 ` + personHelp + ` A name or an e-mail address is looked up among the members
-of the project the tool stands in. Only members of the project who may see the
+of the area the tool stands in. Only members of the area who may see the
 question can be asked. A question set up here is shown to no client, so naming
-a client of the project, or an agent working for one, is refused with
-personNotAProjectMember and nothing is written.`,
+a client of the area, or an agent working for one, is refused with
+personNotAnAreaMember and nothing is written.`,
 		Example: `  minka checkins create --tool 0199... --title "What did you do today?" --rhythm daily --weekday mon,tue,wed,thu,fri --time 17:00 --ask me --ask anke@example.com
   minka checkins create --tool 0199... --title "What are you working on?" --rhythm weekly --weekday mon --time 09:00 --ask me`,
 		Args: requireArgs(),
@@ -212,7 +212,7 @@ personNotAProjectMember and nothing is written.`,
 				if err != nil {
 					return "", toolRefusal(s, err, checkinsToolNotFoundHint)
 				}
-				return tool.Value.ProjectID, nil
+				return tool.Value.AreaID, nil
 			}, asked)
 			if err != nil {
 				return err
@@ -265,7 +265,7 @@ somebody else being named: a question asks at least one person.
 
 An edit without --ask leaves the people asked as they are. --ask takes off
 only whom Minka shows as asked and who is not named again; whoever it does not
-show stays asked, a member who left the project and a client the question is
+show stays asked, a member who left the area and a client the question is
 not shown to. So the people read from minka checkins show and named back take
 nobody off.`,
 		Example: `  minka checkins edit 0199... --title "What did you get done today?"
@@ -301,12 +301,12 @@ nobody off.`,
 			}
 			var askedIDs []string
 			if len(asked) > 0 {
-				people := newProjectPeople(a, s, func() (string, error) {
+				people := newAreaPeople(a, s, func() (string, error) {
 					question, err := s.client.CheckinQuestion(a.ctx, args[0])
 					if err != nil {
 						return "", questionRefusal(s, err)
 					}
-					return question.Value.ProjectID, nil
+					return question.Value.AreaID, nil
 				})
 				if askedIDs, err = people.resolve(asked); err != nil {
 					return err
@@ -382,11 +382,11 @@ func (a *app) newCheckinsRemindersCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "reminders",
 		Short: "List the check-ins you were asked and have not answered yet",
-		Long: `Lists the questions you were asked across all projects and have not answered
+		Long: `Lists the questions you were asked across all areas and have not answered
 yet, the one asked last first. Per question only the latest day it asked you
 for counts, and it stays open until an answer of yours belongs to that day or
 a later one. A paused question, one in the trash, one that no longer asks you
-and one of an archived project are not among them.
+and one of an archived area are not among them.
 
 Answer one for the day it asked for with:
   minka checkins answers create <questionId> - --asked-for <askedFor>
@@ -421,7 +421,7 @@ that long, a notice says there may be more.`,
 						return
 					}
 					for _, reminder := range reminders.Value {
-						fmt.Fprintf(w, "- %s  %s (%s, asked for %s)\n", reminder.Question.ID, reminder.Question.Title, reminder.Project.Name, reminder.AskedFor)
+						fmt.Fprintf(w, "- %s  %s (%s, asked for %s)\n", reminder.Question.ID, reminder.Question.Title, reminder.Area.Name, reminder.AskedFor)
 					}
 				},
 			})
@@ -450,7 +450,7 @@ written last first, as a bare array. --person narrows them to the answers of
 one person, --on to those for one day, YYYY-MM-DD.
 
 ` + personHelp + ` A person given by name, address or as me is
-looked up among the members of the project, for which the command reads the
+looked up among the members of the area, for which the command reads the
 question first.
 
 Minka marks the end of the list by nothing but a page shorter than asked for.
@@ -475,12 +475,12 @@ next one starts: --before <the last answerId>.`,
 			}
 			query := api.CheckinAnswersQuery{On: on, Before: before, Limit: limit}
 			if person != "" {
-				people := newProjectPeople(a, s, func() (string, error) {
+				people := newAreaPeople(a, s, func() (string, error) {
 					question, err := s.client.CheckinQuestion(a.ctx, args[0])
 					if err != nil {
 						return "", questionRefusal(s, err)
 					}
-					return question.Value.ProjectID, nil
+					return question.Value.AreaID, nil
 				})
 				ids, err := people.resolve([]string{person})
 				if err != nil {
@@ -568,7 +568,7 @@ func (a *app) newCheckinAnswersCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create <questionId> <text|->",
 		Short: "Answer a question",
-		Long: `Answers a question as the account of the token. Anybody in the project may
+		Long: `Answers a question as the account of the token. Anybody in the area may
 answer, as often as they like, the same day as well.
 
 --asked-for names the day of a reminder, YYYY-MM-DD, as askedFor of "checkins
@@ -669,8 +669,8 @@ command reads the answer first to know.`,
 					return &Error{Code: CodeNotFound, Message: "answer " + args[0] + " was written by " + current.Value.Author.Name + ", not by you", Hint: answerWriterHint}
 				}
 			}
-			// An answer lies in no archive of its own; only its project closes it.
-			dropped, err := a.guardOverFiles(s, current.Value.ProjectID, closedIf(false), firstNonEmpty(current.Value.BodySource, current.Value.Body), body, dropAttachments,
+			// An answer lies in no archive of its own; only its area closes it.
+			dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(false), firstNonEmpty(current.Value.BodySource, current.Value.Body), body, dropAttachments,
 				"the answer has %s, and the new text would drop them",
 				"Change bodySource from checkins answers show --json and send it back with --format html, or give --drop-attachments.")
 			if err != nil {
@@ -764,10 +764,10 @@ func questionRefusal(s *session, err error) *Error {
 	switch {
 	case e.Code == CodeNotFound:
 		e.Hint = questionNotFoundHint
-	case e.APICode == apiCodePersonNotAProjectMember:
+	case e.APICode == apiCodePersonNotAnAreaMember:
 		e.Hint = askedPeopleHint
 	case e.APICode == apiCodeQuestionNobodyAsked:
-		e.Hint = "A question asks at least one member of the project: name one with --ask."
+		e.Hint = "A question asks at least one member of the area: name one with --ask."
 	case e.APICode == apiCodeQuestionWeekdaysMissing:
 		e.Hint = "Give --weekday: a number from 1 (Monday) to 7 or a name such as mon."
 	case e.APICode == apiCodeQuestionTimeInvalid:
@@ -900,7 +900,7 @@ func fortnightNotice(schedule api.CheckinSchedule) string {
 
 func renderQuestion(w io.Writer, question api.CheckinQuestion) {
 	fmt.Fprintf(w, "# %s\n", question.Title)
-	fmt.Fprintf(w, "Question: %s\nTool: %s (%s)\nProject: %s (%s)\n", question.ID, question.Tool.Title, question.ToolID, question.Project.Name, question.ProjectID)
+	fmt.Fprintf(w, "Question: %s\nTool: %s (%s)\nArea: %s (%s)\n", question.ID, question.Tool.Title, question.ToolID, question.Area.Name, question.AreaID)
 	fmt.Fprintf(w, "Asked: %s\nStarted: %s\n", describeSchedule(question.Schedule), question.Schedule.StartsOn)
 	if question.Paused {
 		fmt.Fprintln(w, "Paused: yes")

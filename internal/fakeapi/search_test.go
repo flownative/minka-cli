@@ -14,16 +14,16 @@ func searchPath(values url.Values) string {
 	return "/api/v1/search?" + values.Encode()
 }
 
-// A search is refused in the order Minka refuses it: the kinds, the project,
+// A search is refused in the order Minka refuses it: the kinds, the area,
 // the tool and folder, then the term, then the offset. Every scope that
 // cannot be searched is the plain 404, whatever is wrong with it.
 func TestASearchIsRefusedInTheOrderMinkaRefuses(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	trashedFolder := &Folder{ID: newID(), Title: "Thrown away", EntryState: EntryState{Trashed: true}}
 	inside := &Folder{ID: newID(), Title: "Inside", ParentID: trashedFolder.ID}
 	f.Files.Folders = append(f.Files.Folders, trashedFolder, inside)
-	otherTool := &FilesTool{ID: newID(), ProjectID: f.Project.ID, Title: "More documents"}
+	otherTool := &FilesTool{ID: newID(), AreaID: f.Area.ID, Title: "More documents"}
 	otherFolder := &Folder{ID: newID(), Title: "Elsewhere"}
 	otherTool.Folders = []*Folder{otherFolder}
 	s.FilesTools = append(s.FilesTools, otherTool)
@@ -34,22 +34,22 @@ func TestASearchIsRefusedInTheOrderMinkaRefuses(t *testing.T) {
 		values url.Values
 		want   string
 	}{
-		{"an unknown kind, before a project that is none", f.Token, url.Values{"kinds": {"cards"}, "projectId": {"nope"}}, "422 searchKindsUnknown"},
+		{"an unknown kind, before an area that is none", f.Token, url.Values{"kinds": {"cards"}, "areaId": {"nope"}}, "422 searchKindsUnknown"},
 		{"an empty kind between commas", f.Token, url.Values{"kinds": {"chat,"}, "q": {"tent"}}, "422 searchKindsUnknown"},
 		{"all is no kind", f.Token, url.Values{"kinds": {"all"}, "q": {"tent"}}, "422 searchKindsUnknown"},
 		{"a kind in capitals", f.Token, url.Values{"kinds": {"Board"}, "q": {"tent"}}, "422 searchKindsUnknown"},
 		{"blank kinds are every kind", f.Token, url.Values{"kinds": {"  "}, "q": {"tent"}}, "200"},
 		{"kinds trimmed and repeated", f.Token, url.Values{"kinds": {" chat , chat,files"}, "q": {"tent"}}, "200"},
-		{"a project that is no ID, before the tool", f.Token, url.Values{"projectId": {"nope"}, "toolId": {"files"}}, "404"},
-		{"a project of somebody else", f.Token, url.Values{"projectId": {f.OtherProject.ID}, "q": {"tent"}}, "404"},
-		{"a project in capitals", f.Token, url.Values{"projectId": {strings.ToUpper(f.Project.ID)}, "q": {"tent"}}, "200"},
+		{"an area that is no ID, before the tool", f.Token, url.Values{"areaId": {"nope"}, "toolId": {"files"}}, "404"},
+		{"an area of somebody else", f.Token, url.Values{"areaId": {f.OtherArea.ID}, "q": {"tent"}}, "404"},
+		{"an area in capitals", f.Token, url.Values{"areaId": {strings.ToUpper(f.Area.ID)}, "q": {"tent"}}, "200"},
 		{"no scope and no term", f.Token, url.Values{"offset": {"x"}}, "422 searchTermMissing"},
 		{"no scope", f.Token, url.Values{"q": {"tent"}}, "200"},
 		{"a tool that is no ID, before the term", f.Token, url.Values{"toolId": {"files"}}, "404"},
 		{"a folder that is no ID", f.Token, url.Values{"folderId": {"plans"}, "q": {"tent"}}, "404"},
 		{"a Posts tool", f.Token, url.Values{"toolId": {f.Posts.ID}, "q": {"tent"}}, "404"},
 		{"a tool of somebody else", f.Token, url.Values{"toolId": {f.OtherFiles.ID}, "q": {"tent"}}, "404"},
-		{"a tool read by somebody outside the project", f.StrangerToken, url.Values{"toolId": {f.Files.ID}, "q": {"tent"}}, "404"},
+		{"a tool read by somebody outside the area", f.StrangerToken, url.Values{"toolId": {f.Files.ID}, "q": {"tent"}}, "404"},
 		{"a document is no folder", f.Token, url.Values{"folderId": {f.DocumentInFolder.ID}, "q": {"tent"}}, "404"},
 		{"a folder that is not there", f.Token, url.Values{"folderId": {newID()}, "q": {"tent"}}, "404"},
 		{"a folder in the trash", f.Token, url.Values{"folderId": {trashedFolder.ID}, "q": {"tent"}}, "404"},
@@ -84,7 +84,7 @@ func TestASearchIsRefusedInTheOrderMinkaRefuses(t *testing.T) {
 // document there. A match before the first heading, or in the title alone,
 // names no section.
 func TestADocumentHitNamesTheSectionOfItsMatch(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Document.Body = "<p>The stage goes up on Friday.</p><h2>Setup</h2><p>Eight people.</p><h2>Setup</h2><p>The tent comes on Saturday.</p>"
 
 	_, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"toolId": {f.Files.ID}, "q": {"TENT"}}), "")
@@ -99,7 +99,7 @@ func TestADocumentHitNamesTheSectionOfItsMatch(t *testing.T) {
 	if excerpt := hit["excerpt"].(string); !strings.HasPrefix(excerpt, "The tent comes on Saturday.") || strings.Contains(excerpt, "<") {
 		t.Errorf("excerpt %q", hit["excerpt"])
 	}
-	if hit["kind"] != "document" || hit["project"] != f.Project.Name || hit["toolId"] != f.Files.ID || hit["projectId"] != f.Project.ID {
+	if hit["kind"] != "document" || hit["area"] != f.Area.Name || hit["toolId"] != f.Files.ID || hit["areaId"] != f.Area.ID {
 		t.Errorf("hit %v", hit)
 	}
 
@@ -116,7 +116,7 @@ func TestADocumentHitNamesTheSectionOfItsMatch(t *testing.T) {
 // included, and nothing beside it; a draft and what lies in the trash are found nowhere, an upload by the name of
 // its file as well.
 func TestASearchFindsWhatStandsInItsScope(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	below := &Folder{ID: newID(), Title: "Below", ParentID: f.Folder.ID}
 	f.Files.Folders = append(f.Files.Folders, below)
 	deep := &Document{ID: newID(), Title: "Tent pegs", FolderID: below.ID, UpdatedAt: time.Now()}
@@ -155,17 +155,17 @@ func TestASearchFindsWhatStandsInItsScope(t *testing.T) {
 		t.Errorf("hit %v", hit)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	_, answer = answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"toolId": {f.Files.ID}, "q": {"tent"}}), "")
 	if ids := hitIDs(answer); len(ids) != 0 {
-		t.Errorf("an archived project has hits: %v", ids)
+		t.Errorf("an archived area has hits: %v", ids)
 	}
 }
 
 // A page holds 25 hits, and next is the offset of the page after it, as a
 // string, and null on the last.
 func TestASearchIsPagedByTwentyFive(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for i := range 30 {
 		f.Files.Documents = append(f.Files.Documents, &Document{ID: newID(), Title: fmt.Sprintf("Lamp %02d", i), UpdatedAt: time.Unix(int64(i), 0)})
 	}
@@ -187,7 +187,7 @@ func TestASearchIsPagedByTwentyFive(t *testing.T) {
 // Hits of the same moment stand in the order of their identifiers, as Minka
 // settles a tie.
 func TestATieIsSettledByTheIdentifier(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	moment := time.Unix(100, 0)
 	f.Files.Documents = append(f.Files.Documents,
 		&Document{ID: "0192f3a4-5b6c-4d7e-8f90-00000000000b", Title: "Lantern", UpdatedAt: moment},

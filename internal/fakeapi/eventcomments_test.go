@@ -20,7 +20,7 @@ func everyCommentAddress(item, commentID string) []struct{ method, path, body st
 }
 
 func TestACommentOnAnEventIsWrittenReadAndCounted(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	event := "/api/v1/events/" + f.OnceEvent.ID
 
 	got, written := answerTo(t, s, f.Token, http.MethodPost, event+"/comments", `{"body":"<p>Who helps?</p>"}`)
@@ -43,10 +43,10 @@ func TestACommentOnAnEventIsWrittenReadAndCounted(t *testing.T) {
 }
 
 // The event is looked up after the body is read and before what the body
-// says; the comment under it before the reaction; the archive of the project
+// says; the comment under it before the reaction; the archive of the area
 // before the author.
 func TestACommentOnAnEventIsRefusedInTheOrderMinkaAsks(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	ofAnke, ofBruno := f.OnceEvent.Comments[0], f.OnceEvent.Comments[1]
 	under := "/api/v1/events/" + f.OnceEvent.ID + "/comments"
 	nowhere := "/api/v1/events/" + newID() + "/comments"
@@ -74,21 +74,21 @@ func TestACommentOnAnEventIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 	}
 }
 
-// In an archived project every write under an event is refused as the
+// In an archived area every write under an event is refused as the
 // archive, somebody else's comment included; reading stays open, and only a
 // member hears why.
-func TestAnEventOfAnArchivedProjectTakesNoWordAndSaysSo(t *testing.T) {
-	s, f := New(t)
+func TestAnEventOfAnArchivedAreaTakesNoWordAndSaysSo(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	ofAnke := f.OnceEvent.Comments[0]
 	ofAnke.Reactions = []*Reaction{{Content: "👍", PersonIDs: []string{f.Bruno.ID}}}
-	f.Project.Archived = true
+	f.Area.Archived = true
 	event := "/api/v1/events/" + f.OnceEvent.ID
 
 	for _, request := range append(everyCommentAddress(event, f.OnceEvent.Comments[1].ID),
 		struct{ method, path, body string }{http.MethodPatch, event + "/comments/" + ofAnke.ID, `{"body":"Mine now"}`},
 		struct{ method, path, body string }{http.MethodDelete, event + "/comments/" + ofAnke.ID, ``},
 	) {
-		want := "422 projectArchived"
+		want := "422 areaArchived"
 		if request.method == http.MethodGet {
 			want = "200"
 		}
@@ -107,7 +107,7 @@ func TestAnEventOfAnArchivedProjectTakesNoWordAndSaysSo(t *testing.T) {
 // An event in the trash, and one a client is not shown, is at none of the
 // addresses, with the byte-identical 404.
 func TestAnEventInTheTrashOrHiddenFromAClientHasNoComments(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	event := "/api/v1/events/" + f.OnceEvent.ID
 	for name, shown := range map[string]struct{ calendar, event bool }{
@@ -141,7 +141,7 @@ func TestAnEventInTheTrashOrHiddenFromAClientHasNoComments(t *testing.T) {
 // A calendar no longer in use is written at its own address, and so are the
 // comments under its events.
 func TestAnEventOfACalendarOutOfUseTakesComments(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	event := &CalendarEvent{ID: newID(), Title: "Old fair", FirstDay: "2025-10-20", LastDay: "2025-10-20", CreatedAt: s.now, CreatorID: f.Bruno.ID}
 	f.CalendarOutOfUse.Events = append(f.CalendarOutOfUse.Events, event)
 	if got, _ := answerTo(t, s, f.Token, http.MethodPost, "/api/v1/events/"+event.ID+"/comments", `{"body":"Still remembered"}`); got != "201" {

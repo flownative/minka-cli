@@ -56,7 +56,7 @@ How to keep the notes:
   yours, leave the back alone and say on the front what you would have
   written.
 
-The back is the team's alone. A client of the project gets exit 2
+The back is the team's alone. A client of the area gets exit 2
 (`not_found`) for the notes and the attachments of a card whose front it sees,
 with a hint that says so.
 
@@ -100,7 +100,7 @@ What the attachments are and what their commands do:
   `contentType`, `byteSize`, `uploadedAt`, `uploadedBy`, `content` (the address
   of its bytes) and `appUrl`. `cards notes show` does not list them.
 - `cards notes attachments create <cardId> <file>` does both of Minka's
-  requests: it stores the file in the card's project and puts it on the back.
+  requests: it stores the file in the card's area and puts it on the back.
   It reads the card and its back first, so a card in the archive (exit 9,
   `cardArchived`) or a back you may not see (exit 2) costs no transfer. Where
   the file was stored and putting it on the back was refused, `data` is the
@@ -109,7 +109,7 @@ What the attachments are and what their commands do:
   (`uploadNotAttachable`), something took it in the meantime, and running the
   command again stores the file anew. The reads before the transfer go in
   Minka's order: the back you may not see before the archive. `--blob` takes only an upload you stored in the
-  card's project that nothing holds yet; anything else exits 9 with
+  card's area that nothing holds yet; anything else exits 9 with
   `uploadNotAttachable`.
 - `<attachment>` is the `id`, the position in `list` or the file name. The
   name as written wins; otherwise case is ignored where that leaves one file,

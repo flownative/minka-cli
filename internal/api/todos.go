@@ -9,11 +9,11 @@ import (
 	"strconv"
 )
 
-// The To-dos tool of a project: its lists, the groups in a list and the
+// The To-dos tool of an area: its lists, the groups in a list and the
 // to-dos standing in either. A list, a group and a to-do are addressed by
 // their own identifier alone.
 
-// TodosTool is one To-dos tool of a project.
+// TodosTool is one To-dos tool of an area.
 type TodosTool struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
@@ -42,9 +42,9 @@ type TodoListItem struct {
 // only counted here.
 type TodoList struct {
 	ID                string             `json:"id"`
-	ProjectID         string             `json:"projectId"`
+	AreaID            string             `json:"areaId"`
 	ToolID            string             `json:"toolId"`
-	Project           ProjectReference   `json:"project"`
+	Area              AreaReference      `json:"area"`
 	Tool              TodosToolReference `json:"tool"`
 	Title             string             `json:"title"`
 	Description       string             `json:"description"`       // the stored HTML, empty where the list has none
@@ -105,17 +105,17 @@ type StartTodoListInput struct {
 }
 
 // TodoListTemplates are the templates in use of the organization's library,
-// in their order, and the project and the To-dos tool the library is: its
+// in their order, and the area and the To-dos tool the library is: its
 // archive is that tool's, and a new template is a list started there.
 type TodoListTemplates struct {
-	ProjectID string         `json:"projectId"`
+	AreaID    string         `json:"areaId"`
 	ToolID    string         `json:"toolId"`
 	Templates []TodoListItem `json:"templates"`
 }
 
 // StartedTodoList is a list made from a template. LeftOff names the people on
 // the template's to-dos and subtasks whom the new list does not carry, because
-// they are no members of its project.
+// they are no members of its area.
 type StartedTodoList struct {
 	TodoList
 	LeftOff []PersonReference `json:"leftOff"`
@@ -150,10 +150,10 @@ type MoveTodoGroupInput struct {
 	NextGroupID     string `json:"nextGroupId,omitempty"`
 }
 
-// TodosTools lists the To-dos tools of a project that are in use, in the
-// order of the project page.
-func (c *Client) TodosTools(ctx context.Context, projectID string) (Result[[]TodosTool], error) {
-	return request[[]TodosTool](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/todos", nil)
+// TodosTools lists the To-dos tools of an area that are in use, in the
+// order of the area page.
+func (c *Client) TodosTools(ctx context.Context, areaID string) (Result[[]TodosTool], error) {
+	return request[[]TodosTool](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/todos", nil)
 }
 
 // TodosTool reads a To-dos tool by its identifier alone.
@@ -257,11 +257,11 @@ type TodoGroupReference struct {
 // Todo is one to-do with everything said under it.
 type Todo struct {
 	ID              string               `json:"id"`
-	ProjectID       string               `json:"projectId"`
+	AreaID          string               `json:"areaId"`
 	ToolID          string               `json:"toolId"`
 	ListID          string               `json:"listId"`
 	GroupID         *string              `json:"groupId"` // nil for a to-do standing in its list directly
-	Project         ProjectReference     `json:"project"`
+	Area            AreaReference        `json:"area"`
 	Tool            TodosToolReference   `json:"tool"`
 	List            TodoListReference    `json:"list"`
 	Group           *TodoGroupReference  `json:"group"`
@@ -290,7 +290,7 @@ type Todo struct {
 }
 
 // TodoSubtask is one line of work under a to-do. Assignee is nil for nobody,
-// and for somebody who has left the project.
+// and for somebody who has left the area.
 type TodoSubtask struct {
 	ID        string           `json:"id"`
 	Title     string           `json:"title"`
@@ -313,7 +313,7 @@ type CompletedTodos struct {
 type AssignedTodo struct {
 	ID           string             `json:"id"`
 	Title        string             `json:"title"`
-	Project      ProjectReference   `json:"project"`
+	Area         AreaReference      `json:"area"`
 	Tool         TodosToolReference `json:"tool"`
 	List         TodoListReference  `json:"list"`
 	DueOn        *string            `json:"dueOn"`
@@ -475,7 +475,7 @@ func (c *Client) MoveTodo(ctx context.Context, todoID string, input MoveTodoInpu
 	return request[Todo](ctx, c, http.MethodPost, todoPath(todoID)+"/moves", input)
 }
 
-// DeleteTodo puts a to-do into the trash of its project.
+// DeleteTodo puts a to-do into the trash of its area.
 func (c *Client) DeleteTodo(ctx context.Context, todoID string) error {
 	_, err := request[struct{}](ctx, c, http.MethodDelete, todoPath(todoID), nil)
 	return err
@@ -501,7 +501,7 @@ const MyTodosPageMax = 100
 var ErrMyTodosPageOutOfBounds = errors.New("a page of one's own to-dos holds 1 to 100 to-dos")
 
 // MyTodos reads one page of the open to-dos of the person of the token across
-// all projects. A page after the first starts after the to-do named in after.
+// all areas. A page after the first starts after the to-do named in after.
 // The limit is always sent and always within the bounds, so the server's
 // silent cut is unreachable from here.
 func (c *Client) MyTodos(ctx context.Context, limit int, after string) (Result[[]AssignedTodo], error) {

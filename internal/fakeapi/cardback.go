@@ -45,8 +45,8 @@ func (s *Server) registerCardBackRoutes(mux *http.ServeMux) {
 }
 
 // cardOfTheBack is the card whose back the person may read and write: one on
-// its board or in its archive, of a project the person is on the team of. A
-// client of the project meets the card as missing, whatever the front shows.
+// its board or in its archive, of an area the person is on the team of. A
+// client of the area meets the card as missing, whatever the front shows.
 func (s *Server) cardOfTheBack(id string, person *Person) (board *Board, card *Card, archived bool) {
 	board, _, card, archived = s.cardToWrite(id, person)
 	if card == nil || s.isAClient(person.ID) {
@@ -96,15 +96,15 @@ func (s *Server) attachToCardBack(w http.ResponseWriter, r *http.Request, person
 		return
 	}
 	if blobID == nil || !uuidPattern.MatchString(strings.ToLower(*blobID)) {
-		unprocessable(w, "uploadMissing", `Putting a file on the back of a card needs the field "upload", the id of an upload into the card's project.`)
+		unprocessable(w, "uploadMissing", `Putting a file on the back of a card needs the field "upload", the id of an upload into the card's area.`)
 		return
 	}
 	if s.refusedAsAClosedCard(w, board, archived) {
 		return
 	}
-	upload := s.storedFileOf(board.ProjectID, strings.ToLower(*blobID))
+	upload := s.storedFileOf(board.AreaID, strings.ToLower(*blobID))
 	if upload == nil || upload.UploaderID != person.ID || s.fileIsInUse(upload) {
-		unprocessable(w, "uploadNotAttachable", "The upload has to be one you stored in the project of this card, and nothing else may hold it yet.")
+		unprocessable(w, "uploadNotAttachable", "The upload has to be one you stored in the area of this card, and nothing else may hold it yet.")
 		return
 	}
 

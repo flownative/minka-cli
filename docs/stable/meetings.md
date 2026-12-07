@@ -51,7 +51,7 @@ to a day that exists before any request: exit 1 (`usage`).
 ## What a read hands over
 
 `data` of every command but `agenda remove` is the meeting as Minka answers
-it, unchanged: `eventId`, `projectId`, `toolId` (the calendar), `title` (the
+it, unchanged: `eventId`, `areaId`, `toolId` (the calendar), `title` (the
 event's), `day`, `cancelled`, `closed`, `closedAt`, `closedBy`, `mayClose`,
 `items` and `appUrl`. An event without an agenda has `items: []`, is open and
 has `mayClose: false`.
@@ -60,7 +60,7 @@ An item carries `id` — its own, not the decision's — `number`, `current`,
 `decision` as `{id, title, status, archived, appUrl, shortId}`, `outcome` and
 the flags `mayMove`, `mayTakeOff` and `mayRecordOutcome`. `number` counts the
 items **the reader is shown** from 1 without a gap, and `current` marks the
-first of them without an outcome. A client of the project is shown only the
+first of them without an outcome. A client of the area is shown only the
 decisions shown to them. `outcome` is null until recorded, else `{outcome,
 status, withChanges, votes, votesFor, votesAgainst, abstentions, recordedBy,
 recordedAt}`: the word, the status it put the decision in, and the votes
@@ -69,7 +69,7 @@ counted in this meeting, whatever the decision says since.
 The flags are Minka's answer to what the reader may do, and the text view and
 the breadcrumbs take it from them and from nothing else: a closed meeting
 moves and takes off nothing and records only a correction; the item of an
-archived decision can only be taken off; an archived project and a cancelled
+archived decision can only be taken off; an archived area and a cancelled
 day allow nothing.
 
 The text view shows the state (open, closed with who and when, cancelled),
@@ -99,7 +99,7 @@ IDs only, so a short identifier is looked up first, as the `decisions`
 commands do; a name that is neither is exit 1 before any request.
 
 A decision qualifies where it belongs to any Decisions tool of the event's
-project and is still to be taken: a status of role `proposed` or `deferred`,
+area and is still to be taken: a status of role `proposed` or `deferred`,
 or one the team added. It stands on one agenda once and may stand on several
 meetings. Putting it on changes nothing on the decision.
 
@@ -167,11 +167,11 @@ meeting. It **cannot be undone**. `--audience` is required
 everybody: closing tells people, and nobody is told by a flag left out.
 `--notify` names the people for `chosen`, as for a decision: IDs go out as
 given, a name or an address is looked up among the members of the event's
-project, for which the meeting is read. Which people go with which audience
+area, for which the meeting is read. Which people go with which audience
 is left to Minka. The summary names the audience sent and nobody by name,
 since Minka's answer does not say whom it told.
 
-Everybody is the humans of the project: no agent hears of a closed meeting
+Everybody is the humans of the area: no agent hears of a closed meeting
 unless it is chosen. Whoever sees the event and may change every item on the
 agenda, hidden ones too, may close it; an empty agenda is closed by nobody. `mayClose` says so
 beforehand. Minka answers both with the 404 of an event that is not there,
@@ -194,7 +194,7 @@ before it passed; a read asks only the first three:
    the trash, and for an identifier that is none.
 2. A series without a readable `day`: 422 `meetingDayMissing`.
 3. A day the schedule does not give and that is not cancelled: 404.
-4. An archived project: 422 `projectArchived`.
+4. An archived area: 422 `areaArchived`.
 5. A cancelled day: 404.
 6. The item named, for a move, an outcome and a removal: 404 for an
    identifier that is none, an item the reader is not shown, and one they may
@@ -209,7 +209,7 @@ So a closed meeting is told before anything of the body is read. After that:
 - **Putting on:** 400 for `decisionIds` that is missing, null or no list of
   strings; `decisionsMissing` for an empty list; `decisionUnknown` for an
   identifier that is none. Then every decision in turn: `decisionUnknown` for
-  one that is unknown, in the trash or the archive, of another project or
+  one that is unknown, in the trash or the archive, of another area or
   hidden, else `decisionNotForAMeetingAgenda` for one that is not open. Only
   then `decisionAlreadyOnMeetingAgenda`, also for an ID named twice.
 - **Moving:** for `previousItemId` and then for `nextItemId`, each judged
@@ -225,9 +225,9 @@ So a closed meeting is told before anything of the body is read. After that:
   `decisionVoteCountMalformed`); last `meetingOutcomeHasNoStatus`.
 - **Closing:** 400 for an `audience` that is no string,
   `meetingAudienceUnknown`; 400 for `notifyIds` that is no list of strings;
-  `personNotAProjectMember` for an identifier that is none; `notifyIdsMissing`;
+  `personNotAnAreaMember` for an identifier that is none; `notifyIdsMissing`;
   `notifyIdsWithoutChosenAudience`; then 404 for an empty agenda and for items
-  the writer may not change; last `personNotAProjectMember` and
+  the writer may not change; last `personNotAnAreaMember` and
   `personCannotSeeIt` for the people chosen, which leave the meeting open.
 
 | Answer | Command | Exit |
@@ -235,7 +235,7 @@ So a closed meeting is told before anything of the body is read. After that:
 | 404 | every command, for an event or a day that is not there; every write to a cancelled day; `move`, `remove` and `outcome` for an item that is gone or not to be changed; `close` for an empty agenda and for items the writer may not change, which the hint says | 2 |
 | 404 page | every command against a Minka without meetings | 2 |
 | 422 `meetingDayMissing` | every command on a series without `--day`; the hint names `occurrences[].day` of `events list` | 9 |
-| 422 `projectArchived` | every write | 9 |
+| 422 `areaArchived` | every write | 9 |
 | 422 `meetingClosed` | `agenda add`, `move`, `remove`, `close`, and `outcome` on an item without one | 9 |
 | 422 `decisionUnknown`, `decisionNotForAMeetingAgenda`, `decisionAlreadyOnMeetingAgenda` | `agenda add`; none is put on | 9 |
 | 422 `decisionsMissing` | unreachable: `agenda add` needs a decision | 9 |
@@ -244,4 +244,4 @@ So a closed meeting is told before anything of the body is read. After that:
 | 422 `decisionTitleTooLong`, `decisionTitleHasControlCharacters`, `decisionVotesTooLong`, `decisionVotesHasControlCharacters` | `outcome` with a sentence or a note Minka does not keep | 9 |
 | 422 `meetingOutcomeHasNoStatus` | `outcome` where the decision's tool has no status of the role | 9 |
 | 422 `meetingAudienceUnknown` | unreachable: `close` checks the word | 9 |
-| 422 `notifyIdsMissing`, `notifyIdsWithoutChosenAudience`, `personNotAProjectMember`, `personCannotSeeIt` | `close`; the meeting stays open | 9 |
+| 422 `notifyIdsMissing`, `notifyIdsWithoutChosenAudience`, `personNotAnAreaMember`, `personCannotSeeIt` | `close`; the meeting stays open | 9 |

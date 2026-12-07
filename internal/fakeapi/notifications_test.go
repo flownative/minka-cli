@@ -29,7 +29,7 @@ func getNotifications(t *testing.T, server *Server, token, query string) (int, m
 // The list answers in Minka's shape, with no envelope: the lines under
 // notifications and the position beside them.
 func TestTheListAnswersNotificationsAndACursor(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	line := server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "card.moved", Summary: "moved"})
 
 	status, body := getNotifications(t, server, fixture.Token, "after=0&wait=0")
@@ -42,7 +42,7 @@ func TestTheListAnswersNotificationsAndACursor(t *testing.T) {
 // Only a request that waits is a sign of life of a board its person
 // coordinates; one that asks with a wait of 0 is not.
 func TestOnlyAWaitOfMoreThanNothingKeepsTheBoard(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	began := server.Now()
 	fixture.Board.Coordinators = map[string]*Coordinator{fixture.Bruno.ID: {Session: "planning", Since: began, LastSeenAt: began}}
 	server.WaitsOut = func(time.Duration) <-chan time.Time {
@@ -69,7 +69,7 @@ func TestOnlyAWaitOfMoreThanNothingKeepsTheBoard(t *testing.T) {
 
 // A wait or a limit out of bounds is refused by its own name.
 func TestAWaitOrALimitOutOfBoundsIsRefused(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	for query, code := range map[string]string{
 		"after=0&wait=301":  "notificationsWaitInvalid",
 		"after=0&wait=-1":   "notificationsWaitInvalid",
@@ -105,7 +105,7 @@ func claim(t *testing.T, server *Server, token, boardID, session string) (int, m
 // A claim answers the coordinator bare. A renewal keeps since; another session
 // of the same person takes over with since anew.
 func TestATakeoverStartsSinceAnewAndARenewalKeepsIt(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	began := server.Now()
 	if status, body := claim(t, server, fixture.Token, fixture.Board.ID, "planning"); status != http.StatusOK || body["session"] != "planning" || body["coordinator"] != nil {
 		t.Fatalf("%d %v", status, body)
@@ -124,10 +124,10 @@ func TestATakeoverStartsSinceAnewAndARenewalKeepsIt(t *testing.T) {
 	}
 }
 
-// A client of the project is told there is no such board, and a session the
+// A client of the area is told there is no such board, and a session the
 // board cannot keep is refused by its own name.
 func TestAClaimRefusesAClientAndASessionTheBoardCannotKeep(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	server.Tokens["minka_pat_client"] = fixture.Client.ID
 	if status, _ := claim(t, server, "minka_pat_client", fixture.Board.ID, "planning"); status != http.StatusNotFound {
 		t.Fatalf("a client got %d", status)
@@ -141,7 +141,7 @@ func TestAClaimRefusesAClientAndASessionTheBoardCannotKeep(t *testing.T) {
 // A position is any whole number up to where the bell stands, written without
 // a sign or a leading zero; an empty one is none. An empty wait is refused.
 func TestAPositionIsAWholeNumberUpToWhereTheBellStands(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "card.moved"})
 	server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "card.moved"})
 
@@ -166,7 +166,7 @@ func TestAPositionIsAWholeNumberUpToWhereTheBellStands(t *testing.T) {
 // A wait longer than the server holds a request is held for as long as it
 // holds one, and answered empty then.
 func TestALongWaitIsHeldAsLongAsTheServerHoldsOne(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	var held []time.Duration
 	server.WaitsOut = func(d time.Duration) <-chan time.Time {
 		held = append(held, d)
@@ -187,7 +187,7 @@ func TestALongWaitIsHeldAsLongAsTheServerHoldsOne(t *testing.T) {
 // A wait is a sign of life before its position is read: without one, and with
 // one the list refuses, as well.
 func TestAWaitIsASignOfLifeWhateverItsPosition(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	began := server.Now()
 	fixture.Board.Coordinators = map[string]*Coordinator{fixture.Bruno.ID: {Session: "planning", Since: began, LastSeenAt: began}}
 	for i, query := range []string{"wait=5", "after=99&wait=5"} {
@@ -199,22 +199,22 @@ func TestAWaitIsASignOfLifeWhateverItsPosition(t *testing.T) {
 	}
 }
 
-// In an archived project a claim is refused as a write into it; a release
+// In an archived area a claim is refused as a write into it; a release
 // still goes through. A session may hold blanks, and no control or format
 // character.
-func TestAClaimInAnArchivedProjectAndTheNamesOfASession(t *testing.T) {
-	server, fixture := New(t)
-	fixture.Project.Archived = true
+func TestAClaimInAnArchivedAreaAndTheNamesOfASession(t *testing.T) {
+	server, fixture := newSpeakingArea(t)
+	fixture.Area.Archived = true
 	status, body := claim(t, server, fixture.Token, fixture.Board.ID, "planning")
-	if refusal, _ := body["error"].(map[string]any); status != http.StatusUnprocessableEntity || refusal["code"] != "projectArchived" {
+	if refusal, _ := body["error"].(map[string]any); status != http.StatusUnprocessableEntity || refusal["code"] != "areaArchived" {
 		t.Fatalf("%d %v", status, body)
 	}
 	fixture.Board.Coordinators = map[string]*Coordinator{fixture.Bruno.ID: {Session: "planning", Since: server.Now(), LastSeenAt: server.Now()}}
 	if status, _, _ := bell(t, server, fixture.Token, http.MethodDelete, "boards/"+fixture.Board.ID+"/coordinator"); status != http.StatusNoContent || fixture.Board.Coordinators[fixture.Bruno.ID] != nil {
-		t.Fatalf("release in an archived project: %d", status)
+		t.Fatalf("release in an archived area: %d", status)
 	}
 
-	fixture.Project.Archived = false
+	fixture.Area.Archived = false
 	if status, _ := claim(t, server, fixture.Token, fixture.Board.ID, "Planung Robert"); status != http.StatusOK {
 		t.Fatalf("a session with a blank: %d", status)
 	}
@@ -227,7 +227,7 @@ func TestAClaimInAnArchivedProjectAndTheNamesOfASession(t *testing.T) {
 // is never refused for somebody else's, a board names the reader's own entry
 // alone, and a release removes nothing but the own one.
 func TestEveryPersonCoordinatesABoardWithAnEntryOfTheirOwn(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	if status, body := claim(t, server, fixture.AgentToken, fixture.Board.ID, "agent"); status != http.StatusOK || body["session"] != "agent" {
 		t.Fatalf("the agent: %d %v", status, body)
 	}
@@ -270,7 +270,7 @@ func TestEveryPersonCoordinatesABoardWithAnEntryOfTheirOwn(t *testing.T) {
 
 // A wait renews the person's own entries and nobody else's.
 func TestAWaitRenewsOnlyTheOwnEntries(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	began := server.Now()
 	fixture.Board.Coordinators = map[string]*Coordinator{
 		fixture.Bruno.ID: {Session: "planning", Since: began, LastSeenAt: began},
@@ -287,7 +287,7 @@ func TestAWaitRenewsOnlyTheOwnEntries(t *testing.T) {
 // ID taken in any case; an ID that matches nothing, malformed or not, leaves
 // none and is no refusal.
 func TestMyCardsNarrowToABoardAndAColumn(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	count := func(query string) int {
 		t.Helper()
 		status, raw, _ := bell(t, server, fixture.Token, http.MethodGet, "me/cards"+query)

@@ -31,7 +31,7 @@ func aPictureWithAWideSide(t *testing.T) []byte { return largePNG(t, fakeapi.Dis
 func aPictureWithATallSide(t *testing.T) []byte { return largePNG(t, 40, fakeapi.DisplayEdge+1) }
 func aSmallPicture(t *testing.T) []byte         { return largePNG(t, fakeapi.DisplayEdge, fakeapi.DisplayEdge) }
 
-// uploaded puts a file into the project of the fixture and answers with what
+// uploaded puts a file into the area of the fixture and answers with what
 // the upload said about it.
 func (e *testEnv) uploaded(content []byte, name string) map[string]any {
 	e.t.Helper()
@@ -39,7 +39,7 @@ func (e *testEnv) uploaded(content []byte, name string) map[string]any {
 	if err := os.WriteFile(path, content, 0o600); err != nil {
 		e.t.Fatal(err)
 	}
-	env, r := e.runJSON("", "uploads", "create", path, "--project", e.fixture.Project.ID)
+	env, r := e.runJSON("", "uploads", "create", path, "--area", e.fixture.Area.ID)
 	expectCode(e.t, r, ExitOK)
 	return decode(e.t, env.Data)
 }
@@ -179,7 +179,7 @@ func TestTheLongerSideDecidesWhetherAPictureHasASecondRendering(t *testing.T) {
 	}
 }
 
-// The file comes out of a project only its members see, and it is written so
+// The file comes out of an area only its members see, and it is written so
 // that it stays that way — on the way over an older file as much as on the
 // first one.
 func TestAFetchedFileIsReadableByItsOwnerAlone(t *testing.T) {
@@ -346,7 +346,7 @@ func TestANameThatIsNoNameHereIsRefused(t *testing.T) {
 	e := newTestEnv(t)
 	id := "0199f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"
 	e.server.Uploads = append(e.server.Uploads, &fakeapi.Upload{
-		ID: id, Circle: e.fixture.Project.ID, Filename: "../elsewhere.png",
+		ID: id, Circle: e.fixture.Area.ID, Filename: "../elsewhere.png",
 		ContentType: "image/png", Size: 3, Content: []byte("abc"),
 	})
 	here := t.TempDir()

@@ -496,7 +496,7 @@ func (e *testEnv) runWithJSON(at time.Time, args ...string) (envelope, result) {
 	return env, r
 }
 
-func TestTheStoreLivesBesideTheConfigurationAndNotInTheProject(t *testing.T) {
+func TestTheStoreLivesBesideTheConfigurationAndNotInTheArea(t *testing.T) {
 	e := newAgentEnv(t)
 	expectCode(t, e.run("", "work", "start", e.fixture.CardInDoing.ID, "--json"), ExitOK)
 

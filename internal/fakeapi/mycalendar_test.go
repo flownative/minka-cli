@@ -22,7 +22,7 @@ func titlesOf(t *testing.T, list any) []string {
 	return titles
 }
 
-// withDatedItems gives the project a dated to-do of Anke's, a dated card of
+// withDatedItems gives the area a dated to-do of Anke's, a dated card of
 // Anke's in Doing and a dated step of Anke's on a card of nobody's, all in
 // April 2035, and things due then that no span shows.
 func withDatedItems(f *Fixture) {
@@ -53,8 +53,8 @@ func asAnke(s *Server, f *Fixture) string {
 
 const april = "?from=2035-04-01&to=2035-04-30"
 
-func TestACalendarShowsTheDatedItemsOfItsProjectUntilTheTeamChoosesEventsOnly(t *testing.T) {
-	s, f := New(t)
+func TestACalendarShowsTheDatedItemsOfItsAreaUntilTheTeamChoosesEventsOnly(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	withDatedItems(f)
 	calendar := "/calendars/" + f.Calendar.ID
 
@@ -67,21 +67,21 @@ func TestACalendarShowsTheDatedItemsOfItsProjectUntilTheTeamChoosesEventsOnly(t 
 	}
 	items := span.body["datedItems"].([]any)
 	if titles := titlesOf(t, items); !reflect.DeepEqual(titles, []string{"Count the tents", "Review the API"}) {
-		t.Fatalf("dated items %v, want the open to-do and card of the project, whoever's, and no step", titles)
+		t.Fatalf("dated items %v, want the open to-do and card of the area, whoever's, and no step", titles)
 	}
 	expectPicked(t, "the to-do", items[0].(map[string]any), map[string]any{
-		"id": f.LooseTodo.ID, "kind": "todo", "projectId": f.Project.ID, "toolId": f.Todos.ID, "cardId": nil,
+		"id": f.LooseTodo.ID, "kind": "todo", "areaId": f.Area.ID, "toolId": f.Todos.ID, "cardId": nil,
 		"dueOn": "2035-04-14", "placeTitle": "Setting up", "appUrl": s.todoURL(f.Todos, f.LooseTodo),
 	})
 	expectPicked(t, "the card", items[1].(map[string]any), map[string]any{
 		"kind": "card", "toolId": f.Board.ID, "placeTitle": "API-3 Abnahme", "appUrl": s.cardURL(f.Board, f.CardInDoing),
 	})
-	if _, named := items[0].(map[string]any)["project"]; named {
-		t.Errorf("a dated item of a calendar names no project: %v", items[0])
+	if _, named := items[0].(map[string]any)["area"]; named {
+		t.Errorf("a dated item of a calendar names no area: %v", items[0])
 	}
 
 	chosen := callSeries(t, s, f.Token, http.MethodPatch, calendar, map[string]any{"content": "eventsOnly"})
-	if chosen.got != "200" || chosen.body["content"] != "eventsOnly" || chosen.body["projectId"] != f.Project.ID {
+	if chosen.got != "200" || chosen.body["content"] != "eventsOnly" || chosen.body["areaId"] != f.Area.ID {
 		t.Fatalf("%s %s", chosen.got, chosen.raw)
 	}
 	span = callSeries(t, s, f.Token, http.MethodGet, eventsOf(f)+april, nil)
@@ -99,14 +99,14 @@ func TestACalendarShowsTheDatedItemsOfItsProjectUntilTheTeamChoosesEventsOnly(t 
 		t.Errorf("back to both: %s", span.raw)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	if span := callSeries(t, s, f.Token, http.MethodGet, eventsOf(f)+april, nil); len(span.body["datedItems"].([]any)) != 2 {
-		t.Errorf("a span of an archived project still carries its dated items: %s", span.raw)
+		t.Errorf("a span of an archived area still carries its dated items: %s", span.raw)
 	}
 }
 
 func TestAChoiceOfWhatACalendarShowsIsRefusedInTheOrderOfTheServer(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	calendar := "/calendars/" + f.Calendar.ID
 	if answer := callSeries(t, s, f.StrangerToken, http.MethodPatch, calendar, `[]`); answer.raw != NotFoundBody {
 		t.Errorf("a stranger with a body that is wrong: %s %s", answer.got, answer.raw)
@@ -144,25 +144,25 @@ func TestAChoiceOfWhatACalendarShowsIsRefusedInTheOrderOfTheServer(t *testing.T)
 		t.Errorf("a client chooses nothing: %s", answer.raw)
 	}
 
-	f.Project.Archived = true
-	for token, want := range map[string]string{f.Token: "422 projectArchived", client: "422 projectArchived", f.StrangerToken: "404"} {
+	f.Area.Archived = true
+	for token, want := range map[string]string{f.Token: "422 areaArchived", client: "422 areaArchived", f.StrangerToken: "404"} {
 		if answer := callSeries(t, s, token, http.MethodPatch, calendar, map[string]any{"content": "eventsOnly"}); answer.got != want {
-			t.Errorf("an archived project, %s: %s, want %s", token, answer.got, want)
+			t.Errorf("an archived area, %s: %s, want %s", token, answer.got, want)
 		}
 	}
 	if answer := callSeries(t, s, f.Token, http.MethodPatch, calendar, map[string]any{"content": "everything"}); answer.got != "422 calendarContentUnknown" {
 		t.Errorf("the value before the archive: %s", answer.got)
 	}
 	if f.Calendar.EventsOnly {
-		t.Error("an archived project took the choice")
+		t.Error("an archived area took the choice")
 	}
 }
 
 func TestMyCalendarHoldsTheEventsTakenPartInAndWhatIsMineThatIsDue(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withDatedItems(f)
 	anke := asAnke(s, f)
-	f.OtherProject.MemberIDs = append(f.OtherProject.MemberIDs, f.Anke.ID)
+	f.OtherArea.MemberIDs = append(f.OtherArea.MemberIDs, f.Anke.ID)
 	f.OtherEvent.ParticipantIDs = []string{f.Anke.ID}
 	f.AllDayEvent.ParticipantIDs = []string{f.Bruno.ID}
 	f.GroupedTodo.Subtasks[0].DueOn = nil
@@ -176,10 +176,10 @@ func TestMyCalendarHoldsTheEventsTakenPartInAndWhatIsMineThatIsDue(t *testing.T)
 	}
 	events := mine.body["events"].([]any)
 	if ids := idsOf(t, events); !reflect.DeepEqual(ids, []string{f.WeeklyEvent.ID, f.OtherEvent.ID}) {
-		t.Fatalf("events %v, want those Anke takes part in across her projects, by their first occurrence", ids)
+		t.Fatalf("events %v, want those Anke takes part in across her areas, by their first occurrence", ids)
 	}
 	expectPicked(t, "the line", events[1].(map[string]any), map[string]any{
-		"toolId": f.OtherCalendar.ID, "projectId": f.OtherProject.ID, "project": map[string]any{"id": f.OtherProject.ID, "name": "Secret"},
+		"toolId": f.OtherCalendar.ID, "areaId": f.OtherArea.ID, "area": map[string]any{"id": f.OtherArea.ID, "name": "Secret"},
 	})
 
 	items := callSeries(t, s, anke, http.MethodGet, "/me/events"+april, nil).body["datedItems"].([]any)
@@ -188,7 +188,7 @@ func TestMyCalendarHoldsTheEventsTakenPartInAndWhatIsMineThatIsDue(t *testing.T)
 	}
 	expectPicked(t, "the step", items[2].(map[string]any), map[string]any{
 		"kind": "step", "toolId": f.Board.ID, "cardId": f.CardInTriage.ID, "placeTitle": "Write the CLI",
-		"appUrl": s.cardURL(f.Board, f.CardInTriage), "project": map[string]any{"id": f.Project.ID, "name": "Test-Projekt"},
+		"appUrl": s.cardURL(f.Board, f.CardInTriage), "area": map[string]any{"id": f.Area.ID, "name": "Test-Projekt"},
 	})
 	if titles := titlesOf(t, callSeries(t, s, f.Token, http.MethodGet, "/me/events"+april, nil).body["datedItems"]); len(titles) != 0 {
 		t.Errorf("Bruno has nothing of his own due, and a calendar's items are not his: %v", titles)
@@ -201,13 +201,13 @@ func TestMyCalendarHoldsTheEventsTakenPartInAndWhatIsMineThatIsDue(t *testing.T)
 		t.Errorf("a subtask counted: %v", titles)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	archived := callSeries(t, s, anke, http.MethodGet, "/me/events?from=2026-10-19&to=2026-10-25", nil)
 	if ids := idsOf(t, archived.body["events"]); !reflect.DeepEqual(ids, []string{f.OtherEvent.ID}) {
-		t.Errorf("an archived project stays out of the events: %v", ids)
+		t.Errorf("an archived area stays out of the events: %v", ids)
 	}
 	if titles := titlesOf(t, callSeries(t, s, anke, http.MethodGet, "/me/events"+april, nil).body["datedItems"]); len(titles) != 0 {
-		t.Errorf("an archived project stays out of the dated items: %v", titles)
+		t.Errorf("an archived area stays out of the dated items: %v", titles)
 	}
 }
 
@@ -215,9 +215,9 @@ func TestMyCalendarHoldsTheEventsTakenPartInAndWhatIsMineThatIsDue(t *testing.T)
 // their first occurrence; where two start together, the earlier one comes first
 // whatever calendar it stands in.
 func TestMyCalendarOrdersEventsThatStartTogetherByWhenTheyWereAdded(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	anke := asAnke(s, f)
-	f.OtherProject.MemberIDs = append(f.OtherProject.MemberIDs, f.Anke.ID)
+	f.OtherArea.MemberIDs = append(f.OtherArea.MemberIDs, f.Anke.ID)
 	f.OtherEvent.ParticipantIDs = []string{f.Anke.ID}
 	f.AllDayEvent.ParticipantIDs, f.AllDayEvent.FirstDay = []string{f.Anke.ID}, "2026-10-20"
 	f.AllDayEvent.CreatedAt = f.OtherEvent.CreatedAt.Add(time.Second)
@@ -227,7 +227,7 @@ func TestMyCalendarOrdersEventsThatStartTogetherByWhenTheyWereAdded(t *testing.T
 }
 
 func TestASpanOfMyCalendarIsRefusedAsThatOfACalendar(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for query, want := range map[string]string{
 		"":                                  "422 eventsSpanNotADay",
 		"?from=2035-04-01":                  "422 eventsSpanNotADay",
@@ -244,7 +244,7 @@ func TestASpanOfMyCalendarIsRefusedAsThatOfACalendar(t *testing.T) {
 }
 
 func TestAClientGetsOnlyTheDatedItemsShownToThem(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withDatedItems(f)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	f.Calendar.ShownToClients = true
@@ -260,7 +260,7 @@ func TestAClientGetsOnlyTheDatedItemsShownToThem(t *testing.T) {
 }
 
 func TestACardCompletedOutsideDoneIsNoLongerToBeDoneAnywhere(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withDatedItems(f)
 	anke := asAnke(s, f)
 	completed := f.Doing.Cards[len(f.Doing.Cards)-1]
@@ -318,7 +318,7 @@ func TestTheDatedItemsOfADayAreOrderedAlikeInASpanAndOnMyCalendar(t *testing.T) 
 		"the lower identifier added last":  {alike[1], alike[0]},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s, f := New(t)
+			s, f := newSpeakingArea(t)
 			anke := asAnke(s, f)
 			day := "2035-04-22"
 			f.LooseTodo.DueOn, f.LooseTodo.AssigneeIDs = &day, []string{f.Anke.ID}

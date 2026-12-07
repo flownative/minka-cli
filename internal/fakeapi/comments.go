@@ -6,12 +6,12 @@ import (
 )
 
 // commentedItem is what the comments under a post, a document, an upload, a
-// to-do, a to-do list and an event have in common: the project they are
+// to-do, a to-do list and an event have in common: the area they are
 // written in, the page they stand on, why a write under the item wrote
 // nothing, and the comments themselves.
 type commentedItem struct {
-	projectID string
-	appURL    string
+	areaID string
+	appURL string
 	// refusedAsClosed answers a write the item takes no more, with the code of
 	// the reason, and says whether it did.
 	refusedAsClosed func(w http.ResponseWriter) bool
@@ -40,63 +40,63 @@ func (s *Server) itemOfTheRequest(r *http.Request, person *Person) *commentedIte
 		if post == nil {
 			return nil
 		}
-		return &commentedItem{projectID: tool.ProjectID, appURL: s.postURL(tool, post), comments: &post.Comments,
+		return &commentedItem{areaID: tool.AreaID, appURL: s.postURL(tool, post), comments: &post.Comments,
 			refusedAsClosed: func(w http.ResponseWriter) bool { return s.refusedAsAClosedPost(w, tool, post) }}
 	case r.PathValue("documentId") != "":
 		tool, document := s.visibleDocument(r.PathValue("documentId"), person)
 		if document == nil {
 			return nil
 		}
-		return &commentedItem{projectID: tool.ProjectID, appURL: s.documentURL(tool, document), comments: &document.Comments,
+		return &commentedItem{areaID: tool.AreaID, appURL: s.documentURL(tool, document), comments: &document.Comments,
 			refusedAsClosed: s.refusedAsAClosedEntry(tool, document.FolderID, document.Archived, "document")}
 	case r.PathValue("uploadId") != "":
 		tool, upload := s.visibleFilesUpload(r.PathValue("uploadId"), person)
 		if upload == nil {
 			return nil
 		}
-		return &commentedItem{projectID: tool.ProjectID, appURL: s.filesUploadURL(tool, upload), comments: &upload.Comments,
+		return &commentedItem{areaID: tool.AreaID, appURL: s.filesUploadURL(tool, upload), comments: &upload.Comments,
 			refusedAsClosed: s.refusedAsAClosedEntry(tool, upload.FolderID, upload.Archived, "upload")}
 	case r.PathValue("todoId") != "":
 		tool, list, todo := s.visibleTodo(r.PathValue("todoId"), person)
 		if todo == nil {
 			return nil
 		}
-		return &commentedItem{projectID: tool.ProjectID, appURL: s.todoURL(tool, todo), comments: &todo.Comments,
+		return &commentedItem{areaID: tool.AreaID, appURL: s.todoURL(tool, todo), comments: &todo.Comments,
 			refusedAsClosed: func(w http.ResponseWriter) bool { return s.refusedAsNothingWritten(w, tool, list) }}
 	case r.PathValue("listId") != "":
 		tool, list := s.visibleTodoList(r.PathValue("listId"), person)
 		if list == nil {
 			return nil
 		}
-		return &commentedItem{projectID: tool.ProjectID, appURL: s.todoListURL(tool, list), comments: &list.Comments,
+		return &commentedItem{areaID: tool.AreaID, appURL: s.todoListURL(tool, list), comments: &list.Comments,
 			refusedAsClosed: func(w http.ResponseWriter) bool { return s.refusedAsNothingWritten(w, tool, list) }}
 	case r.PathValue("decisionId") != "":
 		// A decision of the archive takes comments; only the archive of its
-		// project closes it.
+		// area closes it.
 		tool, decision := s.visibleDecision(r.PathValue("decisionId"), person)
 		if decision == nil {
 			return nil
 		}
-		return &commentedItem{projectID: tool.ProjectID, appURL: s.decisionURL(tool, decision), comments: &decision.Comments,
-			refusedAsClosed: func(w http.ResponseWriter) bool { return s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) }}
+		return &commentedItem{areaID: tool.AreaID, appURL: s.decisionURL(tool, decision), comments: &decision.Comments,
+			refusedAsClosed: func(w http.ResponseWriter) bool { return s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) }}
 	case r.PathValue("eventId") != "":
 		// An event takes comments in a calendar out of use as well; only the
-		// archive of its project closes it.
+		// archive of its area closes it.
 		tool, event := s.visibleEvent(r.PathValue("eventId"), person)
 		if event == nil {
 			return nil
 		}
-		return &commentedItem{projectID: tool.ProjectID, appURL: s.eventURL(tool, event), comments: &event.Comments,
-			refusedAsClosed: func(w http.ResponseWriter) bool { return s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) }}
+		return &commentedItem{areaID: tool.AreaID, appURL: s.eventURL(tool, event), comments: &event.Comments,
+			refusedAsClosed: func(w http.ResponseWriter) bool { return s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) }}
 	}
 	return nil
 }
 
 // refusedAsAClosedEntry says why nothing was written under a document or an
-// upload: the project archived, or the entry itself or a folder above it.
+// upload: the area archived, or the entry itself or a folder above it.
 func (s *Server) refusedAsAClosedEntry(tool *FilesTool, folderID string, archived bool, kind string) func(http.ResponseWriter) bool {
 	return func(w http.ResponseWriter) bool {
-		return s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) ||
+		return s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) ||
 			s.refusedAsAnArchivedEntry(w, tool, folderID, archived, kind)
 	}
 }
@@ -107,7 +107,7 @@ func (s *Server) commentsOnItem(w http.ResponseWriter, r *http.Request, person *
 		notFound(w)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.commentResources(item.projectID, item.appURL, *item.comments))
+	writeJSON(w, http.StatusOK, s.commentResources(item.areaID, item.appURL, *item.comments))
 }
 
 func (s *Server) writeCommentOnItem(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -134,7 +134,7 @@ func (s *Server) writeCommentOnItem(w http.ResponseWriter, r *http.Request, pers
 
 	comment := &Comment{ID: newID(), AuthorID: person.ID, Body: text, CreatedAt: s.now}
 	*item.comments = append(*item.comments, comment)
-	writeJSON(w, http.StatusCreated, s.commentResource(item.projectID, item.appURL, comment))
+	writeJSON(w, http.StatusCreated, s.commentResource(item.areaID, item.appURL, comment))
 }
 
 // editCommentOnItem changes a comment of the person asking. A comment that is
@@ -172,7 +172,7 @@ func (s *Server) editCommentOnItem(w http.ResponseWriter, r *http.Request, perso
 	// The same text again is a write as well: the moment moves on.
 	now := s.now
 	comment.Body, comment.EditedAt = text, &now
-	writeJSON(w, http.StatusOK, s.commentResource(item.projectID, item.appURL, comment))
+	writeJSON(w, http.StatusOK, s.commentResource(item.areaID, item.appURL, comment))
 }
 
 func (s *Server) removeCommentOnItem(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -221,7 +221,7 @@ func (s *Server) reactToCommentOnItem(w http.ResponseWriter, r *http.Request, pe
 	}
 
 	status := reactTo(&comment.Reactions, content, person.ID)
-	writeJSON(w, status, s.commentResource(item.projectID, item.appURL, comment))
+	writeJSON(w, status, s.commentResource(item.areaID, item.appURL, comment))
 }
 
 func (s *Server) unreactFromCommentOnItem(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -265,10 +265,10 @@ func ownCommentOf(comments []*Comment, commentID string, person *Person) *Commen
 	return nil
 }
 
-func (s *Server) commentResources(projectID, itemURL string, comments []*Comment) []any {
+func (s *Server) commentResources(areaID, itemURL string, comments []*Comment) []any {
 	resources := []any{}
 	for _, comment := range comments {
-		resources = append(resources, s.commentResource(projectID, itemURL, comment))
+		resources = append(resources, s.commentResource(areaID, itemURL, comment))
 	}
 	return resources
 }

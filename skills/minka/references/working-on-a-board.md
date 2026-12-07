@@ -74,7 +74,7 @@ the work itself, never later.
   it at every milestone. The agent the card is assigned to writes it.
 - **Write each in the language of the card's front.**
 - **What outlives the card** (a decision and its reason, a rule, a how-to)
-  goes into the project's own documentation before the card goes to done.
+  goes into the area's own documentation before the card goes to done.
 
 ## Asking a person
 

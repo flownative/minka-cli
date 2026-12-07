@@ -11,7 +11,7 @@ import (
 // What a template is not comes before the title, and a template in the archive
 // is told before the title only where no title is given.
 func TestAListFromATemplateIsRefusedInTheOrderMinkaChecks(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	lists := "/todos-tools/" + fixture.Todos.ID + "/lists"
 	archived := `"template": "` + fixture.ArchivedTemplate.ID + `"`
 
@@ -44,7 +44,7 @@ func TestAListFromATemplateIsRefusedInTheOrderMinkaChecks(t *testing.T) {
 // A day taken off a template is no day: "" and null are both allowed there,
 // on a to-do and on a subtask, and only a day itself is refused.
 func TestADayTakenOffInTheLibraryIsNoRefusal(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	todo := "/todos/" + fixture.TemplateTodo.ID
 	subtask := todo + "/subtasks/" + fixture.TemplateTodo.Subtasks[0].ID
 

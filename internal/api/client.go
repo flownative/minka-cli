@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -61,6 +62,11 @@ type Client struct {
 	// observe sees the headers of every answer the host gave, a refusal
 	// included; nil sees nothing.
 	observe func(http.Header)
+
+	// spelling is where the host turned out to know the areas, and asked
+	// whether it was asked for nothing but that.
+	spelling atomic.Int32
+	asked    atomic.Bool
 }
 
 // ObserveAnswers hands the headers of every answer of the host to observe,
@@ -176,7 +182,7 @@ type Result[T any] struct {
 type Error struct {
 	Method     string
 	StatusCode int
-	Code       string // the code of the error body, or one derived from the status
+	Code       string // the code of the error body, one that names an area in that spelling; or one derived from the status
 	Message    string
 	Body       json.RawMessage // the answer as sent, for a refusal that carries more than its error
 
@@ -247,46 +253,46 @@ func (c *Client) NoteAtWork(ctx context.Context, clientID string, cardIDs []stri
 	return answer.Value.LeftOut, err
 }
 
-// Projects lists the projects in use, or the archived ones instead.
-func (c *Client) Projects(ctx context.Context, archived bool) (Result[[]Project], error) {
-	path := "/projects"
+// Areas lists the areas in use, or the archived ones instead.
+func (c *Client) Areas(ctx context.Context, archived bool) (Result[[]Area], error) {
+	path := "/areas"
 	if archived {
 		path += "?status=archived"
 	}
-	return request[[]Project](ctx, c, http.MethodGet, path, nil)
+	return request[[]Area](ctx, c, http.MethodGet, path, nil)
 }
 
-// UpdateProjectInput names what a project is to be called or about. A field
+// UpdateAreaInput names what an area is to be called or about. A field
 // left nil stays as it stands, even against a change made meanwhile; an empty
 // description clears it.
-type UpdateProjectInput struct {
+type UpdateAreaInput struct {
 	Name        *string `json:"name,omitempty"`
 	Description *string `json:"description,omitempty"`
 }
 
-// UpdateProject renames or describes a project, and answers with it as the
-// list of projects shows it.
-func (c *Client) UpdateProject(ctx context.Context, projectID string, input UpdateProjectInput) (Result[Project], error) {
-	return request[Project](ctx, c, http.MethodPatch, "/projects/"+url.PathEscape(projectID), input)
+// UpdateArea renames or describes an area, and answers with it as the
+// list of areas shows it.
+func (c *Client) UpdateArea(ctx context.Context, areaID string, input UpdateAreaInput) (Result[Area], error) {
+	return request[Area](ctx, c, http.MethodPatch, "/areas/"+url.PathEscape(areaID), input)
 }
 
-func (c *Client) Boards(ctx context.Context, projectID string) (Result[[]BoardListItem], error) {
-	return request[[]BoardListItem](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/boards", nil)
+func (c *Client) Boards(ctx context.Context, areaID string) (Result[[]BoardListItem], error) {
+	return request[[]BoardListItem](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/boards", nil)
 }
 
 func (c *Client) Board(ctx context.Context, boardID string) (Result[Board], error) {
 	return request[Board](ctx, c, http.MethodGet, "/boards/"+url.PathEscape(boardID), nil)
 }
 
-// Trash lists what was taken out of a project: cards, columns and tools, the
+// Trash lists what was taken out of an area: cards, columns and tools, the
 // newest first. The answer carries at most 200 entries and says so in the
 // header X-Minka-Truncated when there are more.
-func (c *Client) Trash(ctx context.Context, projectID string) (Result[[]TrashEntry], error) {
-	return request[[]TrashEntry](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/trash", nil)
+func (c *Client) Trash(ctx context.Context, areaID string) (Result[[]TrashEntry], error) {
+	return request[[]TrashEntry](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/trash", nil)
 }
 
 // MyCards lists the cards the person of the token is responsible for, across
-// the projects they are a member of, narrowed to a board and a column where
+// the areas they are a member of, narrowed to a board and a column where
 // their IDs are given. Cards in Done are not among them.
 func (c *Client) MyCards(ctx context.Context, boardID, columnID string) (Result[[]Card], error) {
 	values := url.Values{}
@@ -341,7 +347,7 @@ func (c *Client) SetColumnOnHold(ctx context.Context, columnID string, enabled b
 	return request[Column](ctx, c, http.MethodPut, "/columns/"+url.PathEscape(columnID)+"/on-hold", body)
 }
 
-// Subscribe puts a member of the project on the list of people a card
+// Subscribe puts a member of the area on the list of people a card
 // notifies. Somebody on the list already succeeds as well.
 func (c *Client) Subscribe(ctx context.Context, cardID, personID string) (Result[Card], error) {
 	return request[Card](ctx, c, http.MethodPost, "/cards/"+url.PathEscape(cardID)+"/subscribers/"+url.PathEscape(personID), nil)
@@ -355,19 +361,19 @@ func (c *Client) Unsubscribe(ctx context.Context, cardID, personID string) error
 	return err
 }
 
-// People lists the members of a project, the people its cards can be
+// People lists the members of an area, the people its cards can be
 // assigned to and its texts may name.
-func (c *Client) People(ctx context.Context, projectID string) (Result[[]ProjectMember], error) {
-	return request[[]ProjectMember](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/people", nil)
+func (c *Client) People(ctx context.Context, areaID string) (Result[[]AreaMember], error) {
+	return request[[]AreaMember](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/people", nil)
 }
 
 // ConversationPeople lists the two people of a private conversation, the ones
 // its messages may name.
-func (c *Client) ConversationPeople(ctx context.Context, conversationID string) (Result[[]ProjectMember], error) {
-	return request[[]ProjectMember](ctx, c, http.MethodGet, "/messages/"+url.PathEscape(conversationID)+"/people", nil)
+func (c *Client) ConversationPeople(ctx context.Context, conversationID string) (Result[[]AreaMember], error) {
+	return request[[]AreaMember](ctx, c, http.MethodGet, "/messages/"+url.PathEscape(conversationID)+"/people", nil)
 }
 
-// AssignCard assigns a member of the project to a card. The status code of the
+// AssignCard assigns a member of the area to a card. The status code of the
 // result is 201 for a new assignment and 200 for one that existed already.
 func (c *Client) AssignCard(ctx context.Context, cardID, personID string) (Result[Card], error) {
 	return request[Card](ctx, c, http.MethodPost, "/cards/"+url.PathEscape(cardID)+"/assignees", map[string]string{"personId": personID})
@@ -571,14 +577,14 @@ func (c *Client) StartConversation(ctx context.Context, personID string) (Result
 	return request[Conversation](ctx, c, http.MethodPost, "/messages/with/"+url.PathEscape(personID), nil)
 }
 
-func (c *Client) Chats(ctx context.Context, projectID string) (Result[[]Chat], error) {
-	return request[[]Chat](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/chats", nil)
+func (c *Client) Chats(ctx context.Context, areaID string) (Result[[]Chat], error) {
+	return request[[]Chat](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/chats", nil)
 }
 
-// Chat reads a chat of a project by its identifier alone. A private
-// conversation stands in no project and is not found here.
-func (c *Client) Chat(ctx context.Context, chatID string) (Result[ChatOfAProject], error) {
-	return request[ChatOfAProject](ctx, c, http.MethodGet, "/chats/"+url.PathEscape(chatID), nil)
+// Chat reads a chat of an area by its identifier alone. A private
+// conversation stands in no area and is not found here.
+func (c *Client) Chat(ctx context.Context, chatID string) (Result[ChatOfAnArea], error) {
+	return request[ChatOfAnArea](ctx, c, http.MethodGet, "/chats/"+url.PathEscape(chatID), nil)
 }
 
 // Messages reads messages of a chat, oldest first.
@@ -705,10 +711,10 @@ func (c *Client) UnreactFromMessage(ctx context.Context, chatID, messageID, cont
 	return err
 }
 
-// UploadToProject puts a file into a project, where it can hang in the texts of
-// that project.
-func (c *Client) UploadToProject(ctx context.Context, projectID, filename, contentType string, content io.Reader, size int64) (Result[Upload], error) {
-	return uploadTo(ctx, c, "/projects/"+url.PathEscape(projectID)+"/uploads", filename, contentType, content, size)
+// UploadToArea puts a file into an area, where it can hang in the texts of
+// that area.
+func (c *Client) UploadToArea(ctx context.Context, areaID, filename, contentType string, content io.Reader, size int64) (Result[Upload], error) {
+	return uploadTo(ctx, c, "/areas/"+url.PathEscape(areaID)+"/uploads", filename, contentType, content, size)
 }
 
 // UploadToConversation puts a file into a private conversation, where it can
@@ -725,7 +731,7 @@ func uploadTo(ctx context.Context, c *Client, path, filename, contentType string
 }
 
 // File says what an uploaded file is and which renderings of it exist. The
-// address names the file alone: which project or conversation it went into is
+// address names the file alone: which area or conversation it went into is
 // looked up by the server, and being in that circle is what decides.
 func (c *Client) File(ctx context.Context, blobID string) (Result[File], error) {
 	return request[File](ctx, c, http.MethodGet, "/uploads/"+url.PathEscape(blobID), nil)
@@ -803,47 +809,146 @@ func request[T any](ctx context.Context, c *Client, method, path string, body an
 func send[T any](ctx context.Context, c *Client, httpClient *http.Client, method, path string, body io.Reader, contentType string, size int64) (Result[T], error) {
 	var result Result[T]
 
-	req, err := c.newRequest(ctx, method, path, body, contentType, size)
+	status, header, raw, err := c.exchange(ctx, httpClient, method, path, body, contentType, size)
 	if err != nil {
 		return result, err
 	}
+	raw = withAreaNames(raw)
 
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return result, &NetworkError{Method: method, Err: err}
-	}
-	defer resp.Body.Close()
-	c.observed(resp)
-
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return result, &NetworkError{Method: method, Err: err}
-	}
-
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		apiErr := errorFromResponse(resp.StatusCode, raw)
+	if status < 200 || status > 299 {
+		apiErr := errorFromResponse(status, raw)
 		apiErr.Method = method
-		apiErr.RefusedByMinka = isMinkasSignInRefusal(resp.StatusCode, resp.Header, raw)
+		apiErr.RefusedByMinka = isMinkasSignInRefusal(status, header, raw)
 		if json.Valid(raw) {
 			apiErr.Body = raw
 		}
 		return result, apiErr
 	}
 
-	result.StatusCode = resp.StatusCode
-	result.Header = resp.Header
+	result.StatusCode = status
+	result.Header = header
 
 	// A 204 has no body, whatever its Content-Type says.
-	if resp.StatusCode == http.StatusNoContent {
+	if status == http.StatusNoContent {
 		return result, nil
 	}
 
 	if err := json.Unmarshal(raw, &result.Value); err != nil {
-		return result, &Error{Method: method, StatusCode: resp.StatusCode, Code: "unexpectedResponse", Message: "The server answered with something that is not the expected JSON."}
+		return result, &Error{Method: method, StatusCode: status, Code: "unexpectedResponse", Message: "The server answered with something that is not the expected JSON."}
 	}
 	result.Raw = raw
 
 	return result, nil
+}
+
+// exchange sends a request and reads its answer whole. An address of the
+// areas that the host does not have is asked once more in the former
+// spelling, and once the host has answered at one of the two, every later
+// request of this client goes there at once.
+//
+// Asking again is safe for a write as well: a server that has no such address
+// ran nothing, so the request reaches a handler at most once. Minka's own
+// "not found" is an answer of a handler and is never asked again.
+//
+// Only a body held in memory is sent a second time. One that is read while
+// it is sent, the bytes of a file, goes out exactly once: the transport may
+// still be reading it when an early answer has arrived. Where the spelling
+// is not known by then, a read of the areas settles it first.
+func (c *Client) exchange(ctx context.Context, httpClient *http.Client, method, path string, body io.Reader, contentType string, size int64) (int, http.Header, []byte, error) {
+	former, ofTheAreas := inFormerSpelling(path)
+	if !ofTheAreas {
+		return c.once(ctx, httpClient, method, path, body, contentType, size)
+	}
+
+	inMemory, held := body.(*bytes.Reader)
+	streamed := body != nil && !held
+	if streamed && c.spelling.Load() == spellingUnknown && !c.asked.Load() {
+		if err := c.settleTheSpelling(ctx); err != nil {
+			return 0, nil, nil, err
+		}
+	}
+	switch c.spelling.Load() {
+	case spellingArea:
+		return c.once(ctx, httpClient, method, path, body, contentType, size)
+	case spellingFormer:
+		return c.once(ctx, httpClient, method, former, body, contentType, size)
+	}
+	if streamed {
+		return c.once(ctx, httpClient, method, path, body, contentType, size)
+	}
+
+	// Each attempt reads the body from its start with a reader of its own.
+	var encoded []byte
+	if held {
+		encoded, _ = io.ReadAll(inMemory)
+	}
+	fresh := func() io.Reader {
+		if !held {
+			return nil
+		}
+		return bytes.NewReader(encoded)
+	}
+
+	status, header, raw, err := c.once(ctx, httpClient, method, path, fresh(), contentType, size)
+	if err != nil {
+		return status, header, raw, err
+	}
+	if !isNoAddress(status, raw) {
+		if isMinkas(status, raw) {
+			c.spelling.Store(spellingArea)
+		}
+		return status, header, raw, nil
+	}
+	formerStatus, formerHeader, formerRaw, err := c.once(ctx, httpClient, method, former, fresh(), contentType, size)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	if isMinkas(formerStatus, formerRaw) {
+		c.spelling.Store(spellingFormer)
+	}
+	return formerStatus, formerHeader, formerRaw, nil
+}
+
+// settleTheSpelling reads the areas, for nothing but where the host answers
+// them. It is asked once: a host that has neither address has said all it
+// can. An answer that is neither Minka's nor the page of an unknown address
+// came from something in front of Minka and says nothing of the spelling. It
+// is handed on as the failure it is, of a read, before any byte of the file
+// has left.
+func (c *Client) settleTheSpelling(ctx context.Context) error {
+	status, header, raw, err := c.exchange(ctx, c.http, http.MethodGet, areasAddress, nil, "", -1)
+	if err != nil {
+		return err
+	}
+	// A host that has neither address has said all it can.
+	if c.spelling.Load() != spellingUnknown || isNoAddress(status, raw) {
+		c.asked.Store(true)
+		return nil
+	}
+	apiErr := errorFromResponse(status, raw)
+	apiErr.Method = http.MethodGet
+	apiErr.RefusedByMinka = isMinkasSignInRefusal(status, header, raw)
+	return apiErr
+}
+
+func (c *Client) once(ctx context.Context, httpClient *http.Client, method, path string, body io.Reader, contentType string, size int64) (int, http.Header, []byte, error) {
+	req, err := c.newRequest(ctx, method, path, body, contentType, size)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return 0, nil, nil, &NetworkError{Method: method, Err: err}
+	}
+	defer resp.Body.Close()
+	c.observed(resp)
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	if err != nil {
+		return 0, nil, nil, &NetworkError{Method: method, Err: err}
+	}
+	return resp.StatusCode, resp.Header, raw, nil
 }
 
 // newRequest builds a request to a path below /api/v1, signed with the token
@@ -896,7 +1001,7 @@ func errorFromResponse(statusCode int, raw []byte) *Error {
 		} `json:"meta"`
 	}
 	if json.Unmarshal(raw, &body) == nil && body.Error.Code != "" {
-		return &Error{StatusCode: statusCode, Code: body.Error.Code, Message: body.Error.Message, Reference: body.Meta.Reference}
+		return &Error{StatusCode: statusCode, Code: areaCode(body.Error.Code), Message: body.Error.Message, Reference: body.Meta.Reference}
 	}
 
 	// Answers that do not come from the API itself, such as a redirect, Flow's

@@ -285,7 +285,7 @@ func TestANotificationIsOneLineOfText(t *testing.T) {
 // without a notice.
 func TestABoardWithANullCoordinatorShowsNoEntry(t *testing.T) {
 	e := newTestEnv(t)
-	e.answeredBy(&bell{board: `{"id":"0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6","projectId":"p","title":"B","columns":[],"coordinator":null}`})
+	e.answeredBy(&bell{board: `{"id":"0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6","areaId":"p","title":"B","columns":[],"coordinator":null}`})
 	env, r := e.runJSON("", "boards", "coordinator", "show", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6")
 	expectCode(t, r, ExitOK)
 	if string(env.Data) != "null" && len(env.Data) != 0 {

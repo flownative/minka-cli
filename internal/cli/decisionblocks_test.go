@@ -92,7 +92,7 @@ func TestAMalformedMarkerSendsNothing(t *testing.T) {
 	if len(e.server.WritingRequests()) != 0 {
 		t.Fatal("a request was sent")
 	}
-	if !strings.Contains(env.Error, `"summary"`) || !strings.Contains(env.Hint, "minka decisions tools <projectId>") {
+	if !strings.Contains(env.Error, `"summary"`) || !strings.Contains(env.Hint, "minka decisions tools <areaId>") {
 		t.Fatalf("error %q, hint %q", env.Error, env.Hint)
 	}
 }

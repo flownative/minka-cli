@@ -80,13 +80,13 @@ The config file is ~/.config/minka/config.json, or $MINKA_CONFIG.`,
 			summary := fmt.Sprintf("Signed in to %s as %s with the profile %s; it is the default profile", host, me.Value.Name, name)
 			defaultLine := name + " is the default profile."
 			breadcrumbs := []Breadcrumb{
-				{Action: "projects", Cmd: "minka projects list", Description: "List your projects"},
+				{Action: "areas", Cmd: "minka areas list", Description: "List your areas"},
 			}
 			if defaultProfile != name {
 				summary = fmt.Sprintf("Signed in to %s as %s with the profile %s; the default profile stays %s", host, me.Value.Name, name, defaultProfile)
 				defaultLine = "The default profile stays " + defaultProfile + ". Give --profile " + name + " to a command to use this one,\nor make it the default: minka profiles default " + name
 				breadcrumbs = []Breadcrumb{
-					{Action: "projects", Cmd: "minka projects list --profile " + name, Description: "List your projects with the profile " + name},
+					{Action: "areas", Cmd: "minka areas list --profile " + name, Description: "List your areas with the profile " + name},
 					{Action: "make-default", Cmd: "minka profiles default " + name, Description: "Make " + name + " the default profile"},
 				}
 			}

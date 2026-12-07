@@ -6,10 +6,10 @@ import (
 )
 
 // transferFilesEntry moves an entry into another Docs & Files tool, also of
-// another project, for the team of both projects. It lands on top of its kind
+// another area, for the team of both areas. It lands on top of its kind
 // there, at the end of a place arranged by hand, and a folder takes everything
 // below it along, whatever its state. What arrives is hidden from clients, and
-// labels that belong to neither the project nor the tool there come off. The
+// labels that belong to neither the area nor the tool there come off. The
 // checks follow the order Minka asks them in.
 func (s *Server) transferFilesEntry(w http.ResponseWriter, entry filesEntry, fields map[string]any, toolID string, person *Person) {
 	if s.isAClient(person.ID) {
@@ -18,7 +18,7 @@ func (s *Server) transferFilesEntry(w http.ResponseWriter, entry filesEntry, fie
 	}
 	target := s.toolToTransferInto(toolID, person)
 	if target == nil {
-		unprocessable(w, "toolUnknown", "There is no such Docs & Files tool in a project you are on the team of.")
+		unprocessable(w, "toolUnknown", "There is no such Docs & Files tool in an area you are on the team of.")
 		return
 	}
 	_, previousGiven := fields["previousEntryId"]
@@ -40,7 +40,7 @@ func (s *Server) transferFilesEntry(w http.ResponseWriter, entry filesEntry, fie
 		return
 	}
 	source := entry.tool
-	if s.refusedAsArchived(w, s.projectWithID(source.ProjectID)) || s.refusedAsArchived(w, s.projectWithID(target.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(source.AreaID)) || s.refusedAsArchived(w, s.areaWithID(target.AreaID)) {
 		return
 	}
 	to := folderIDOf(folder)
@@ -49,8 +49,8 @@ func (s *Server) transferFilesEntry(w http.ResponseWriter, entry filesEntry, fie
 		return
 	}
 	moved := movedWith(entry)
-	if s.sharesFilesWithWhatStays(moved, target.ProjectID) {
-		unprocessable(w, "entrySharesFiles", "A file in this entry is shared with something that stays behind, so it moves only within its project.")
+	if s.sharesFilesWithWhatStays(moved, target.AreaID) {
+		unprocessable(w, "entrySharesFiles", "A file in this entry is shared with something that stays behind, so it moves only within its area.")
 		return
 	}
 
@@ -64,14 +64,14 @@ func (s *Server) transferFilesEntry(w http.ResponseWriter, entry filesEntry, fie
 	writeJSON(w, http.StatusOK, s.entryResource(s.entryIn(target, entry.kind, entry.id), person))
 }
 
-// toolToTransferInto is the Docs & Files tool an entry may move into: one of a
-// project this person is on the team of, outside the template library.
+// toolToTransferInto is the Docs & Files tool an entry may move into: one of an
+// area this person is on the team of, outside the template library.
 func (s *Server) toolToTransferInto(toolID string, person *Person) *FilesTool {
 	if !uuidPattern.MatchString(toolID) {
 		return nil
 	}
 	tool := s.visibleFilesTool(toolID, person)
-	if tool == nil || s.projectWithID(tool.ProjectID).TemplateLibrary {
+	if tool == nil || s.areaWithID(tool.AreaID).TemplateLibrary {
 		return nil
 	}
 	return tool
@@ -130,11 +130,11 @@ func movedWith(entry filesEntry) transferredSet {
 
 // sharesFilesWithWhatStays says whether a file of the uploads that move, or of
 // an earlier version of one, is also held by an upload or the back of a card
-// that stays, where the file does not belong to the target project already.
-func (s *Server) sharesFilesWithWhatStays(set transferredSet, targetProjectID string) bool {
+// that stays, where the file does not belong to the target area already.
+func (s *Server) sharesFilesWithWhatStays(set transferredSet, targetAreaID string) bool {
 	for _, moving := range set.uploads {
 		for _, blobID := range append([]string{moving.BlobID}, versionFiles(moving)...) {
-			if file := s.storedFile(blobID); file == nil || file.Circle == targetProjectID {
+			if file := s.storedFile(blobID); file == nil || file.Circle == targetAreaID {
 				continue
 			}
 			if s.heldByACardBack(blobID) {
@@ -189,10 +189,10 @@ func (s *Server) carryInto(target *FilesTool, set transferredSet, entry filesEnt
 	}
 	for _, upload := range set.uploads {
 		upload.HiddenFromClients = true
-		if target.ProjectID != source.ProjectID {
+		if target.AreaID != source.AreaID {
 			for _, blobID := range append([]string{upload.BlobID}, versionFiles(upload)...) {
 				if file := s.storedFile(blobID); file != nil {
-					file.Circle = target.ProjectID
+					file.Circle = target.AreaID
 				}
 			}
 		}
@@ -200,7 +200,7 @@ func (s *Server) carryInto(target *FilesTool, set transferredSet, entry filesEnt
 	for _, id := range set.ids() {
 		s.ItemLabels[id] = slices.DeleteFunc(s.ItemLabels[id], func(labelID string) bool {
 			label := s.labelWithID(labelID)
-			return label == nil || label.ProjectID != target.ProjectID || label.ToolID != "" && label.ToolID != target.ID
+			return label == nil || label.AreaID != target.AreaID || label.ToolID != "" && label.ToolID != target.ID
 		})
 	}
 }

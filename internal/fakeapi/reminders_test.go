@@ -36,7 +36,7 @@ func reminderPath(kind, id string) string {
 }
 
 func TestAPresetSetsAReminderOnlyItsPersonSees(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 
 	got, reminder := answerTo(t, s, f.Token, http.MethodPut, reminderPath("card", strings.ToUpper(f.CardInTriage.ID)), `{"preset":"in1Hour"}`)
 	if got != "200" {
@@ -44,7 +44,7 @@ func TestAPresetSetsAReminderOnlyItsPersonSees(t *testing.T) {
 	}
 	want := map[string]any{
 		"kind": "card", "id": f.CardInTriage.ID, "title": f.CardInTriage.Title,
-		"project":  map[string]any{"id": f.Project.ID, "name": f.Project.Name},
+		"area":     map[string]any{"id": f.Area.ID, "name": f.Area.Name},
 		"remindAt": timestamp(s.now.Add(time.Hour)), "isDue": false,
 		"appUrl": s.cardURL(f.Board, f.CardInTriage),
 	}
@@ -61,7 +61,7 @@ func TestAPresetSetsAReminderOnlyItsPersonSees(t *testing.T) {
 
 // Setting a reminder again moves the one that is there, due or not.
 func TestASecondReminderOfTheSameThingMovesTheFirst(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Reminders = []*Reminder{{PersonID: f.Bruno.ID, SubjectID: f.Post.ID, RemindAt: s.now.Add(-time.Hour)}}
 
 	if got, _ := answerTo(t, s, f.Token, http.MethodPut, reminderPath("post", f.Post.ID), `{"remindAt":"2026-09-20T10:00:00+02:00"}`); got != "200" {
@@ -74,7 +74,7 @@ func TestASecondReminderOfTheSameThingMovesTheFirst(t *testing.T) {
 }
 
 func TestTheDueRemindersComeFirstTheMostRecentlyDueFirst(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	at := func(hours int) time.Time { return s.now.Add(time.Duration(hours) * time.Hour) }
 	// Two of the same moment stand in the order of their identifiers.
 	first, second := f.CardInDoing.ID, f.CardInTriage.ID
@@ -106,7 +106,7 @@ func TestTheDueRemindersComeFirstTheMostRecentlyDueFirst(t *testing.T) {
 // A reminder of something out of sight is left out, after each side was cut
 // to 500: the cut counts what is then left out.
 func TestAReminderOutOfSightIsLeftOutAfterTheCut(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for i := range mostRemindersOnASide {
 		s.Reminders = append(s.Reminders, &Reminder{PersonID: f.Bruno.ID, SubjectID: newID(), RemindAt: s.now.Add(time.Duration(i+1) * time.Minute)})
 	}
@@ -125,7 +125,7 @@ func TestAReminderOutOfSightIsLeftOutAfterTheCut(t *testing.T) {
 // The subject is looked up first, so a wrong kind, or one of nothing, is
 // 404 whatever the body; then the body, and its fields in Minka's order.
 func TestASetIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	card := reminderPath("card", f.CardInTriage.ID)
 	for _, c := range []struct{ path, contentType, body, want string }{
 		{reminderPath("post", f.CardInTriage.ID), "text/plain", "nonsense", "404"},
@@ -229,7 +229,7 @@ func TestAMomentIsReadInTheFormsMinkaReads(t *testing.T) {
 // Tomorrow and next Monday are the morning of a day in the person's zone; on
 // a Monday the next Monday is a week on.
 func TestAPresetIsCountedInThePersonsZone(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Bruno.TimeZone = "America/New_York"
 	// Monday, 14 September 2026, 01:30 in New York.
 	s.now = time.Date(2026, 9, 14, 5, 30, 0, 0, time.UTC)
@@ -253,8 +253,8 @@ func TestAPresetIsCountedInThePersonsZone(t *testing.T) {
 	}
 }
 
-func TestACommentAndALineOfAProjectChatAreNamedByTheirOwnIdentifier(t *testing.T) {
-	s, f := New(t)
+func TestACommentAndALineOfAnAreaChatAreNamedByTheirOwnIdentifier(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	comment := f.Post.Comments[0]
 	line := f.Chat.Messages[1]
 
@@ -275,7 +275,7 @@ func TestACommentAndALineOfAProjectChatAreNamedByTheirOwnIdentifier(t *testing.T
 // The kind and the identifier come first, the outcome second, the reminder
 // last; a reminder of something out of sight is still taken away.
 func TestARemovalIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Reminders = []*Reminder{{PersonID: f.Bruno.ID, SubjectID: f.OtherCard.ID, RemindAt: s.now.Add(time.Hour)}}
 	other := reminderPath("card", f.OtherCard.ID)
 
@@ -376,7 +376,7 @@ func TestEachKindIsFoundAsItsPageFindsIt(t *testing.T) {
 			f.AnkesAnswer.Trashed = true
 			return f.Token, "answer", f.AnkesAnswer.ID
 		}, "404"},
-		{"a line of a project chat", func(s *Server, f *Fixture) (string, string, string) {
+		{"a line of an area chat", func(s *Server, f *Fixture) (string, string, string) {
 			return f.Token, "chatMessage", f.Chat.Messages[0].ID
 		}, "200"},
 		{"a line taken back", func(s *Server, f *Fixture) (string, string, string) {
@@ -384,7 +384,7 @@ func TestEachKindIsFoundAsItsPageFindsIt(t *testing.T) {
 			return f.Token, "chatMessage", f.Chat.Messages[0].ID
 		}, "404"},
 	} {
-		s, f := New(t)
+		s, f := newSpeakingArea(t)
 		token, kind, id := c.prepare(s, f)
 		if got, _ := answerTo(t, s, token, http.MethodPut, reminderPath(kind, id), `{"preset":"tomorrow"}`); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
@@ -395,7 +395,7 @@ func TestEachKindIsFoundAsItsPageFindsIt(t *testing.T) {
 // The title of a reminder of what somebody wrote is their name and the first
 // 60 characters of the words, marked as cut.
 func TestTheTitleOfACommentIsItsWriterAndTheStartOfItsWords(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	comment := f.Post.Comments[0]
 	words := strings.Repeat("abcdefghij", 7)
 	comment.Body = "<div>" + words + "</div>"
@@ -416,7 +416,7 @@ func TestTheTitleOfAnAnswerIsCutFromItsWords(t *testing.T) {
 		"One<br>Two":                    "Anke: One Two",
 		"<p><strong>Bo</strong>ld</p>":  "Anke: Bold",
 	} {
-		s, f := New(t)
+		s, f := newSpeakingArea(t)
 		f.AnkesAnswer.Body = body
 		_, reminder := answerTo(t, s, f.Token, http.MethodPut, reminderPath("answer", f.AnkesAnswer.ID), `{"preset":"tomorrow"}`)
 		if reminder["title"] != want {
@@ -427,7 +427,7 @@ func TestTheTitleOfAnAnswerIsCutFromItsWords(t *testing.T) {
 
 // Two due reminders of the same moment stand in the order of their subjects.
 func TestTwoDueRemindersOfOneMomentStandByTheirSubjects(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	first, second := f.CardInDoing.ID, f.CardInTriage.ID
 	if first > second {
 		first, second = second, first

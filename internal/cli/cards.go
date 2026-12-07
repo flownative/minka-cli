@@ -56,7 +56,7 @@ const apiCodeCardNotArchived = "cardNotArchived"
 // cardInTheTrashHint says where a card that answers like one that never existed
 // may have gone. A card in the trash is 404 here, unlike a post, which is
 // refused with a code of its own: the two are not told apart by the same word.
-const cardInTheTrashHint = "It does not exist, it is in the trash, or it belongs to a project you are not a member of. A card in the trash comes back with: minka cards restore <cardId> — the trash is not the archive."
+const cardInTheTrashHint = "It does not exist, it is in the trash, or it belongs to an area you are not a member of. A card in the trash comes back with: minka cards restore <cardId> — the trash is not the archive."
 
 func (a *app) newCardsArchiveCmd() *cobra.Command {
 	return &cobra.Command{
@@ -170,10 +170,10 @@ func (a *app) newCardsMineCmd() *cobra.Command {
 	var boardID, column string
 	cmd := &cobra.Command{
 		Use:   "mine [--board <boardId>] [--column <columnId|title>]",
-		Short: "List the cards you are responsible for, across all projects",
-		Long: `Lists the cards the account of the token is assigned to, in every project it is
+		Short: "List the cards you are responsible for, across all areas",
+		Long: `Lists the cards the account of the token is assigned to, in every area it is
 a member of. Cards in Done, cards completed in another column, cards in the
-trash, cards in the archive of their board and cards of a project that was
+trash, cards in the archive of their board and cards of an area that was
 left are not among them. A card that is missing here is therefore not
 necessarily done: it may have been archived.
 
@@ -185,9 +185,9 @@ where it stands, the filters are refused with exit 7 instead. --column takes the
 column's ID, or, together with --board, its type or title, such as
 "Als nächstes", looked up on that board first.
 
-The order is the one the web page has: projects by name, and inside a project
+The order is the one the web page has: areas by name, and inside an area
 the cards by due date, the overdue ones first and those without a date last.
-Every card names the project and the board it hangs on.`,
+Every card names the area and the board it hangs on.`,
 		Example: `  minka cards mine --json
   minka cards mine --board 0199... --column "Als nächstes" --json`,
 		Args: requireArgs(),
@@ -386,11 +386,11 @@ A card that was in the archive of its board before it went into the trash comes
 back onto the board, not into the archive.
 
 Only a card that is in the trash can be restored. A card that was never there,
-a card restored already and a card whose board or project is itself in the
+a card restored already and a card whose board or area is itself in the
 trash all answer with 2 (not_found), and so does a second restore.
 
 A card in the trash goes by no short identifier, so give its ID, which
-"minka trash list <projectId>" shows.`,
+"minka trash list <areaId>" shows.`,
 		Args: requireArgs("cardId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
@@ -404,7 +404,7 @@ A card in the trash goes by no short identifier, so give its ID, which
 			if err != nil {
 				e := s.fail(err)
 				if e.Code == CodeNotFound {
-					e.Hint = "The card is not in the trash, or its board or project is. A card can only be restored once."
+					e.Hint = "The card is not in the trash, or its board or area is. A card can only be restored once."
 				}
 				return e
 			}
@@ -471,7 +471,7 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 		Long: "Creates a card in Triage, or in the column given with --column.\n" +
 			"Not now and Done take no new cards. A new card goes to the top of its column.\n\n" +
 			columnHelp + "\n\n" + descriptionHelp + "\n\n" +
-			"--assignee assigns a member of the project and can be given more than once.\n" +
+			"--assignee assigns a member of the area and can be given more than once.\n" +
 			"The card is created together with its people, or not at all. " + personHelp + "\n\n" +
 			newCardLabelHelp + "\n\n" +
 			"--due sets the day the card is due, as YYYY-MM-DD.",
@@ -569,7 +569,7 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 	flags.StringVar(&title, "title", "", "Title of the card")
 	flags.StringVar(&column, "column", "", "Column for the card (default: Triage)")
 	flags.StringArrayVar(&assignees, "assignee", nil, "Person to assign: ID, me, e-mail address or name (repeatable)")
-	flags.StringArrayVar(&labels, "label", nil, "Label to put on: ID or name of a label of the board or its project (repeatable)")
+	flags.StringArrayVar(&labels, "label", nil, "Label to put on: ID or name of a label of the board or its area (repeatable)")
 	flags.StringVar(&due, "due", "", "Day the card is due, as YYYY-MM-DD")
 	flags.StringVar(&description, "description", "", "Description, or - to read it from stdin")
 	flags.StringVar(&descriptionFormat, "description-format", "markdown", "Format of the description: markdown or html")
@@ -636,7 +636,7 @@ func (a *app) newCardsEditCmd() *cobra.Command {
 					return s.fail(err)
 				}
 				// A card of the archive takes no description at all.
-				dropped, err := a.guardOverFiles(s, current.Value.ProjectID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.DescriptionSource, current.Value.Description), *input.Description, dropAttachments,
+				dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.DescriptionSource, current.Value.Description), *input.Description, dropAttachments,
 					"the description has %s, and the new description would drop them",
 					"Change descriptionSource from cards show --json and send it back with --description-format html, or give --drop-attachments.")
 				if err != nil {
@@ -941,7 +941,7 @@ the archive behind: cards restore puts it back on the board.`,
 			if err := s.client.DeleteCard(a.ctx, args[0]); err != nil {
 				e := s.fail(err)
 				if e.Code == CodeNotFound {
-					e.Hint = "It does not exist, is already in the trash, or belongs to a project you are not a member of."
+					e.Hint = "It does not exist, is already in the trash, or belongs to an area you are not a member of."
 				}
 				return e
 			}

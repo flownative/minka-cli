@@ -23,17 +23,17 @@ const (
 // Audiences a new document can reach, as the API names them.
 var documentAudiences = []string{"everybody", "chosen", "nobody"}
 
-// FilesTool is a Docs & Files tool of a project: folders to any depth, and
+// FilesTool is a Docs & Files tool of an area: folders to any depth, and
 // documents and uploads standing in them or at the top.
 type FilesTool struct {
 	ID        string
-	ProjectID string
+	AreaID    string
 	Title     string
 	Folders   []*Folder
 	Documents []*Document
 	Uploads   []*FilesUpload
 
-	// ShownToClients lets the clients of the project into the tool at all.
+	// ShownToClients lets the clients of the area into the tool at all.
 	// Without it no entry of the tool is shown to them, whatever its folder
 	// says.
 	ShownToClients bool
@@ -150,7 +150,7 @@ type FilesUpload struct {
 }
 
 func (s *Server) registerFilesRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/files", s.authenticated(s.filesTools))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/files", s.authenticated(s.filesTools))
 	mux.HandleFunc("GET /api/v1/files-tools/{toolId}", s.authenticated(s.filesTool))
 	mux.HandleFunc("GET /api/v1/files-tools/{toolId}/entries", s.authenticated(s.filesEntries))
 	mux.HandleFunc("POST /api/v1/files-tools/{toolId}/documents", s.authenticated(s.addDocument))
@@ -167,22 +167,22 @@ func (s *Server) registerFilesRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) filesTools(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 
 	tools := []any{}
 	for _, tool := range s.FilesTools {
-		if tool.ProjectID == project.ID && (tool.ShownToClients || !s.isAClient(person.ID)) {
+		if tool.AreaID == area.ID && (tool.ShownToClients || !s.isAClient(person.ID)) {
 			tools = append(tools, map[string]any{"id": tool.ID, "title": tool.Title, "appUrl": s.filesToolURL(tool)})
 		}
 	}
 	writeJSON(w, http.StatusOK, tools)
 }
 
-// filesTool reads a tool by its identifier alone, with the project it stands
+// filesTool reads a tool by its identifier alone, with the area it stands
 // in.
 func (s *Server) filesTool(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool := s.visibleFilesTool(r.PathValue("toolId"), person)
@@ -190,7 +190,7 @@ func (s *Server) filesTool(w http.ResponseWriter, r *http.Request, person *Perso
 		notFound(w)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.ProjectID, tool.Title, s.filesToolURL(tool)))
+	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.AreaID, tool.Title, s.filesToolURL(tool)))
 }
 
 // filesEntries lists what stands at the top of a tool, or in one of its
@@ -248,7 +248,7 @@ func (s *Server) addDocument(w http.ResponseWriter, r *http.Request, person *Per
 		return
 	}
 	stored, ok := storedBody(w, "document", deref(body))
-	if !ok || s.refusedDecisionBlocks(w, tool.ProjectID, deref(body), "", person) {
+	if !ok || s.refusedDecisionBlocks(w, tool.AreaID, deref(body), "", person) {
 		return
 	}
 	folderID, ok := stringField(w, fields, "folderId")
@@ -273,16 +273,16 @@ func (s *Server) addDocument(w http.ResponseWriter, r *http.Request, person *Per
 	}
 	// Every identifier is read before the audience is held against the list,
 	// and one that is none, such as one in capitals, is answered like
-	// somebody outside the project.
+	// somebody outside the area.
 	for _, personID := range notifyIDs {
 		if !uuidPattern.MatchString(personID) {
-			unprocessable(w, "personNotAProjectMember", "Only a member of the project can be told about a document.")
+			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a document.")
 			return
 		}
 	}
 	// A list the audience would not use is refused rather than dropped, and
 	// both refusals read the request alone, so they come before the write
-	// meets the project.
+	// meets the area.
 	if deref(audience) == "chosen" && len(notifyIDs) == 0 {
 		unprocessable(w, "notifyIdsMissing", `An audience of "chosen" names the people in "notifyIds".`)
 		return
@@ -292,8 +292,8 @@ func (s *Server) addDocument(w http.ResponseWriter, r *http.Request, person *Per
 		return
 	}
 	// The people a document tells are enrolled after it is written, so an
-	// archived project refuses the write before anybody is looked up.
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	// archived area refuses the write before anybody is looked up.
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if s.refusedAsSomebodyWhoCannotBeTold(w, person, tool, folder, notifyIDs) {
@@ -345,7 +345,7 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 		}
 		// A locked document takes no text at all, so its blocks are not
 		// checked and it answers documentLocked below.
-		if document.Lock == nil && s.refusedDecisionBlocks(w, tool.ProjectID, deref(body), document.Body, person) {
+		if document.Lock == nil && s.refusedDecisionBlocks(w, tool.AreaID, deref(body), document.Body, person) {
 			return
 		}
 	}
@@ -365,14 +365,14 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 			return
 		}
 		if isArchivedOrBelowTheArchive(filesEntry{tool: tool, parent: &document.FolderID, archived: &document.Archived}) {
-			if !s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+			if !s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 				s.refusedAsAnArchivedEntry(w, tool, document.FolderID, document.Archived, "document")
 			}
 			return
 		}
 	}
 
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if s.refusedAsAnArchivedEntry(w, tool, document.FolderID, document.Archived, "document") {
@@ -453,7 +453,7 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request, person *Per
 // addFilesUpload puts a stored file that stands nowhere yet into a tool, on
 // top of the tool or of a folder. The file is found first, and what the
 // request says about the upload only then; whether the file may go in is
-// learnt from the write itself, after the archived project.
+// learnt from the write itself, after the archived area.
 func (s *Server) addFilesUpload(w http.ResponseWriter, r *http.Request, person *Person) {
 	fields, ok := readBody(w, r)
 	if !ok {
@@ -464,7 +464,7 @@ func (s *Server) addFilesUpload(w http.ResponseWriter, r *http.Request, person *
 		notFound(w)
 		return
 	}
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	blobID, ok := stringField(w, fields, "blobId")
 	if !ok {
 		return
@@ -473,9 +473,9 @@ func (s *Server) addFilesUpload(w http.ResponseWriter, r *http.Request, person *
 		malformed(w, `The field "blobId" has to name a stored file by its identifier.`)
 		return
 	}
-	file := s.storedFileOf(tool.ProjectID, *blobID)
+	file := s.storedFileOf(tool.AreaID, *blobID)
 	if file == nil {
-		if !s.refusedAsArchived(w, project) {
+		if !s.refusedAsArchived(w, area) {
 			fileUnknown(w)
 		}
 		return
@@ -512,7 +512,7 @@ func (s *Server) addFilesUpload(w http.ResponseWriter, r *http.Request, person *
 	// yet. Why it took nothing is asked afterwards, and only a file of one's
 	// own is ever said to be in use.
 	if file.UploaderID != person.ID || s.fileIsInUse(file) {
-		if s.refusedAsArchived(w, project) {
+		if s.refusedAsArchived(w, area) {
 			return
 		}
 		if file.UploaderID == person.ID {
@@ -522,7 +522,7 @@ func (s *Server) addFilesUpload(w http.ResponseWriter, r *http.Request, person *
 		fileUnknown(w)
 		return
 	}
-	if s.refusedAsArchived(w, project) {
+	if s.refusedAsArchived(w, area) {
 		return
 	}
 
@@ -575,7 +575,7 @@ func (s *Server) updateFilesUpload(w http.ResponseWriter, r *http.Request, perso
 		return
 	}
 
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if s.refusedAsAnArchivedEntry(w, tool, upload.FolderID, upload.Archived, "upload") {
@@ -615,11 +615,11 @@ func titleOfFile(filename string) string {
 // fileExtension is what Minka counts as the extension of a file name.
 var fileExtension = regexp.MustCompile(`\.[A-Za-z0-9]{1,8}$`)
 
-// storedFileOf is a file stored in this project that has not been swept,
+// storedFileOf is a file stored in this area that has not been swept,
 // whoever stored it and wherever it stands.
-func (s *Server) storedFileOf(projectID, blobID string) *Upload {
+func (s *Server) storedFileOf(areaID, blobID string) *Upload {
 	for _, file := range s.Uploads {
-		if file.ID == blobID && file.Circle == projectID && !file.Swept {
+		if file.ID == blobID && file.Circle == areaID && !file.Swept {
 			return file
 		}
 	}
@@ -644,9 +644,9 @@ func (s *Server) fileIsInUse(file *Upload) bool {
 }
 
 // fileUnknown is one answer for every file the writer cannot put into an
-// upload: swept, never stored, of another project or of somebody else.
+// upload: swept, never stored, of another area or of somebody else.
 func fileUnknown(w http.ResponseWriter) {
-	unprocessable(w, "fileUnknown", `The field "blobId" has to name a file you stored in this project that stands in no upload or text yet.`)
+	unprocessable(w, "fileUnknown", `The field "blobId" has to name a file you stored in this area that stands in no upload or text yet.`)
 }
 
 // storedDescription is the description of an upload as the server keeps it.
@@ -710,9 +710,9 @@ func storedRichText(w http.ResponseWriter, tooLong, message string, maxLength in
 }
 
 // refusedDecisionBlocks refuses a sent text whose decisions blocks name what
-// the project has not got. Minka reads them from the text as sent.
-func (s *Server) refusedDecisionBlocks(w http.ResponseWriter, projectID, sent, stored string, person *Person) bool {
-	if refusal := s.decisionBlockRefusal(projectID, sent, stored, person); refusal != "" {
+// the area has not got. Minka reads them from the text as sent.
+func (s *Server) refusedDecisionBlocks(w http.ResponseWriter, areaID, sent, stored string, person *Person) bool {
+	if refusal := s.decisionBlockRefusal(areaID, sent, stored, person); refusal != "" {
 		unprocessable(w, "decisionBlockInvalid", refusal)
 		return true
 	}
@@ -749,7 +749,7 @@ func expectedUpdatedAt(w http.ResponseWriter, fields map[string]any) (time.Time,
 
 // folderToWriteIn is the folder a new entry goes into, and nil for the top of
 // the tool. A folder this tool has not got is unknown; one in the archive
-// takes nothing new, and in an archived project the project says so first.
+// takes nothing new, and in an archived area the area says so first.
 func (s *Server) folderToWriteIn(w http.ResponseWriter, tool *FilesTool, folderID string) (*Folder, bool) {
 	if folderID == "" {
 		return nil, true
@@ -760,7 +760,7 @@ func (s *Server) folderToWriteIn(w http.ResponseWriter, tool *FilesTool, folderI
 		return nil, false
 	}
 	if folderIsOutOfUse(tool, folder.ID) {
-		if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+		if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 			return nil, false
 		}
 		unprocessable(w, "folderArchived", "This folder is archived. Nothing new is written in it until it is back among the folders.")
@@ -782,26 +782,26 @@ func (s *Server) refusedAsAnArchivedEntry(w http.ResponseWriter, tool *FilesTool
 
 // refusedAsSomebodyWhoCannotBeTold answers for the first person a new document
 // cannot be told to, in the order the enrolment meets them: membership first,
-// so that somebody outside the project hears that and not that the document is
+// so that somebody outside the area hears that and not that the document is
 // hidden from them, and then whether the document is shown to them at all,
-// which only a client of the project is ever refused over.
+// which only a client of the area is ever refused over.
 //
 // Whoever is on the list already, the writer from the start, is passed over,
 // so a person named twice is told once.
 func (s *Server) refusedAsSomebodyWhoCannotBeTold(w http.ResponseWriter, writer *Person, tool *FilesTool, folder *Folder, notifyIDs []string) bool {
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	enrolled := map[string]bool{writer.ID: true}
 	for _, personID := range notifyIDs {
 		if enrolled[personID] {
 			continue
 		}
-		if project == nil || !slices.Contains(project.MemberIDs, personID) {
-			unprocessable(w, "personNotAProjectMember", "Only a member of the project can be told about a document.")
+		if area == nil || !slices.Contains(area.MemberIDs, personID) {
+			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a document.")
 			return true
 		}
 		enrolled[personID] = true
 		if s.isAClient(personID) && !shownToClients(tool, folderIDOf(folder)) {
-			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the project, and this document is not shown to clients.")
+			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this document is not shown to clients.")
 			return true
 		}
 	}
@@ -821,7 +821,7 @@ func (s *Server) isAClient(personID string) bool {
 	return person.Client
 }
 
-// shownToClients says whether the clients of the project are shown a new
+// shownToClients says whether the clients of the area are shown a new
 // document written in this folder of the tool: the tool has to let them in,
 // and the topmost folder of the chain decides for everything below it. A new
 // document at the top of a tool is shown to no client.
@@ -829,7 +829,7 @@ func shownToClients(tool *FilesTool, folderID string) bool {
 	return tool.ShownToClients && folderShownToClients(tool, folderID)
 }
 
-// folderShownToClients says whether the clients of the project are shown what
+// folderShownToClients says whether the clients of the area are shown what
 // stands in this folder. The topmost folder of the chain decides for
 // everything below it; at the top of the tool there is no folder to ask, and
 // what a new document there would say is no.
@@ -847,20 +847,20 @@ func folderShownToClients(tool *FilesTool, folderID string) bool {
 	return false
 }
 
-func (s *Server) projectWithID(projectID string) *Project {
-	for _, project := range s.Projects {
-		if project.ID == projectID {
-			return project
+func (s *Server) areaWithID(areaID string) *Area {
+	for _, area := range s.Areas {
+		if area.ID == areaID {
+			return area
 		}
 	}
 	return nil
 }
 
-// visibleFilesTool finds a tool in a project the person is a member of, and
+// visibleFilesTool finds a tool in an area the person is a member of, and
 // for a client only a tool the clients are let into.
 func (s *Server) visibleFilesTool(toolID string, person *Person) *FilesTool {
 	for _, tool := range s.FilesTools {
-		if tool.ID == toolID && s.visibleProject(tool.ProjectID, person) != nil && (tool.ShownToClients || !s.isAClient(person.ID)) {
+		if tool.ID == toolID && s.visibleArea(tool.AreaID, person) != nil && (tool.ShownToClients || !s.isAClient(person.ID)) {
 			return tool
 		}
 	}
@@ -878,7 +878,7 @@ func (s *Server) visibleDocument(documentID string, person *Person) (*FilesTool,
 			if document.ID != documentID || document.Draft || document.Trashed || folderIsInTheTrash(tool, document.FolderID) {
 				continue
 			}
-			if s.visibleProject(tool.ProjectID, person) == nil {
+			if s.visibleArea(tool.AreaID, person) == nil {
 				return nil, nil
 			}
 			return tool, document
@@ -896,7 +896,7 @@ func (s *Server) visibleFilesUpload(uploadID string, person *Person) (*FilesTool
 			if upload.ID != uploadID || upload.Trashed || folderIsInTheTrash(tool, upload.FolderID) {
 				continue
 			}
-			if s.visibleProject(tool.ProjectID, person) == nil {
+			if s.visibleArea(tool.AreaID, person) == nil {
 				return nil, nil
 			}
 			return tool, upload
@@ -983,7 +983,7 @@ func (s *Server) entriesResource(tool *FilesTool, folder *Folder) map[string]any
 		}
 		shown = append(shown, filesEntry{kind: "folder", id: entry.ID})
 		folders = append(folders, map[string]any{
-			"id": entry.ID, "projectId": tool.ProjectID, "title": entry.Title, "entryCount": entriesIn(tool, entry.ID),
+			"id": entry.ID, "areaId": tool.AreaID, "title": entry.Title, "entryCount": entriesIn(tool, entry.ID),
 			"isBook":    entry.IsBook,
 			"createdAt": timestamp(entry.CreatedAt), "creator": s.personReference(entry.CreatorID),
 			"appUrl": s.filesToolURL(tool) + "/folders/" + entry.ID,
@@ -997,7 +997,7 @@ func (s *Server) entriesResource(tool *FilesTool, folder *Folder) map[string]any
 		}
 		shown = append(shown, filesEntry{kind: "document", id: document.ID})
 		documents = append(documents, map[string]any{
-			"id": document.ID, "projectId": tool.ProjectID, "title": document.Title, "lead": leadOf(document.Body),
+			"id": document.ID, "areaId": tool.AreaID, "title": document.Title, "lead": leadOf(document.Body),
 			"inNavigation": !document.OutOfNavigation,
 			"commentCount": len(document.Comments), "archived": archived,
 			"createdAt": timestamp(document.CreatedAt), "updatedAt": timestamp(document.UpdatedAt),
@@ -1013,7 +1013,7 @@ func (s *Server) entriesResource(tool *FilesTool, folder *Folder) map[string]any
 		}
 		shown = append(shown, filesEntry{kind: "upload", id: upload.ID})
 		uploads = append(uploads, map[string]any{
-			"id": upload.ID, "projectId": tool.ProjectID, "title": upload.Title, "file": s.attachmentResource(upload.BlobID),
+			"id": upload.ID, "areaId": tool.AreaID, "title": upload.Title, "file": s.attachmentResource(upload.BlobID),
 			"commentCount": len(upload.Comments), "archived": archived,
 			"createdAt": timestamp(upload.CreatedAt), "updatedAt": timestamp(upload.UpdatedAt),
 			"creator": s.personReference(upload.CreatorID), "labels": s.labelResources(s.LabelsOn(upload.ID)),
@@ -1042,7 +1042,7 @@ func (s *Server) entriesResource(tool *FilesTool, folder *Folder) map[string]any
 		updatedAt = timestamp(folder.updatedAt())
 	}
 	resource := map[string]any{
-		"projectId": tool.ProjectID, "project": s.projectReference(tool.ProjectID),
+		"areaId": tool.AreaID, "area": s.areaReference(tool.AreaID),
 		"tool": map[string]any{"id": tool.ID, "title": tool.Title}, "folder": folderReference(folder),
 		"parent": folderReference(parent), "updatedAt": updatedAt,
 		"archived": archived, "path": s.pathTo(tool, folderID),
@@ -1052,7 +1052,7 @@ func (s *Server) entriesResource(tool *FilesTool, folder *Folder) map[string]any
 		"appUrl": appURL,
 	}
 	if s.KnowsNoTree {
-		for _, name := range []string{"projectId", "project", "parent", "updatedAt"} {
+		for _, name := range []string{"areaId", "area", "parent", "updatedAt"} {
 			delete(resource, name)
 		}
 	}
@@ -1093,12 +1093,12 @@ func leadOf(body string) string {
 
 func (s *Server) documentResource(tool *FilesTool, document *Document, person *Person) map[string]any {
 	return s.withoutBooks(map[string]any{
-		"id": document.ID, "projectId": tool.ProjectID, "toolId": tool.ID,
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": document.ID, "areaId": tool.AreaID, "toolId": tool.ID,
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"folder": folderReference(folderIn(tool, document.FolderID)), "path": s.pathTo(tool, document.FolderID),
 		"title": document.Title, "body": document.Body, "bodySource": document.Body,
-		"attachments":    s.attachmentsIn(tool.ProjectID, document.Body),
-		"decisionBlocks": s.decisionBlockResources(tool.ProjectID, document.Body, document.Lock, person),
+		"attachments":    s.attachmentsIn(tool.AreaID, document.Body),
+		"decisionBlocks": s.decisionBlockResources(tool.AreaID, document.Body, document.Lock, person),
 		"locked":         document.Lock != nil,
 		"lockedAt":       lockedAt(document.Lock),
 		"lockedBy":       s.lockedBy(document.Lock),
@@ -1108,7 +1108,7 @@ func (s *Server) documentResource(tool *FilesTool, document *Document, person *P
 		"commentCount": len(document.Comments),
 		"createdAt":    timestamp(document.CreatedAt), "editedAt": editedAt(document.CreatedAt, document.UpdatedAt),
 		"updatedAt": timestamp(document.UpdatedAt), "creator": s.personReference(document.CreatorID),
-		"comments": s.commentResources(tool.ProjectID, s.documentURL(tool, document), document.Comments),
+		"comments": s.commentResources(tool.AreaID, s.documentURL(tool, document), document.Comments),
 		"labels":   s.labelResources(s.LabelsOn(document.ID)),
 		"appUrl":   s.documentURL(tool, document),
 	}, "inNavigation", "book")
@@ -1116,17 +1116,17 @@ func (s *Server) documentResource(tool *FilesTool, document *Document, person *P
 
 func (s *Server) filesUploadResource(tool *FilesTool, upload *FilesUpload) map[string]any {
 	return map[string]any{
-		"id": upload.ID, "projectId": tool.ProjectID, "toolId": tool.ID,
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": upload.ID, "areaId": tool.AreaID, "toolId": tool.ID,
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"folder": folderReference(folderIn(tool, upload.FolderID)), "path": s.pathTo(tool, upload.FolderID),
 		"title": upload.Title, "file": s.attachmentResource(upload.BlobID),
 		"description": upload.Description, "descriptionSource": upload.Description,
-		"attachments":  s.attachmentsIn(tool.ProjectID, upload.Description),
+		"attachments":  s.attachmentsIn(tool.AreaID, upload.Description),
 		"archived":     upload.Archived || folderIsOutOfUse(tool, upload.FolderID),
 		"commentCount": len(upload.Comments),
 		"createdAt":    timestamp(upload.CreatedAt), "editedAt": editedAt(upload.CreatedAt, upload.UpdatedAt),
 		"updatedAt": timestamp(upload.UpdatedAt), "creator": s.personReference(upload.CreatorID),
-		"comments": s.commentResources(tool.ProjectID, s.filesUploadURL(tool, upload), upload.Comments),
+		"comments": s.commentResources(tool.AreaID, s.filesUploadURL(tool, upload), upload.Comments),
 		"labels":   s.labelResources(s.LabelsOn(upload.ID)),
 		"appUrl":   s.filesUploadURL(tool, upload),
 	}
@@ -1182,22 +1182,22 @@ func (s *Server) pathTo(tool *FilesTool, folderID string) []any {
 	return path
 }
 
-func (s *Server) projectReference(projectID string) any {
-	project := s.projectWithID(projectID)
-	if project == nil {
+func (s *Server) areaReference(areaID string) any {
+	area := s.areaWithID(areaID)
+	if area == nil {
 		return nil
 	}
-	return map[string]any{"id": project.ID, "name": project.Name}
+	return map[string]any{"id": area.ID, "name": area.Name}
 }
 
-// toolResource is a tool as its own address answers it: with the project it
-// stands in, so that whoever holds only the tool learns its project.
-func (s *Server) toolResource(id, projectID, title, appURL string) map[string]any {
-	return map[string]any{"id": id, "projectId": projectID, "project": s.projectReference(projectID), "title": title, "appUrl": appURL}
+// toolResource is a tool as its own address answers it: with the area it
+// stands in, so that whoever holds only the tool learns its area.
+func (s *Server) toolResource(id, areaID, title, appURL string) map[string]any {
+	return map[string]any{"id": id, "areaId": areaID, "area": s.areaReference(areaID), "title": title, "appUrl": appURL}
 }
 
 func (s *Server) filesToolURL(tool *FilesTool) string {
-	return s.URL + "/projects/" + tool.ProjectID + "/files/" + tool.ID
+	return s.URL + "/areas/" + tool.AreaID + "/files/" + tool.ID
 }
 
 func (s *Server) documentURL(tool *FilesTool, document *Document) string {

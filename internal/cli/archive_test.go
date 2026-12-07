@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// everyWrite is one call per command that writes into a project, against the
+// everyWrite is one call per command that writes into an area, against the
 // fixture of e. It first puts there what some of them need: a comment, a step,
 // a card in the trash and entries of Docs & Files in the trash and the archive.
 func everyWrite(e *testEnv) map[string][]string {
@@ -54,7 +54,7 @@ func everyWrite(e *testEnv) map[string][]string {
 	e.server.OpenConsole(f.Board, f.Bruno)
 
 	return map[string][]string{
-		"projects edit":     {"projects", "edit", f.Project.ID, "--name", "Renamed"},
+		"areas edit":        {"areas", "edit", f.Area.ID, "--name", "Renamed"},
 		"cards create":      {"cards", "create", "--board", f.Board.ID, "--title", "New"},
 		"cards edit":        {"cards", "edit", card, "--title", "Renamed"},
 		"cards move":        {"cards", "move", card, "--column", "not_now"},
@@ -97,7 +97,7 @@ func everyWrite(e *testEnv) map[string][]string {
 
 		"docs create":                  {"docs", "create", "--tool", f.Files.ID, "--title", "A new page", "--audience", "nobody"},
 		"docs edit":                    {"docs", "edit", document, "--title", "Renamed", "--force"},
-		"docs uploads create":          {"docs", "uploads", "create", aFileToUpload(e), "--tool", f.Files.ID, "--project", f.Project.ID},
+		"docs uploads create":          {"docs", "uploads", "create", aFileToUpload(e), "--tool", f.Files.ID, "--area", f.Area.ID},
 		"docs uploads edit":            {"docs", "uploads", "edit", upload, "--title", "Renamed", "--force"},
 		"docs uploads versions create": {"docs", "uploads", "versions", "create", upload, aFileToUpload(e)},
 		"docs delete":                  {"docs", "delete", f.DocumentInFolder.ID},
@@ -233,36 +233,36 @@ func everyWrite(e *testEnv) map[string][]string {
 		"labels edit":          {"labels", "edit", "Stage::Ready", "--board", f.Board.ID, "--color", "teal"},
 		"labels move":          {"labels", "move", "Stage::Late", "--board", f.Board.ID, "--first"},
 		"labels rename-scope":  {"labels", "rename-scope", "Stage", "Phase", "--board", f.Board.ID},
-		"labels delete":        {"labels", "delete", "Plain", "--project", f.Project.ID},
+		"labels delete":        {"labels", "delete", "Plain", "--area", f.Area.ID},
 		"cards label":          {"cards", "label", card, "Stage::Ready"},
 		"cards unlabel":        {"cards", "unlabel", card, "Plain"},
 		"docs label":           {"docs", "label", document, "Draft"},
 		"docs unlabel":         {"docs", "unlabel", document, "Draft"},
 		"docs uploads label":   {"docs", "uploads", "label", upload, "Plain"},
 		"docs uploads unlabel": {"docs", "uploads", "unlabel", upload, "Draft"},
-		"people add":           {"people", "add", f.Project.ID, f.Theo.ID},
-		"people remove":        {"people", "remove", f.Project.ID, f.Anke.ID},
-		"tools add":            {"tools", "add", f.Project.ID, "--type", "board", "--title", "Review"},
-		"tools rename":         {"tools", "rename", f.Project.ID, f.Board.ID, "--title", "Review"},
-		"tools move":           {"tools", "move", f.Project.ID, f.Board.ID, "--after", chat},
-		"tools trash":          {"tools", "trash", f.Project.ID, f.Board.ID},
+		"people add":           {"people", "add", f.Area.ID, f.Theo.ID},
+		"people remove":        {"people", "remove", f.Area.ID, f.Anke.ID},
+		"tools add":            {"tools", "add", f.Area.ID, "--type", "board", "--title", "Review"},
+		"tools rename":         {"tools", "rename", f.Area.ID, f.Board.ID, "--title", "Review"},
+		"tools move":           {"tools", "move", f.Area.ID, f.Board.ID, "--after", chat},
+		"tools trash":          {"tools", "trash", f.Area.ID, f.Board.ID},
 	}
 }
 
-// notAWriteIntoAProject are the commands that read, that write nowhere on the
-// host, or that write where no project is: the read mark of a chat is taken in
-// an archived project as well, and so is a reminder, which is one's own; a
+// notAWriteIntoAnArea are the commands that read, that write nowhere on the
+// host, or that write where no area is: the read mark of a chat is taken in
+// an archived area as well, and so is a reminder, which is one's own; a
 // conversation hangs on none. The own coordinator entry of a board is removed
-// in an archived project as well. A line of the bell is one's own, and one about an
-// archived project is not found at all. The mark of a console is taken in an
-// archived project as well. An upload is tested by itself, because it needs a
+// in an archived area as well. A line of the bell is one's own, and one about an
+// archived area is not found at all. The mark of a console is taken in an
+// archived area as well. An upload is tested by itself, because it needs a
 // file, and so is the mirror of a closing message, which needs the input of a
 // hook and fails for nothing, and so is a write of the coordination notes,
 // which only an agent holding the board makes.
-var notAWriteIntoAProject = []string{
+var notAWriteIntoAnArea = []string{
 	"auth login", "auth logout", "auth status", "profiles list", "profiles rename", "profiles remove", "profiles default", "setup", "doctor", "me", "version", "commands",
 	"skill show", "skill install", "skill status",
-	"projects list", "projects create", "tools list", "labels list", "boards list", "boards show", "boards archive", "people list", "trash list",
+	"areas list", "areas create", "tools list", "labels list", "boards list", "boards show", "boards archive", "people list", "trash list",
 	"config get", "config set",
 	"cards mine", "cards show", "cards notes show", "cards notes attachments list", "cards notes attachments show", "cards notes attachments download", "comments list", "comments unread", "cards steps list", "chats list", "chats show", "messages list",
 	"docs tools", "docs tool", "docs list", "docs show", "docs uploads show", "docs book", "docs export", "docs folders show",
@@ -288,13 +288,13 @@ var notAWriteIntoAProject = []string{
 
 // A command that is new has to be put into one of the two lists, so that a way
 // of writing cannot go untested.
-func TestEveryCommandIsKnownToWriteIntoAProjectOrNot(t *testing.T) {
+func TestEveryCommandIsKnownToWriteIntoAnAreaOrNot(t *testing.T) {
 	e := newTestEnv(t)
 	known := map[string]bool{}
 	for name := range everyWrite(e) {
 		known[name] = true
 	}
-	for _, name := range notAWriteIntoAProject {
+	for _, name := range notAWriteIntoAnArea {
 		if known[name] {
 			t.Errorf("%q is in both lists", name)
 		}
@@ -304,7 +304,7 @@ func TestEveryCommandIsKnownToWriteIntoAProjectOrNot(t *testing.T) {
 	root := newApp(t.Context(), strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, func(string) string { return "" }).newRootCmd()
 	for _, name := range commandPaths(root) {
 		if !known[name] {
-			t.Errorf("%q is in neither list: does it write into a project?", name)
+			t.Errorf("%q is in neither list: does it write into an area?", name)
 		}
 		delete(known, name)
 	}
@@ -313,24 +313,24 @@ func TestEveryCommandIsKnownToWriteIntoAProjectOrNot(t *testing.T) {
 	}
 }
 
-func TestEveryWriteIntoAnArchivedProjectSaysThatItIsArchived(t *testing.T) {
+func TestEveryWriteIntoAnArchivedAreaSaysThatItIsArchived(t *testing.T) {
 	for name := range everyWrite(newTestEnv(t)) {
 		t.Run(name, func(t *testing.T) {
 			e := newTestEnv(t)
 			args := everyWrite(e)[name]
 			writesBefore := len(e.server.WritingRequests())
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 
 			env, r := e.runJSON("", args...)
 			expectCode(t, r, ExitValidation)
-			if env.Code != CodeValidation || env.Meta["apiCode"] != "projectArchived" {
+			if env.Code != CodeValidation || env.Meta["apiCode"] != "areaArchived" {
 				t.Fatalf("code %q, apiCode %v", env.Code, env.Meta["apiCode"])
 			}
 			if env.Retryable {
-				t.Fatal("retrying cannot help while the project is archived")
+				t.Fatal("retrying cannot help while the area is archived")
 			}
-			if !strings.Contains(env.Hint, "minka projects list --archived") || !strings.Contains(env.Hint, "still be read") {
-				t.Fatalf("hint %q does not say what an archived project is", env.Hint)
+			if !strings.Contains(env.Hint, "minka areas list --archived") || !strings.Contains(env.Hint, "still be read") {
+				t.Fatalf("hint %q does not say what an archived area is", env.Hint)
 			}
 			if len(e.server.WritingRequests()) != writesBefore+1 {
 				t.Fatal("the command did not try to write")
@@ -339,37 +339,37 @@ func TestEveryWriteIntoAnArchivedProjectSaysThatItIsArchived(t *testing.T) {
 	}
 }
 
-func TestAnUploadIntoAnArchivedProjectSaysThatItIsArchived(t *testing.T) {
+func TestAnUploadIntoAnArchivedAreaSaysThatItIsArchived(t *testing.T) {
 	e := newTestEnv(t)
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 	file := filepath.Join(t.TempDir(), "notes.txt")
 	if err := os.WriteFile(file, []byte("a few words"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	env, r := e.runJSON("", "uploads", "create", file, "--project", e.fixture.Project.ID)
+	env, r := e.runJSON("", "uploads", "create", file, "--area", e.fixture.Area.ID)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "projectArchived" || !strings.Contains(env.Hint, "--archived") {
+	if env.Meta["apiCode"] != "areaArchived" || !strings.Contains(env.Hint, "--archived") {
 		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 	}
 }
 
-func TestAnArchivedProjectCanStillBeRead(t *testing.T) {
+func TestAnArchivedAreaCanStillBeRead(t *testing.T) {
 	e := newTestEnv(t)
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 
 	for _, args := range [][]string{
-		{"boards", "list", e.fixture.Project.ID},
+		{"boards", "list", e.fixture.Area.ID},
 		{"boards", "show", e.fixture.Board.ID},
 		{"cards", "show", e.fixture.CardInDoing.ID},
 		{"cards", "steps", "list", e.fixture.CardInDoing.ID},
-		{"people", "list", e.fixture.Project.ID},
-		{"trash", "list", e.fixture.Project.ID},
-		{"chats", "list", e.fixture.Project.ID},
+		{"people", "list", e.fixture.Area.ID},
+		{"trash", "list", e.fixture.Area.ID},
+		{"chats", "list", e.fixture.Area.ID},
 		{"messages", "list", e.fixture.Chat.ID},
 		{"chats", "mark-read", e.fixture.Chat.ID},
-		{"posts", "tools", e.fixture.Project.ID},
-		{"posts", "categories", e.fixture.Project.ID},
+		{"posts", "tools", e.fixture.Area.ID},
+		{"posts", "categories", e.fixture.Area.ID},
 		{"posts", "list", e.fixture.Posts.ID},
 		{"posts", "list", e.fixture.Posts.ID, "--archived"},
 		{"posts", "show", e.fixture.Post.ID},
@@ -381,55 +381,55 @@ func TestAnArchivedProjectCanStillBeRead(t *testing.T) {
 	}
 }
 
-func TestSomebodyOutsideAnArchivedProjectLearnsNothingAboutIt(t *testing.T) {
+func TestSomebodyOutsideAnArchivedAreaLearnsNothingAboutIt(t *testing.T) {
 	e := newTestEnv(t)
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 	e.vars["MINKA_TOKEN"] = e.fixture.StrangerToken
 
 	env, r := e.runJSON("", "comments", "create", e.fixture.CardInDoing.ID, "A comment")
 	expectCode(t, r, ExitNotFound)
-	if env.Meta["apiCode"] == "projectArchived" {
-		t.Fatal("somebody outside the project is told that it is archived")
+	if env.Meta["apiCode"] == "areaArchived" {
+		t.Fatal("somebody outside the area is told that it is archived")
 	}
 	if !strings.Contains(env.Hint, "trash") {
 		t.Fatalf("hint %q does not name the trash", env.Hint)
 	}
 }
 
-func TestProjectsListKeepsTheArchivedOnesBehindAFlag(t *testing.T) {
+func TestAreasListKeepsTheArchivedOnesBehindAFlag(t *testing.T) {
 	e := newTestEnv(t)
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 
 	names := func(args ...string) (string, []string) {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitOK)
-		var projects []struct{ Name, Status string }
-		if err := json.Unmarshal(env.Data, &projects); err != nil {
+		var areas []struct{ Name, Status string }
+		if err := json.Unmarshal(env.Data, &areas); err != nil {
 			t.Fatal(err)
 		}
 		var list []string
-		for _, p := range projects {
+		for _, p := range areas {
 			list = append(list, p.Name+":"+p.Status)
 		}
 		return env.Summary, list
 	}
 
-	if _, inUse := names("projects", "list"); len(inUse) != 0 {
-		t.Fatalf("projects in use: %v", inUse)
+	if _, inUse := names("areas", "list"); len(inUse) != 0 {
+		t.Fatalf("areas in use: %v", inUse)
 	}
-	summary, archived := names("projects", "list", "--archived")
-	if len(archived) != 1 || archived[0] != e.fixture.Project.Name+":archived" {
-		t.Fatalf("archived projects: %v", archived)
+	summary, archived := names("areas", "list", "--archived")
+	if len(archived) != 1 || archived[0] != e.fixture.Area.Name+":archived" {
+		t.Fatalf("archived areas: %v", archived)
 	}
 	if !strings.Contains(summary, "archived") {
-		t.Fatalf("summary %q does not say which projects these are", summary)
+		t.Fatalf("summary %q does not say which areas these are", summary)
 	}
 	if got := e.server.Requests()[len(e.server.Requests())-1].Query; got != "status=archived" {
 		t.Fatalf("query %q", got)
 	}
 }
 
-func TestCardsMineLeavesOutArchivedProjects(t *testing.T) {
+func TestCardsMineLeavesOutArchivedAreas(t *testing.T) {
 	e := newTestEnv(t)
 	expectCode(t, e.run("", "cards", "assign", e.fixture.CardInDoing.ID, "me", "--json"), ExitOK)
 	before, _ := e.runJSON("", "cards", "mine")
@@ -437,10 +437,10 @@ func TestCardsMineLeavesOutArchivedProjects(t *testing.T) {
 		t.Fatal("the card is not among one's own to begin with")
 	}
 
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 	after, _ := e.runJSON("", "cards", "mine")
 	if strings.Contains(string(after.Data), e.fixture.CardInDoing.ID) {
-		t.Fatal("the card of an archived project is still among one's own")
+		t.Fatal("the card of an archived area is still among one's own")
 	}
 }
 
@@ -449,11 +449,11 @@ func TestAMessageSentBeforeTheArchiveIsRefusedLikeAnyOther(t *testing.T) {
 	id := "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"
 	_, first := e.runJSON("", "messages", "create", e.fixture.Chat.ID, "A word", "--client-message-id", id)
 	expectCode(t, first, ExitOK)
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 
 	env, again := e.runJSON("", "messages", "create", e.fixture.Chat.ID, "A word", "--client-message-id", id)
 	expectCode(t, again, ExitValidation)
-	if env.Meta["apiCode"] != "projectArchived" {
+	if env.Meta["apiCode"] != "areaArchived" {
 		t.Fatalf("apiCode %v", env.Meta["apiCode"])
 	}
 	if env.Retryable {
@@ -463,8 +463,8 @@ func TestAMessageSentBeforeTheArchiveIsRefusedLikeAnyOther(t *testing.T) {
 
 func TestAConversationIsWrittenToWhateverIsArchived(t *testing.T) {
 	e := newTestEnv(t)
-	for _, project := range e.server.Projects {
-		project.Archived = true
+	for _, area := range e.server.Areas {
+		area.Archived = true
 	}
 	file := filepath.Join(t.TempDir(), "notes.txt")
 	if err := os.WriteFile(file, []byte("a few words"), 0o600); err != nil {
@@ -476,14 +476,14 @@ func TestAConversationIsWrittenToWhateverIsArchived(t *testing.T) {
 	expectCode(t, e.run("", "uploads", "create", file, "--conversation", conversation, "--json"), ExitOK)
 }
 
-func TestProjectsInUseAreNeverPassedOffAsArchived(t *testing.T) {
+func TestAreasInUseAreNeverPassedOffAsArchived(t *testing.T) {
 	e := newTestEnv(t)
-	e.server.IgnoresProjectStatus = true
+	e.server.IgnoresAreaStatus = true
 
-	env, r := e.runJSON("", "projects", "list", "--archived")
+	env, r := e.runJSON("", "areas", "list", "--archived")
 	expectCode(t, r, ExitAPI)
-	if strings.Contains(r.stdout, e.fixture.Project.Name) {
-		t.Fatalf("a project in use is listed as archived: %s", r.stdout)
+	if strings.Contains(r.stdout, e.fixture.Area.Name) {
+		t.Fatalf("an area in use is listed as archived: %s", r.stdout)
 	}
 	if env.Hint == "" {
 		t.Fatal("no hint")

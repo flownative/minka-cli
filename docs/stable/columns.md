@@ -80,8 +80,8 @@ shows none.
   board and refuses any neighbour that is no other working column of it as a
   usage error before the move (C-102); Minka's refusal is unreachable from it
   and still has a hint. A column that stands where it is asked to go already
-  is no write while the project is in use.
-- **`delete`** puts a working column into the trash of its project, 204, and a
+  is no write while the area is in use.
+- **`delete`** puts a working column into the trash of its area, 204, and a
   second call is 404. Its cards are not touched: they stay in it and travel
   with it, so none of the cards standing in it is at its address while it is in
   the trash, a card of
@@ -96,17 +96,17 @@ control characters.
 ## Who may, and the order of the refusals
 
 Only the team writes. Minka finds a column by its identifier alone among the
-boards the token sees, and a client of the project then gets the 404 of a
+boards the token sees, and a client of the area then gets the 404 of a
 column that does not exist, on every column write and before anything else is
 judged: no body, field, system column, archive or write that would change
 nothing is told to a client. The same holds for `columns on-hold` and for a
 new column on a board the client sees. For the team, a write that fails is
-answered in this order: `projectArchived`, then the code of a system column
+answered in this order: `areaArchived`, then the code of a system column
 where one applies (`systemColumnHasNoColor`, `systemColumnCannotMove`,
 `systemColumnCannotBeRemoved`), and then the 404 of an address that names
 nothing. A request that writes nothing — the same title again, a move to where
-the column stands — answers 200 while the project is in use and
-`projectArchived` in an archived one; the same colour again is a write.
+the column stands — answers 200 while the area is in use and
+`areaArchived` in an archived one; the same colour again is a write.
 
 Per route, in order:
 
@@ -121,7 +121,7 @@ Per route, in order:
 A write that fails answers in the order of the paragraph above, so a
 neighbour on another board is told before the archive and before
 `systemColumnCannotMove`, and a null colour on Triage, Not now or Done in an
-archived project is `projectArchived`. The CLI keys on the codes, not on their
+archived area is `areaArchived`. The CLI keys on the codes, not on their
 order, and checks every ID as a UUID before a request, so the 404 of a
 neighbour that is no identifier is unreachable from it.
 

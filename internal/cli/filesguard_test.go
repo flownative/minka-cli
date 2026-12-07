@@ -31,11 +31,11 @@ func TestTheGuardOverFilesStandsAsideWhereMinkaRefusesTheWrite(t *testing.T) {
 			e.server.PutInTheArchive(card)
 			return []string{"cards", "edit", card.ID, "--description", "Plain"}
 		}, ExitValidation, apiCodeCardArchived},
-		"a card in an archived project": {func(e *testEnv) []string {
+		"a card in an archived area": {func(e *testEnv) []string {
 			e.fixture.CardInTriage.Description = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"cards", "edit", e.fixture.CardInTriage.ID, "--description", "Plain"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"a comment of somebody else on a card": {func(e *testEnv) []string {
 			card := e.fixture.CardInTriage
 			others := &fakeapi.Comment{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e522", AuthorID: e.fixture.Anke.ID, Body: withMention, CreatedAt: time.Now()}
@@ -49,25 +49,25 @@ func TestTheGuardOverFilesStandsAsideWhereMinkaRefusesTheWrite(t *testing.T) {
 			e.server.PutInTheArchive(card)
 			return []string{"comments", "edit", card.ID, others.ID, "Plain"}
 		}, ExitValidation, apiCodeCardArchived},
-		"a comment of somebody else on a card in an archived project": {func(e *testEnv) []string {
+		"a comment of somebody else on a card in an archived area": {func(e *testEnv) []string {
 			card := e.fixture.CardInTriage
 			others := &fakeapi.Comment{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e525", AuthorID: e.fixture.Anke.ID, Body: withMention, CreatedAt: time.Now()}
 			card.Comments = append(card.Comments, others)
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"comments", "edit", card.ID, others.ID, "Plain"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"an own comment on a card of the archive": {func(e *testEnv) []string {
 			card := e.fixture.CardInTriage
 			card.Comments[0].Body = withMention
 			e.server.PutInTheArchive(card)
 			return []string{"comments", "edit", card.ID, card.Comments[0].ID, "Plain"}
 		}, ExitValidation, apiCodeCardArchived},
-		"an own comment on a card in an archived project": {func(e *testEnv) []string {
+		"an own comment on a card in an archived area": {func(e *testEnv) []string {
 			card := e.fixture.CardInTriage
 			card.Comments[0].Body = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"comments", "edit", card.ID, card.Comments[0].ID, "Plain"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"a document of the archive": {func(e *testEnv) []string {
 			e.fixture.ArchivedDocument.Body = withMention
 			return []string{"docs", "edit", e.fixture.ArchivedDocument.ID, "--body", "Plain", "--force"}
@@ -76,11 +76,11 @@ func TestTheGuardOverFilesStandsAsideWhereMinkaRefusesTheWrite(t *testing.T) {
 			e.fixture.DocumentBelowTheArchivedFolder.Body = withMention
 			return []string{"docs", "edit", e.fixture.DocumentBelowTheArchivedFolder.ID, "--body", "Plain", "--force"}
 		}, ExitValidation, apiCodeDocumentArchived},
-		"a document in an archived project": {func(e *testEnv) []string {
+		"a document in an archived area": {func(e *testEnv) []string {
 			e.fixture.Document.Body = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"docs", "edit", e.fixture.Document.ID, "--body", "Plain", "--force"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"an upload of the archive": {func(e *testEnv) []string {
 			upload := e.fixture.FilesUpload
 			upload.Description, upload.Archived = withMention, true
@@ -91,11 +91,11 @@ func TestTheGuardOverFilesStandsAsideWhereMinkaRefusesTheWrite(t *testing.T) {
 			upload.Description, upload.FolderID = withMention, e.fixture.ArchivedFolder.ID
 			return []string{"docs", "uploads", "edit", upload.ID, "--description", "Plain", "--force"}
 		}, ExitValidation, apiCodeUploadArchived},
-		"an upload in an archived project": {func(e *testEnv) []string {
+		"an upload in an archived area": {func(e *testEnv) []string {
 			e.fixture.FilesUpload.Description = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"docs", "uploads", "edit", e.fixture.FilesUpload.ID, "--description", "Plain", "--force"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"a comment of somebody else on a document": {func(e *testEnv) []string {
 			document := e.fixture.Document
 			document.Comments[0].Body = withMention
@@ -119,51 +119,51 @@ func TestTheGuardOverFilesStandsAsideWhereMinkaRefusesTheWrite(t *testing.T) {
 			upload.Comments[0].Body = withMention
 			return []string{"docs", "comments", "edit", "--upload", upload.ID, upload.Comments[0].ID, "Plain"}
 		}, ExitValidation, apiCodeUploadArchived},
-		"an own comment on an upload in an archived project": {func(e *testEnv) []string {
+		"an own comment on an upload in an archived area": {func(e *testEnv) []string {
 			upload := e.fixture.FilesUpload
 			upload.Comments[0].Body = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"docs", "comments", "edit", "--upload", upload.ID, upload.Comments[0].ID, "Plain"}
-		}, ExitValidation, apiCodeProjectArchived},
-		"an own answer in an archived project": {func(e *testEnv) []string {
+		}, ExitValidation, apiCodeAreaArchived},
+		"an own answer in an archived area": {func(e *testEnv) []string {
 			e.fixture.BrunosAnswer.Body = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"checkins", "answers", "edit", e.fixture.BrunosAnswer.ID, "Plain"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"a to-do of a list in the archive": {func(e *testEnv) []string {
 			e.fixture.ArchivedListTodo.Notes = withMention
 			return []string{"todos", "edit", e.fixture.ArchivedListTodo.ID, "--notes", "Plain"}
 		}, ExitValidation, apiCodeTodoListArchived},
-		"a to-do in an archived project": {func(e *testEnv) []string {
+		"a to-do in an archived area": {func(e *testEnv) []string {
 			e.fixture.LooseTodo.Notes = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"todos", "edit", e.fixture.LooseTodo.ID, "--notes", "Plain"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"a series of a list in the archive": {func(e *testEnv) []string {
 			e.fixture.Series.Notes = withMention
 			e.fixture.TodoList.Archived = true
 			return []string{"todos", "series", "edit", e.fixture.Series.ID, "--notes", "Plain", "--force"}
 		}, ExitValidation, apiCodeTodoListArchived},
-		"a series in an archived project": {func(e *testEnv) []string {
+		"a series in an archived area": {func(e *testEnv) []string {
 			e.fixture.Series.Notes = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"todos", "series", "edit", e.fixture.Series.ID, "--notes", "Plain", "--force"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"a list of the archive": {func(e *testEnv) []string {
 			e.fixture.ArchivedList.Description = withMention
 			return []string{"todolists", "edit", e.fixture.ArchivedList.ID, "--description", "Plain"}
 		}, ExitValidation, apiCodeTodoListArchived},
-		"a list in an archived project": {func(e *testEnv) []string {
+		"a list in an archived area": {func(e *testEnv) []string {
 			e.fixture.TodoList.Description = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"todolists", "edit", e.fixture.TodoList.ID, "--description", "Plain"}
-		}, ExitValidation, apiCodeProjectArchived},
-		"an own message in a chat of an archived project": {func(e *testEnv) []string {
+		}, ExitValidation, apiCodeAreaArchived},
+		"an own message in a chat of an archived area": {func(e *testEnv) []string {
 			chat := e.fixture.Chat
 			chat.Messages[0].BodyHTML = withMention
-			e.fixture.Project.Archived = true
+			e.fixture.Area.Archived = true
 			return []string{"messages", "edit", chat.ID, chat.Messages[0].ID, "Plain"}
-		}, ExitValidation, apiCodeProjectArchived},
+		}, ExitValidation, apiCodeAreaArchived},
 		"a message in a chat that is not there": {func(e *testEnv) []string {
 			return []string{"messages", "edit", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5ff", e.fixture.Chat.Messages[0].ID, "Plain"}
 		}, ExitNotFound, ""},
@@ -277,7 +277,7 @@ func TestTheGuardOverFilesStandsOnDocumentsInUse(t *testing.T) {
 }
 
 // A comment edit that keeps every file and mention costs no read of the
-// person of the token and none of the projects.
+// person of the token and none of the areas.
 func TestACommentEditThatKeepsItsFilesReadsNobody(t *testing.T) {
 	e := newTestEnv(t)
 	kept := "<div>Still " + aMention + "</div>"
@@ -289,19 +289,19 @@ func TestACommentEditThatKeepsItsFilesReadsNobody(t *testing.T) {
 	runOK(t, e, "docs", "comments", "edit", "--upload", upload.ID, upload.Comments[0].ID, kept, "--format", "html")
 	runOK(t, e, "comments", "edit", card.ID, card.Comments[0].ID, kept, "--format", "html")
 	for _, request := range e.server.Requests() {
-		if request.Path == "/api/v1/me" || request.Path == "/api/v1/projects" {
+		if request.Path == "/api/v1/me" || request.Path == "/api/v1/areas" {
 			t.Fatalf("read %s although nothing was about to be refused", request.Path)
 		}
 	}
 }
 
 // Minka answers an answer of somebody else as one that is not there before it
-// asks whether the project is archived, so exit 2 holds in an archived project
+// asks whether the area is archived, so exit 2 holds in an archived area
 // too, whether this side answers it or Minka does.
-func TestSomebodyElsesAnswerIsNotFoundBeforeTheArchivedProject(t *testing.T) {
+func TestSomebodyElsesAnswerIsNotFoundBeforeTheArchivedArea(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	f.Project.Archived = true
+	f.Area.Archived = true
 
 	_, r := e.runJSON("", "checkins", "answers", "edit", f.AnkesAnswer.ID, "Mine now")
 	expectCode(t, r, ExitNotFound)

@@ -426,7 +426,7 @@ func TestColumnsDeleteTakesTheColumnAndItsCardsIntoTheTrash(t *testing.T) {
 
 	// The card that lay in the trash before can come back only after its
 	// column, which the API does not bring back.
-	env, r = e.runJSON("", "trash", "list", e.fixture.Project.ID)
+	env, r = e.runJSON("", "trash", "list", e.fixture.Area.ID)
 	expectCode(t, r, ExitOK)
 	var entries []api.TrashEntry
 	if err := json.Unmarshal(env.Data, &entries); err != nil {

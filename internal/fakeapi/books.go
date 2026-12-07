@@ -179,7 +179,7 @@ func (s *Server) changeFilesOrder(w http.ResponseWriter, r *http.Request, person
 		return
 	}
 	folder, ok := s.folderToWriteIn(w, tool, deref(folderID))
-	if !ok || s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if !ok || s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if s.isAClient(person.ID) {
@@ -199,7 +199,7 @@ func (s *Server) changeFilesOrder(w http.ResponseWriter, r *http.Request, person
 // namedNeighbours reads the neighbours a move names, nil where it names
 // neither. Each has to be an identifier or empty, and the place the entry
 // goes to has to be arranged by hand.
-func (s *Server) namedNeighbours(w http.ResponseWriter, fields map[string]any, tool *FilesTool, project *Project, place string) ([]string, bool) {
+func (s *Server) namedNeighbours(w http.ResponseWriter, fields map[string]any, tool *FilesTool, area *Area, place string) ([]string, bool) {
 	_, previousGiven := fields["previousEntryId"]
 	_, nextGiven := fields["nextEntryId"]
 	if !previousGiven && !nextGiven {
@@ -217,7 +217,7 @@ func (s *Server) namedNeighbours(w http.ResponseWriter, fields map[string]any, t
 		}
 		neighbours[i] = deref(value)
 	}
-	if s.refusedAsArchived(w, project) {
+	if s.refusedAsArchived(w, area) {
 		return nil, false
 	}
 	if !arrangedByHand(tool, place) {

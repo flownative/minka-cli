@@ -39,7 +39,7 @@ func conventionsResource(board *Board, s *Server) any {
 }
 
 // mayWriteConventions says whether a person writes the conventions of a
-// board: a human owner or admin of the organization who is on the project's
+// board: a human owner or admin of the organization who is on the area's
 // team. An agent never is, whatever role it was given.
 func (s *Server) mayWriteConventions(board *Board, person *Person) bool {
 	if kindOf(person) != "human" || !s.seesOnTheTeam(board, person) {
@@ -52,7 +52,7 @@ func (s *Server) mayWriteConventions(board *Board, person *Person) bool {
 // the order of the controller: the board and a client (404), the writer (403)
 // before the body is read at all, the text (422: control characters, then
 // invisible ones, then the length), then the text in force,
-// which writes nothing; an archived project is refused only by a write.
+// which writes nothing; an archived area is refused only by a write.
 // It answers the version in force, and 204 while there is none.
 func (s *Server) writeConventions(w http.ResponseWriter, r *http.Request, person *Person) {
 	board := s.visibleBoard(r.PathValue("boardId"), person)
@@ -61,7 +61,7 @@ func (s *Server) writeConventions(w http.ResponseWriter, r *http.Request, person
 		return
 	}
 	if !s.mayWriteConventions(board, person) {
-		writeJSON(w, http.StatusForbidden, errorBody("notAllowedToWriteConventions", "Only a human owner or admin of the organization on the project's team writes the conventions of a board."))
+		writeJSON(w, http.StatusForbidden, errorBody("notAllowedToWriteConventions", "Only a human owner or admin of the organization on the area's team writes the conventions of a board."))
 		return
 	}
 	fields, ok := readBody(w, r)
@@ -95,7 +95,7 @@ func (s *Server) writeConventions(w http.ResponseWriter, r *http.Request, person
 		inForce = board.Conventions[count-1].Text
 	}
 	if normalized != inForce {
-		if s.refusedAsArchived(w, s.projectOf(board)) {
+		if s.refusedAsArchived(w, s.areaOf(board)) {
 			return
 		}
 		board.Conventions = append(board.Conventions, &ConventionsVersion{Text: normalized, At: s.now, WriterID: person.ID})
@@ -124,7 +124,7 @@ func (s *Server) tellTheCoordinators(board *Board, writer *Person) {
 			continue
 		}
 		s.notify(&Notification{
-			PersonID: id, Occasion: "board.conventionsChanged", ActorID: writer.ID, ProjectID: board.ProjectID,
+			PersonID: id, Occasion: "board.conventionsChanged", ActorID: writer.ID, AreaID: board.AreaID,
 			SubjectType: "board", SubjectID: board.ID, SubjectTitle: board.Title,
 			Summary: "“How we work here” changed on " + board.Title,
 		})

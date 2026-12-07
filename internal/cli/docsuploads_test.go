@@ -17,10 +17,10 @@ func putFile(e *testEnv, rest ...string) []string {
 	return slices.Concat([]string{"docs", "uploads", "create", aFileToUpload(e), "--tool", e.fixture.Files.ID}, rest)
 }
 
-// storedFile is a file of Bruno's in the project of the fixture that stands
-// nowhere yet, as "uploads create --project" leaves one.
+// storedFile is a file of Bruno's in the area of the fixture that stands
+// nowhere yet, as "uploads create --area" leaves one.
 func storedFile(e *testEnv) *fakeapi.Upload {
-	file := &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Project.ID, Filename: "notes.txt", ContentType: "text/plain",
+	file := &fakeapi.Upload{ID: storedBlobID, Circle: e.fixture.Area.ID, Filename: "notes.txt", ContentType: "text/plain",
 		Content: []byte("Four hundred."), Size: 13, UploaderID: e.fixture.Bruno.ID}
 	e.server.Uploads = append(e.server.Uploads, file)
 	return file
@@ -41,12 +41,12 @@ func toolUploads(e *testEnv) string {
 	return "/api/v1/files-tools/" + e.fixture.Files.ID + "/uploads"
 }
 
-func projectUploads(e *testEnv) string {
-	return "/api/v1/projects/" + e.fixture.Project.ID + "/uploads"
+func areaUploads(e *testEnv) string {
+	return "/api/v1/areas/" + e.fixture.Area.ID + "/uploads"
 }
 
 // A file of this machine goes in with both requests in one run: the tool is
-// read for its project, the file stored there, and then put into the tool, on
+// read for its area, the file stored there, and then put into the tool, on
 // top of it and named after the file.
 func TestAFileIsPutIntoAToolInOneRun(t *testing.T) {
 	e := newTestEnv(t)
@@ -65,7 +65,7 @@ func TestAFileIsPutIntoAToolInOneRun(t *testing.T) {
 	for _, request := range e.server.Requests() {
 		sent = append(sent, request.Method+" "+request.Path)
 	}
-	want := []string{"GET /api/v1/files-tools/" + e.fixture.Files.ID, "POST " + projectUploads(e), "POST " + toolUploads(e)}
+	want := []string{"GET /api/v1/files-tools/" + e.fixture.Files.ID, "GET /api/v1/areas", "POST " + areaUploads(e), "POST " + toolUploads(e)}
 	if !slices.Equal(sent, want) {
 		t.Fatalf("requests %v, want %v", sent, want)
 	}
@@ -197,16 +197,16 @@ func TestNoStepIsTakenAfterOneThatFailed(t *testing.T) {
 		if env.Meta["apiCode"] != "contentTypeMismatch" || !strings.Contains(env.Hint, "--content-type") {
 			t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 		}
-		if requestsTo(e, http.MethodPost, projectUploads(e)) != 1 || requestsTo(e, http.MethodPost, toolUploads(e)) != 0 {
+		if requestsTo(e, http.MethodPost, areaUploads(e)) != 1 || requestsTo(e, http.MethodPost, toolUploads(e)) != 0 {
 			t.Fatalf("requests %v", e.server.WritingRequests())
 		}
 	})
-	t.Run("the project is archived", func(t *testing.T) {
+	t.Run("the area is archived", func(t *testing.T) {
 		e := newTestEnv(t)
-		e.fixture.Project.Archived = true
+		e.fixture.Area.Archived = true
 		env, r := e.runJSON("", putFile(e)...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodeProjectArchived || requestsTo(e, http.MethodPost, toolUploads(e)) != 0 {
+		if env.Meta["apiCode"] != apiCodeAreaArchived || requestsTo(e, http.MethodPost, toolUploads(e)) != 0 {
 			t.Fatalf("apiCode %v, requests %v", env.Meta["apiCode"], e.server.WritingRequests())
 		}
 	})
@@ -223,44 +223,44 @@ func TestNoStepIsTakenAfterOneThatFailed(t *testing.T) {
 	})
 }
 
-// --project was once how the file found its project. A script that still
-// names it keeps working where it names the project the tool stands in, is
+// --area was once how the file found its area. A script that still
+// names it keeps working where it names the area the tool stands in, is
 // told that the flag is no longer needed, and is refused before the file
 // travels where it names another.
-func TestAProjectStillNamedIsHeldAgainstTheTool(t *testing.T) {
-	t.Run("the project of the tool", func(t *testing.T) {
+func TestAnAreaStillNamedIsHeldAgainstTheTool(t *testing.T) {
+	t.Run("the area of the tool", func(t *testing.T) {
 		e := newTestEnv(t)
-		env := runOK(t, e, putFile(e, "--project", strings.ToUpper(e.fixture.Project.ID))...)
-		if !strings.Contains(env.Notice, "--project is no longer needed") {
+		env := runOK(t, e, putFile(e, "--area", strings.ToUpper(e.fixture.Area.ID))...)
+		if !strings.Contains(env.Notice, "--area is no longer needed") {
 			t.Fatalf("notice %q", env.Notice)
 		}
-		if requestsTo(e, http.MethodPost, projectUploads(e)) != 1 || requestsTo(e, http.MethodPost, toolUploads(e)) != 1 {
+		if requestsTo(e, http.MethodPost, areaUploads(e)) != 1 || requestsTo(e, http.MethodPost, toolUploads(e)) != 1 {
 			t.Fatalf("requests %v", e.server.WritingRequests())
 		}
 	})
-	t.Run("the project of the tool, and the second step refused", func(t *testing.T) {
+	t.Run("the area of the tool, and the second step refused", func(t *testing.T) {
 		e := newTestEnv(t)
-		env, r := e.runJSON("", putFile(e, "--project", e.fixture.Project.ID, "--folder", e.fixture.ArchivedFolder.ID)...)
+		env, r := e.runJSON("", putFile(e, "--area", e.fixture.Area.ID, "--folder", e.fixture.ArchivedFolder.ID)...)
 		expectCode(t, r, ExitValidation)
-		if !strings.Contains(env.Notice, "--project is no longer needed") {
+		if !strings.Contains(env.Notice, "--area is no longer needed") {
 			t.Fatalf("notice %q", env.Notice)
 		}
 	})
-	t.Run("another project", func(t *testing.T) {
+	t.Run("another area", func(t *testing.T) {
 		e := newTestEnv(t)
-		e.fixture.OtherProject.MemberIDs = append(e.fixture.OtherProject.MemberIDs, e.fixture.Bruno.ID)
-		env, r := e.runJSON("", putFile(e, "--project", e.fixture.OtherProject.ID)...)
+		e.fixture.OtherArea.MemberIDs = append(e.fixture.OtherArea.MemberIDs, e.fixture.Bruno.ID)
+		env, r := e.runJSON("", putFile(e, "--area", e.fixture.OtherArea.ID)...)
 		expectCode(t, r, ExitNotFound)
-		if !strings.Contains(env.Error, "stands in project "+e.fixture.Project.ID) || !strings.Contains(env.Hint, "leave it out") {
-			t.Fatalf("error %q, hint %q: the project of the tool and the remedy are not named", env.Error, env.Hint)
+		if !strings.Contains(env.Error, "stands in area "+e.fixture.Area.ID) || !strings.Contains(env.Hint, "leave it out") {
+			t.Fatalf("error %q, hint %q: the area of the tool and the remedy are not named", env.Error, env.Hint)
 		}
 		if writes := e.server.WritingRequests(); len(writes) != 0 {
 			t.Fatalf("%d writes went out, the first to %s", len(writes), writes[0].Path)
 		}
 	})
-	t.Run("a project that is no ID", func(t *testing.T) {
+	t.Run("an area that is no ID", func(t *testing.T) {
 		e := newTestEnv(t)
-		_, r := e.runJSON("", putFile(e, "--project", "Test-Projekt")...)
+		_, r := e.runJSON("", putFile(e, "--area", "Test-Projekt")...)
 		expectCode(t, r, ExitUsage)
 		if len(e.server.Requests()) != 0 {
 			t.Fatal("a request went out")
@@ -285,7 +285,7 @@ func TestAStoredFileIsHandedOverWhereTheSecondStepWasRefused(t *testing.T) {
 	}
 
 	runOK(t, e, "docs", "uploads", "create", "--blob", stored, "--tool", e.fixture.Files.ID)
-	if requestsTo(e, http.MethodPost, projectUploads(e)) != 1 {
+	if requestsTo(e, http.MethodPost, areaUploads(e)) != 1 {
 		t.Fatal("the file was sent a second time")
 	}
 }
@@ -348,7 +348,7 @@ func TestAFileOrABlobIsGivenAndNeverBoth(t *testing.T) {
 		"neither":                {"docs", "uploads", "create", "--tool", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"},
 		"both":                   {"docs", "uploads", "create", "notes.txt", "--blob", storedBlobID, "--tool", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"},
 		"blob with name":         {"docs", "uploads", "create", "--blob", storedBlobID, "--name", "x.txt", "--tool", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"},
-		"blob with project":      {"docs", "uploads", "create", "--blob", storedBlobID, "--project", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f7", "--tool", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"},
+		"blob with area":         {"docs", "uploads", "create", "--blob", storedBlobID, "--area", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f7", "--tool", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"},
 		"blob with content-type": {"docs", "uploads", "create", "--blob", storedBlobID, "--content-type", "text/plain", "--tool", "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 )
 
 // oneTool describes the read of one tool by its ID alone, which every group of
-// a kind of tool offers beside the list of the tools of a project.
+// a kind of tool offers beside the list of the tools of an area.
 type oneTool struct {
 	group        string // the command group, which names what the tool holds
 	kind         string // the kind of tool, as a sentence names it
@@ -25,9 +25,9 @@ type oneTool struct {
 func (a *app) newOneToolCmd(t oneTool) *cobra.Command {
 	return &cobra.Command{
 		Use:   "tool <toolId>",
-		Short: fmt.Sprintf("Show a %s with the project it stands in", t.kind),
-		Long: fmt.Sprintf(`Shows a %s by its ID alone: its title, the project it stands in and its
-address on the web. A tool the project no longer lists among those in use is
+		Short: fmt.Sprintf("Show a %s with the area it stands in", t.kind),
+		Long: fmt.Sprintf(`Shows a %s by its ID alone: its title, the area it stands in and its
+address on the web. A tool the area no longer lists among those in use is
 shown too. What it holds is read with "%s".`, t.kind, t.holds),
 		Args: requireArgs("toolId"),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -42,13 +42,13 @@ shown too. What it holds is read with "%s".`, t.kind, t.holds),
 
 			return a.ok(success{
 				data:    raw,
-				summary: fmt.Sprintf("%s %s in %s", t.kind, tool.Title, tool.Project.Name),
+				summary: fmt.Sprintf("%s %s in %s", t.kind, tool.Title, tool.Area.Name),
 				breadcrumbs: []Breadcrumb{
 					{Action: "holds", Cmd: "minka " + strings.Replace(t.holds, "<toolId>", tool.ID, 1), Description: "Read what the tool holds"},
-					{Action: "tools", Cmd: "minka " + t.group + " tools " + tool.ProjectID, Description: "List the tools of this kind in the project"},
+					{Action: "tools", Cmd: "minka " + t.group + " tools " + tool.AreaID, Description: "List the tools of this kind in the area"},
 				},
 				text: func(w io.Writer) {
-					fmt.Fprintf(w, "%s\nProject: %s\nID:      %s\nURL:     %s\n", tool.Title, tool.Project.Name, tool.ID, tool.AppURL)
+					fmt.Fprintf(w, "%s\nArea:    %s\nID:      %s\nURL:     %s\n", tool.Title, tool.Area.Name, tool.ID, tool.AppURL)
 					if extra != "" {
 						fmt.Fprintln(w, extra)
 					}
@@ -72,7 +72,7 @@ func asTool(read func(client *api.Client, ctx context.Context, toolID string) (a
 func (a *app) newTodoListsToolCmd() *cobra.Command {
 	return a.newOneToolCmd(oneTool{
 		group: "todolists", kind: "To-dos tool", holds: "todolists list <toolId>",
-		notFoundHint: "There is no such To-dos tool, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. List the tools of a project with: minka todolists tools <projectId>",
+		notFoundHint: "There is no such To-dos tool, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. List the tools of an area with: minka todolists tools <areaId>",
 		read:         asTool((*api.Client).TodosTool),
 	})
 }
@@ -88,7 +88,7 @@ func (a *app) newPostsToolCmd() *cobra.Command {
 func (a *app) newDocsToolCmd() *cobra.Command {
 	return a.newOneToolCmd(oneTool{
 		group: "docs", kind: "Docs & Files tool", holds: "docs list <toolId>",
-		notFoundHint: filesToolNotFoundHint + " The tools of a project: minka docs tools <projectId>",
+		notFoundHint: filesToolNotFoundHint + " The tools of an area: minka docs tools <areaId>",
 		read:         asTool((*api.Client).FilesTool),
 	})
 }

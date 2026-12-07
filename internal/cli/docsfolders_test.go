@@ -5,14 +5,14 @@ import (
 	"testing"
 )
 
-// A folder is shown by its ID alone, with its project and the folder it
+// A folder is shown by its ID alone, with its area and the folder it
 // stands in; the data is Minka's answer as it came.
 func TestAFolderIsShownByItsIDAlone(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	env := runOK(t, e, "docs", "folders", "show", f.ArchivedFolder.ID)
 	data := decode(t, env.Data)
-	if data["parent"].(map[string]any)["id"] != f.Folder.ID || data["projectId"] != f.Project.ID || data["archived"] != true {
+	if data["parent"].(map[string]any)["id"] != f.Folder.ID || data["areaId"] != f.Area.ID || data["archived"] != true {
 		t.Fatalf("data %v", data)
 	}
 	if env.Summary != "Folder Last year in Documents of Test-Projekt: 0 folders, 1 document and 0 files, in the archive" {

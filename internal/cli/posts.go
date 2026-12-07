@@ -24,9 +24,9 @@ const (
 	apiCodePostsBeforeUnknown   = "postsBeforeUnknown"
 )
 
-const postNotFoundHint = "There is no such post, it is a draft, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. A draft and a post in the trash are reached in Minka on the web only."
+const postNotFoundHint = "There is no such post, it is a draft, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. A draft and a post in the trash are reached in Minka on the web only."
 
-const postsToolNotFoundHint = "There is no such Posts tool, it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. The tools of a project: minka posts tools <projectId>"
+const postsToolNotFoundHint = "There is no such Posts tool, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. The tools of an area: minka posts tools <areaId>"
 
 const postBodyHelp = `The body is Markdown by default and is sent as HTML, the way a description is.
 Minka keeps headings, bold, italic, strikethrough, inline code, links, lists,
@@ -47,10 +47,10 @@ is refused with postBodyMissing; a decisions block alone says nothing.
 const postAudienceHelp = audienceHelp + `
 
 Somebody named has to be able to see the post. A post written through the API
-or on the web is shown to no client of the project, so naming a client, or an
+or on the web is shown to no client of the area, so naming a client, or an
 agent working for one, is always refused with personCannotSeeIt. Nothing is
 written then, and sending it again changes nothing: name somebody else.
-"everybody" refuses nobody: it puts the clients of the project on the list of
+"everybody" refuses nobody: it puts the clients of the area on the list of
 the post, and they are not notified of it and cannot open it.`
 
 func (a *app) newPostsCmd() *cobra.Command {
@@ -73,13 +73,13 @@ func (a *app) newPostsCmd() *cobra.Command {
 
 func (a *app) newPostsToolsCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "tools <projectId>",
-		Short: "List the Posts tools of a project",
-		Long: `Lists the Posts tools of a project that are in use, in the order of the project
-page. A project can have more than one. A tool no longer in use is not listed
+		Use:   "tools <areaId>",
+		Short: "List the Posts tools of an area",
+		Long: `Lists the Posts tools of an area that are in use, in the order of the area
+page. An area can have more than one. A tool no longer in use is not listed
 and is still read and written at its own ID. Its posts are read with
 "posts list <toolId>".`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -105,13 +105,13 @@ and is still read and written at its own ID. Its posts are read with
 
 func (a *app) newPostsCategoriesCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "categories <projectId>",
-		Short: "List the kinds a post of a project can be filed under",
-		Long: `Lists the kinds of post a project offers, in the order its members put them.
-Every Posts tool of the project shares the list. posts create --category and
+		Use:   "categories <areaId>",
+		Short: "List the kinds a post of an area can be filed under",
+		Long: `Lists the kinds of post an area offers, in the order its members put them.
+Every Posts tool of the area shares the list. posts create --category and
 posts edit --category take the ID of one. The list itself is written on the
 web.`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -293,11 +293,11 @@ func (a *app) newPostsCreateCmd() *cobra.Command {
 		Use:   "create",
 		Short: "Send a post out in a Posts tool",
 		Long: "Sends a post out in a Posts tool. There are no drafts here: what this writes\n" +
-			"has gone out, and it is shown to no client of the project.\n\n" +
+			"has gone out, and it is shown to no client of the area.\n\n" +
 			postAudienceHelp + "\n\n" +
 			postBodyHelp + "\n\n" +
-			`--category files the post under a kind of the project, by its ID: minka
-posts categories <projectId> lists them.`,
+			`--category files the post under a kind of the area, by its ID: minka
+posts categories <areaId> lists them.`,
 		Example: `  minka posts create --tool 0199... --title "The tent is ordered" --body "It comes on Friday." --audience everybody --json
   minka posts create --tool 0199... --title "Setting up" --audience chosen --notify 0199... --body - < post.md`,
 		Args: requireArgs(),
@@ -336,7 +336,7 @@ posts categories <projectId> lists them.`,
 				if err != nil {
 					return "", toolRefusal(s, err, postsToolNotFoundHint)
 				}
-				return tool.Value.ProjectID, nil
+				return tool.Value.AreaID, nil
 			}, notify)
 			if err != nil {
 				return err
@@ -378,7 +378,7 @@ func (a *app) newPostsEditCmd() *cobra.Command {
 		Use:   "edit <postId>",
 		Short: "Change the title, the body or the kind of a post",
 		Long: "Changes the title, the body, the kind or several of them. What is not given\n" +
-			"stays as it is, and changing a post tells nobody. Anybody in the project may\n" +
+			"stays as it is, and changing a post tells nobody. Anybody in the area may\n" +
 			"change any post; the same text again succeeds and changes nothing.\n\n" +
 			`--title "" does not empty the title: a post needs one, so an empty title exits
 9 (validation) with meta.apiCode postTitleMissing. Neither does --body "": a
@@ -393,9 +393,9 @@ Files and mentions stand in a body as action-text-attachment elements, which
 Markdown cannot hold. To keep them, take the bodySource from posts show --json,
 change it and send it back with --body-format html. A new body that would drop
 them is refused unless --drop-attachments is given; the command reads the post
-first to know. Where it is about to refuse, it reads the archived projects as
-well: in an archived project Minka refuses any body, so the request goes out
-and projectArchived is the answer.`,
+first to know. Where it is about to refuse, it reads the archived areas as
+well: in an archived area Minka refuses any body, so the request goes out
+and areaArchived is the answer.`,
 		Example: `  minka posts edit 0199... --title "The tent comes on Saturday"
   minka posts edit 0199... --body - < post.md
   minka posts edit 0199... --no-category`,
@@ -444,7 +444,7 @@ and projectArchived is the answer.`,
 					return postRefusal(s, err)
 				}
 				// A post in the archive takes no body at all.
-				dropped, err := a.guardOverFiles(s, current.Value.ProjectID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.BodySource, current.Value.Body), *input.Body, dropAttachments,
+				dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.BodySource, current.Value.Body), *input.Body, dropAttachments,
 					"the post has %s, and the new body would drop them",
 					"Change the bodySource from posts show --json and send it back with --body-format html, or give --drop-attachments.")
 				if err != nil {
@@ -545,7 +545,7 @@ func (a *app) newPostsDeleteCmd() *cobra.Command {
 		Aliases: []string{"trash"},
 		Short:   "Move a post to the trash",
 		Long: `Moves a post to the trash, from the list or from the archive, as removing it on
-the web does. Anybody in the project may remove any post.
+the web does. Anybody in the area may remove any post.
 
 A post in the trash reads like one that never existed: showing, changing or
 deleting it again exits with 2 (not_found), and archiving it with 9
@@ -580,7 +580,7 @@ var postComments = commentedKind{
 		if err != nil {
 			return commentedItem{}, err
 		}
-		return commentedItem{projectID: post.Value.ProjectID, closed: closedIf(post.Value.Archived), comments: post.Value.Comments}, nil
+		return commentedItem{areaID: post.Value.AreaID, closed: closedIf(post.Value.Archived), comments: post.Value.Comments}, nil
 	},
 	refusal: func(s *session, err error, _ string) *Error { return postRefusal(s, err) },
 	reactHelp: `Only the comments take reactions through the API. A post itself does not,
@@ -623,7 +623,7 @@ func postRefusal(s *session, err error) *Error {
 	}
 	switch {
 	case e.APICode == apiCodePersonCannotSeeIt:
-		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --notify is a client of the project, or an agent working for one, and a post written through the API or on the web is shown to no client. Name somebody else."
+		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --notify is a client of the area, or an agent working for one, and a post written through the API or on the web is shown to no client. Name somebody else."
 	case e.APICode == apiCodePostArchived:
 		e.Hint = "The post lies in the archive of its tool. It can be read; nothing is written on it until it is back among the posts: minka posts unarchive <postId>."
 	case e.APICode == apiCodePostNotArchived:
@@ -631,7 +631,7 @@ func postRefusal(s *session, err error) *Error {
 	case e.APICode == apiCodePostInTrash:
 		e.Hint = "The post is in the trash, which is not the archive. It comes back in Minka on the web, and can be archived once it is back among the posts."
 	case e.APICode == apiCodePostCategoryUnknown:
-		e.Hint = "The project offers no such kind of post. The kinds: minka posts categories <projectId>."
+		e.Hint = "The area offers no such kind of post. The kinds: minka posts categories <areaId>."
 	case e.APICode == apiCodePostBodyMissing:
 		e.Hint = "A post that goes out says something: give --body with words, a picture or a file. A decisions block alone says nothing."
 	case e.APICode == apiCodeDecisionBlockInvalid:
@@ -744,7 +744,7 @@ func renderArchivedPosts(w io.Writer, posts []api.ArchivedPost) {
 
 func renderPost(w io.Writer, post api.Post) {
 	fmt.Fprintf(w, "# %s\n", post.Title)
-	fmt.Fprintf(w, "Post: %s\nTool: %s (%s)\nProject: %s\n", post.ID, post.Tool.Title, post.ToolID, post.ProjectID)
+	fmt.Fprintf(w, "Post: %s\nTool: %s (%s)\nArea: %s\n", post.ID, post.Tool.Title, post.ToolID, post.AreaID)
 	if post.Category != nil {
 		fmt.Fprintf(w, "Kind: %s\n", *post.Category)
 	}

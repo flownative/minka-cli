@@ -45,11 +45,11 @@ const (
 	rhythmYearly           = "yearly"
 )
 
-const todoSeriesNotFoundHint = "There is no such series, its list is in the trash, it belongs to a project you are not a member of, or you are a client of the project and its list is not shown to you. The series of a list are listed with: minka todos series list <listId>"
+const todoSeriesNotFoundHint = "There is no such series, its list is in the trash, it belongs to an area you are not a member of, or you are a client of the area and its list is not shown to you. The series of a list are listed with: minka todos series list <listId>"
 
 const todoSeriesScheduleHint = "--rhythm is daily, weekly, monthlyOnDay, monthlyOnWeekday or yearly. --weekdays and --weekday take 1 (Monday) to 7 or a name such as mon, and a daily or weekly series needs at least one weekday. --interval is 1 to 99, --day 1 to 31 (a yearly day has to exist in its month in a leap year, so 31 April is none), --instance 1 to 4 or last, --month 1 to 12."
 
-const todoSeriesPeopleHint = "Only members of the project who see the list can be named on a series: a client the list is hidden from cannot. The members are listed by: minka people list <projectId>"
+const todoSeriesPeopleHint = "Only members of the area who see the list can be named on a series: a client the list is hidden from cannot. The members are listed by: minka people list <areaId>"
 
 const todoSeriesScheduleHelp = `--rhythm is one of Minka's five words, and each takes its own details:
 
@@ -368,7 +368,7 @@ Files and mentions stand in the notes as action-text-attachment elements,
 which Markdown cannot hold. To keep them, take notesSource from todos series
 show --json, change it and send it back with --notes-format html. New notes
 that would drop them are refused unless --drop-attachments is given. Minka
-drops a file or a person from outside the project without a word, and tells
+drops a file or a person from outside the area without a word, and tells
 nobody the notes mention: read the series back to see what was kept.`
 
 func (a *app) newTodoSeriesEditCmd() *cobra.Command {
@@ -478,12 +478,12 @@ and kept otherwise.`,
 				}
 				return current, nil
 			}
-			people := newProjectPeople(a, s, func() (string, error) {
+			people := newAreaPeople(a, s, func() (string, error) {
 				series, err := read()
 				if err != nil {
 					return "", err
 				}
-				return series.ProjectID, nil
+				return series.AreaID, nil
 			})
 			if len(assignees) > 0 {
 				ids, err := people.resolve(assignees)
@@ -513,7 +513,7 @@ and kept otherwise.`,
 					}
 					return list.Value.Archived, nil
 				}
-				dropped, err := a.guardOverFiles(s, series.ProjectID, listArchived, firstNonEmpty(series.NotesSource, series.Notes), *input.Notes, dropAttachments,
+				dropped, err := a.guardOverFiles(s, series.AreaID, listArchived, firstNonEmpty(series.NotesSource, series.Notes), *input.Notes, dropAttachments,
 					"the notes have %s, and the new notes would drop them",
 					"Change notesSource from todos series show --json and send it back with --notes-format html, or give --drop-attachments.")
 				if err != nil {
@@ -728,7 +728,7 @@ func todoSeriesRefusal(s *session, err error, todoID, seriesID string) *Error {
 		e.Hint = "The title carries a control character, such as a line break or a tab; give --title on one line without them."
 	case e.APICode == apiCodeTodoSeriesLeadDaysInvalid:
 		e.Hint = "--lead-days is 0 to 366."
-	case e.APICode == apiCodePersonNotAProjectMember:
+	case e.APICode == apiCodePersonNotAnAreaMember:
 		e.Hint = todoSeriesPeopleHint
 	case e.APICode == apiCodeTodoSeriesStopped:
 		e.Hint = "The series is stopped and makes nothing until it is resumed: minka todos series resume " + series
@@ -863,7 +863,7 @@ func renderTodoSeries(w io.Writer, series api.TodoSeries) {
 	if series.Group != nil {
 		fmt.Fprintf(w, "Group: %s (%s)\n", series.Group.Title, series.Group.ID)
 	}
-	fmt.Fprintf(w, "Tool: %s (%s)\nProject: %s (%s)\n", series.Tool.Title, series.ToolID, series.Project.Name, series.ProjectID)
+	fmt.Fprintf(w, "Tool: %s (%s)\nArea: %s (%s)\n", series.Tool.Title, series.ToolID, series.Area.Name, series.AreaID)
 	fmt.Fprintf(w, "Repeats: %s\n", describeRepetition(series.Schedule))
 	fmt.Fprintf(w, "Lead: in the list %s ahead\n", plural(series.LeadDays, "day", "days"))
 	switch {

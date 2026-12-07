@@ -37,7 +37,7 @@ func groupAnswerTo(t *testing.T, url, token, method, path, body string) (int, st
 // fixed order: the type of the title, the title, the type of the colour, the
 // colour. So whatever is aimed at a list that does not exist is not found.
 func TestANewGroupIsRefusedInTheOrderMinkaChecks(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	unknown := "/todo-lists/01990000-0000-4000-8000-000000000000/groups"
 	known := "/todo-lists/" + fixture.TodoList.ID + "/groups"
 
@@ -70,7 +70,7 @@ func TestANewGroupIsRefusedInTheOrderMinkaChecks(t *testing.T) {
 // A new group takes a colour or none; white and null both are none, and the
 // answer always names the colour, as null where there is none.
 func TestANewGroupCarriesItsColourAndWhiteIsNone(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	path := "/todo-lists/" + fixture.TodoList.ID + "/groups"
 
 	for body, want := range map[string]any{
@@ -90,7 +90,7 @@ func TestANewGroupCarriesItsColourAndWhiteIsNone(t *testing.T) {
 // anything is to change at all; a colour of null is something to change.
 // Title and colour are written together or not at all.
 func TestAnEditOfAGroupIsRefusedInTheOrderMinkaChecksAndWritesAllOrNothing(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	stage := "/todo-groups/" + fixture.StageGroup.ID
 	unknown := "/todo-groups/01990000-0000-4000-8000-000000000000"
 

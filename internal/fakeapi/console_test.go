@@ -48,7 +48,7 @@ func marksOf(answer map[string]any) [3]int {
 // session, the same identifier again writes nothing, a mark moves neither
 // back nor past the last entry, and each side moves its own.
 func TestTheFakeLetsTheOwnerAndTheirAgentReadWriteAndMarkTheConsole(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	if got, _ := consoleAnswer(t, s, f.Token, "GET", consolePath(f), ""); got != "404 consoleNotOpened" {
 		t.Fatalf("before any claim: %s", got)
 	}
@@ -100,7 +100,7 @@ func TestTheFakeLetsTheOwnerAndTheirAgentReadWriteAndMarkTheConsole(t *testing.T
 // entries below "before" or the end, with it the first ones above it, both
 // oldest first; hasEarlier says whether entries stand below the page.
 func TestTheFakePagesAConsoleLikeTheServer(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	claimAs(t, s, f, f.AgentToken, "minka-13k")
 	for i := 1; i <= 7; i++ {
 		if got, _ := consoleAnswer(t, s, f.Token, "POST", consolePath(f), fmt.Sprintf(`{"text":"entry %d"}`, i)); got != "201" {
@@ -136,7 +136,7 @@ func TestTheFakePagesAConsoleLikeTheServer(t *testing.T) {
 // A page holds 50 entries unless asked otherwise, and never more than 200: a
 // larger limit is cut, not refused.
 func TestTheFakeCutsAPageOfAConsoleAtTwoHundred(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	console := s.OpenConsole(f.Board, f.Bruno)
 	for seq := 1; seq <= 205; seq++ {
 		console.Entries = append(console.Entries, &ConsoleEntry{Seq: seq, Kind: "free", AuthorID: f.Bruno.ID, Text: "entry"})
@@ -164,13 +164,13 @@ func TestTheFakeCutsAPageOfAConsoleAtTwoHundred(t *testing.T) {
 // each field in turn, first whether it is a string and then what it says:
 // the text, the kind, the identifier, and last the claim of an agent.
 func TestTheFakeRefusesInTheOrderOfTheServer(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[ankeToken] = f.Anke.ID
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	bot := &Person{ID: newID(), Name: "Deploy bot", Kind: "bot"}
 	s.People[bot.ID] = bot
 	s.Tokens["minka_pat_bot"] = bot.ID
-	f.Project.MemberIDs = append(f.Project.MemberIDs, bot.ID)
+	f.Area.MemberIDs = append(f.Area.MemberIDs, bot.ID)
 	claimAs(t, s, f, f.AgentToken, "minka-13k")
 
 	other := "/api/v1/boards/" + f.OtherBoard.ID + "/console"
@@ -227,7 +227,7 @@ func TestTheFakeRefusesInTheOrderOfTheServer(t *testing.T) {
 // was released, it reads and marks but is told that the claim is missing, and
 // that only after its entry was found sound. The owner writes without a claim.
 func TestTheFakeLetsAnAgentWriteOnlyWhileItHoldsTheBoard(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	claimAs(t, s, f, f.AgentToken, "minka-13k")
 	if got, _ := consoleAnswer(t, s, f.AgentToken, "POST", consolePath(f), `{"text":"Here"}`); got != "201" {
 		t.Fatalf("with a claim: %s", got)
@@ -250,24 +250,24 @@ func TestTheFakeLetsAnAgentWriteOnlyWhileItHoldsTheBoard(t *testing.T) {
 	}
 }
 
-// Nothing is written into the console of an archived project, and the owner
+// Nothing is written into the console of an archived area, and the owner
 // and their agent are told so, with or without a claim and for an entry that
 // arrived before as well. A mistake in the entry is told first, and somebody
 // without a console learns of none. Reading and marking go on.
-func TestTheFakeWritesNothingIntoTheConsoleOfAnArchivedProject(t *testing.T) {
-	s, f := New(t)
+func TestTheFakeWritesNothingIntoTheConsoleOfAnArchivedArea(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	const first = "7f1c2b9e-5d4a-4e3b-9c8d-1a2b3c4d5e6f"
 	s.Tokens["minka_pat_anke"] = f.Anke.ID
 	claimAs(t, s, f, f.AgentToken, "minka-13k")
 	if got, _ := consoleAnswer(t, s, f.AgentToken, "POST", consolePath(f), `{"text":"Before","clientEntryId":"`+first+`"}`); got != "201" {
-		t.Fatalf("before the project is archived: %s", got)
+		t.Fatalf("before the area is archived: %s", got)
 	}
-	f.Project.Archived = true
+	f.Area.Archived = true
 
 	refused := []struct{ name, token, body, want string }{
-		{"the owner", f.Token, `{"text":"After"}`, "422 projectArchived"},
-		{"the agent with a claim", f.AgentToken, `{"text":"After"}`, "422 projectArchived"},
-		{"an entry that arrived before", f.AgentToken, `{"text":"Before","clientEntryId":"` + first + `"}`, "422 projectArchived"},
+		{"the owner", f.Token, `{"text":"After"}`, "422 areaArchived"},
+		{"the agent with a claim", f.AgentToken, `{"text":"After"}`, "422 areaArchived"},
+		{"an entry that arrived before", f.AgentToken, `{"text":"Before","clientEntryId":"` + first + `"}`, "422 areaArchived"},
 		{"a member without a console", "minka_pat_anke", `{"text":"After"}`, "404 consoleNotOpened"},
 		{"an empty text", f.Token, `{"text":""}`, "422 consoleEntryMissing"},
 		{"an unknown kind", f.AgentToken, `{"text":"After","kind":"nonsense"}`, "422 consoleEntryKindUnknown"},
@@ -282,21 +282,21 @@ func TestTheFakeWritesNothingIntoTheConsoleOfAnArchivedProject(t *testing.T) {
 		}
 	}
 	s.SetNow(time.Now().Add(CoordinatorExpiresAfter + time.Minute))
-	if got, _ := consoleAnswer(t, s, f.AgentToken, "POST", consolePath(f), `{"text":"After"}`); got != "422 projectArchived" {
-		t.Errorf("the agent without a claim: %s, want 422 projectArchived", got)
+	if got, _ := consoleAnswer(t, s, f.AgentToken, "POST", consolePath(f), `{"text":"After"}`); got != "422 areaArchived" {
+		t.Errorf("the agent without a claim: %s, want 422 areaArchived", got)
 	}
 
 	for _, token := range []string{f.Token, f.AgentToken} {
 		got, page := consoleAnswer(t, s, token, "GET", consolePath(f), "")
 		if got != "200" || !slices.Equal(seqsOf(page), []int{1}) {
-			t.Errorf("reading in an archived project: %s %v", got, page)
+			t.Errorf("reading in an archived area: %s %v", got, page)
 		}
 		if got, _ := consoleAnswer(t, s, token, "PUT", consolePath(f)+"/read", `{"upTo":1}`); got != "200" {
-			t.Errorf("marking in an archived project: %s", got)
+			t.Errorf("marking in an archived area: %s", got)
 		}
 	}
 	if console := f.Board.Consoles[f.Bruno.ID]; console.LastSeq != 1 || console.OwnerReadSeq != 1 || console.AgentReadSeq != 1 {
-		t.Errorf("the console of an archived project: %+v", console)
+		t.Errorf("the console of an archived area: %+v", console)
 	}
 }
 
@@ -315,14 +315,14 @@ func consoleLinesOf(s *Server, person *Person) []string {
 // Marking the console read settles the lines of that side alone, of every
 // agent of the owner at once.
 func TestTheFakeRingsTheOtherSideAndSettlesItsLinesWithTheMark(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	second := &Person{ID: newID(), Name: "Claude 2 (Bruno)", PrincipalID: f.Bruno.ID}
 	idle := &Person{ID: newID(), Name: "Claude 3 (Bruno)", PrincipalID: f.Bruno.ID}
 	ankes := &Person{ID: newID(), Name: "Claude (Anke) 2", PrincipalID: f.Anke.ID}
 	for token, person := range map[string]*Person{"minka_pat_second": second, "minka_pat_idle": idle, "minka_pat_ankes": ankes} {
 		s.People[person.ID] = person
 		s.Tokens[token] = person.ID
-		f.Project.MemberIDs = append(f.Project.MemberIDs, person.ID)
+		f.Area.MemberIDs = append(f.Area.MemberIDs, person.ID)
 	}
 	claimAs(t, s, f, f.AgentToken, "first")
 	claimAs(t, s, f, "minka_pat_second", "second")
@@ -363,13 +363,13 @@ func TestTheFakeRingsTheOtherSideAndSettlesItsLinesWithTheMark(t *testing.T) {
 		t.Errorf("after the owner's mark: %v", got)
 	}
 
-	// Whoever is no member of the board's project is told nothing.
-	f.Project.MemberIDs = slices.DeleteFunc(f.Project.MemberIDs, func(id string) bool { return id == f.Bruno.ID })
+	// Whoever is no member of the board's area is told nothing.
+	f.Area.MemberIDs = slices.DeleteFunc(f.Area.MemberIDs, func(id string) bool { return id == f.Bruno.ID })
 	if got, _ := consoleAnswer(t, s, f.AgentToken, "POST", consolePath(f), `{"text":"Blocked again","kind":"waiting"}`); got != "201" {
 		t.Fatalf("the agent's second wait: %s", got)
 	}
 	if got := consoleLinesOf(s, f.Bruno); len(got) != 1 {
-		t.Errorf("an owner outside the project hears %v", got)
+		t.Errorf("an owner outside the area hears %v", got)
 	}
 }
 
@@ -377,12 +377,12 @@ func TestTheFakeRingsTheOtherSideAndSettlesItsLinesWithTheMark(t *testing.T) {
 // of anybody else's; a Minka from before the console knows none of the
 // addresses.
 func TestTheFakeKeepsAConsoleToItsOwnerAndTheirAgents(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	ankes := &Person{ID: newID(), Name: "Claude (Anke) 2", PrincipalID: f.Anke.ID}
 	s.People[ankes.ID] = ankes
 	s.Tokens["minka_pat_ankes"] = ankes.ID
 	s.Tokens[ankeToken] = f.Anke.ID
-	f.Project.MemberIDs = append(f.Project.MemberIDs, ankes.ID)
+	f.Area.MemberIDs = append(f.Area.MemberIDs, ankes.ID)
 	claimAs(t, s, f, f.AgentToken, "first")
 	consoleAnswer(t, s, f.Token, "POST", consolePath(f), `{"text":"Secret plan"}`)
 

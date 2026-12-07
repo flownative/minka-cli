@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 )
 
-// Reminder is one person's "Remind me" of an item, a comment or a line of a
-// project chat. It names its subject by identifier alone: what kind of thing
+// Reminder is one person's "Remind me" of an item, a comment or a line of an
+// area chat. It names its subject by identifier alone: what kind of thing
 // that is, its title and whether the person still sees it are worked out on
 // every reading, as the server does.
 type Reminder struct {
@@ -62,10 +62,10 @@ func (s *Server) Now() time.Time {
 
 // reminderTarget is what a reminder is of, as far as the person may see it.
 type reminderTarget struct {
-	kind      string
-	title     string
-	projectID string
-	appURL    string
+	kind   string
+	title  string
+	areaID string
+	appURL string
 }
 
 // myReminders lists the person's reminders: the due ones first, the most
@@ -267,7 +267,7 @@ func parseReminderMoment(value string) (time.Time, bool) {
 
 func (s *Server) reminderResource(target *reminderTarget, id string, remindAt time.Time, isDue bool) map[string]any {
 	return map[string]any{
-		"kind": target.kind, "id": id, "title": target.title, "project": s.projectReference(target.projectID),
+		"kind": target.kind, "id": id, "title": target.title, "area": s.areaReference(target.areaID),
 		"remindAt": timestamp(remindAt), "isDue": isDue, "appUrl": target.appURL,
 	}
 }
@@ -276,7 +276,7 @@ func (s *Server) reminderResource(target *reminderTarget, id string, remindAt ti
 // can be of, as their pages find them: a card on its board or in its archive,
 // a post or a document that went out or is the person's own draft, a to-do, a
 // list, an upload, a question, an answer, an event, a comment on any of them,
-// and a line of a project chat. Nothing else, and nothing the person does not
+// and a line of an area chat. Nothing else, and nothing the person does not
 // see. The fake has no forwards, and a client sees a document or an upload
 // only below a folder shown to clients: the switch of an entry at the top of
 // a tool is not kept.
@@ -316,7 +316,7 @@ func (s *Server) reminderCommentOf(id string, person *Person) *reminderTarget {
 			if comment.ID == id {
 				return &reminderTarget{
 					kind: "comment", title: s.writerAndStart(comment.AuthorID, excerptOfMarkup(comment.Body)),
-					projectID: item.target.projectID, appURL: item.target.appURL + "#comment-" + comment.ID,
+					areaID: item.target.areaID, appURL: item.target.appURL + "#comment-" + comment.ID,
 				}
 			}
 		}
@@ -332,8 +332,8 @@ func (s *Server) reminderChatLineOf(id string, person *Person) *reminderTarget {
 		for _, line := range chat.Messages {
 			if line.ID == id && !line.Removed {
 				return &reminderTarget{
-					kind: "chatMessage", title: s.writerAndStart(line.AuthorID, excerptOf(line.BodyText)), projectID: chat.ProjectID,
-					appURL: s.URL + "/projects/" + chat.ProjectID + "/chats/" + chat.ID + "#chat-message-" + line.ID,
+					kind: "chatMessage", title: s.writerAndStart(line.AuthorID, excerptOf(line.BodyText)), areaID: chat.AreaID,
+					appURL: s.URL + "/areas/" + chat.AreaID + "/chats/" + chat.ID + "#chat-message-" + line.ID,
 				}
 			}
 		}
@@ -344,22 +344,22 @@ func (s *Server) reminderChatLineOf(id string, person *Person) *reminderTarget {
 // reminderItems are all items the person sees as a reminder sees them.
 func (s *Server) reminderItems(person *Person) []reminderItem {
 	var items []reminderItem
-	add := func(id, kind, title, projectID, appURL string, comments []*Comment) {
-		items = append(items, reminderItem{id, reminderTarget{kind: kind, title: title, projectID: projectID, appURL: appURL}, comments})
+	add := func(id, kind, title, areaID, appURL string, comments []*Comment) {
+		items = append(items, reminderItem{id, reminderTarget{kind: kind, title: title, areaID: areaID, appURL: appURL}, comments})
 	}
 	for _, board := range s.Boards {
-		if s.visibleProject(board.ProjectID, person) == nil {
+		if s.visibleArea(board.AreaID, person) == nil {
 			continue
 		}
 		for _, column := range board.Columns {
 			for _, card := range column.Cards {
-				add(card.ID, "card", card.Title, board.ProjectID, s.cardURL(board, card), card.Comments)
+				add(card.ID, "card", card.Title, board.AreaID, s.cardURL(board, card), card.Comments)
 			}
 		}
 	}
 	for _, archived := range s.Archive {
-		if board := s.boardOfColumn(archived.Column); board != nil && s.visibleProject(board.ProjectID, person) != nil {
-			add(archived.Card.ID, "card", archived.Card.Title, board.ProjectID, s.cardURL(board, archived.Card), archived.Card.Comments)
+		if board := s.boardOfColumn(archived.Column); board != nil && s.visibleArea(board.AreaID, person) != nil {
+			add(archived.Card.ID, "card", archived.Card.Title, board.AreaID, s.cardURL(board, archived.Card), archived.Card.Comments)
 		}
 	}
 	for _, tool := range s.PostsTools {
@@ -368,18 +368,18 @@ func (s *Server) reminderItems(person *Person) []reminderItem {
 		}
 		for _, post := range tool.Posts {
 			if !post.Trashed && (!post.Draft || post.CreatorID == person.ID) && (post.ShownToClients || !s.isAClient(person.ID)) {
-				add(post.ID, "post", post.Title, tool.ProjectID, s.postURL(tool, post), post.Comments)
+				add(post.ID, "post", post.Title, tool.AreaID, s.postURL(tool, post), post.Comments)
 			}
 		}
 	}
 	for _, tool := range s.readableTodosTools() {
 		for _, list := range tool.Lists {
 			if _, visible := s.visibleTodoList(list.ID, person); visible != nil {
-				add(list.ID, "todoList", list.Title, tool.ProjectID, s.todoListURL(tool, list), list.Comments)
+				add(list.ID, "todoList", list.Title, tool.AreaID, s.todoListURL(tool, list), list.Comments)
 			}
 			for _, todo := range list.Todos {
 				if _, _, visible := s.visibleTodo(todo.ID, person); visible != nil {
-					add(todo.ID, "todo", todo.Title, tool.ProjectID, s.todoURL(tool, todo), todo.Comments)
+					add(todo.ID, "todo", todo.Title, tool.AreaID, s.todoURL(tool, todo), todo.Comments)
 				}
 			}
 		}
@@ -391,12 +391,12 @@ func (s *Server) reminderItems(person *Person) []reminderItem {
 		client := s.isAClient(person.ID)
 		for _, document := range tool.Documents {
 			if (!document.Draft || document.CreatorID == person.ID) && (!client || shownToClients(tool, document.FolderID)) {
-				add(document.ID, "document", document.Title, tool.ProjectID, s.documentURL(tool, document), document.Comments)
+				add(document.ID, "document", document.Title, tool.AreaID, s.documentURL(tool, document), document.Comments)
 			}
 		}
 		for _, upload := range tool.Uploads {
 			if !client || shownToClients(tool, upload.FolderID) {
-				add(upload.ID, "upload", upload.Title, tool.ProjectID, s.filesUploadURL(tool, upload), upload.Comments)
+				add(upload.ID, "upload", upload.Title, tool.AreaID, s.filesUploadURL(tool, upload), upload.Comments)
 			}
 		}
 	}
@@ -405,10 +405,10 @@ func (s *Server) reminderItems(person *Person) []reminderItem {
 			if _, visible := s.visibleCheckinQuestion(question.ID, person); visible == nil {
 				continue
 			}
-			add(question.ID, "question", question.Title, tool.ProjectID, s.checkinQuestionURL(tool, question), nil)
+			add(question.ID, "question", question.Title, tool.AreaID, s.checkinQuestionURL(tool, question), nil)
 			for _, answer := range question.Answers {
 				if !answer.Trashed {
-					add(answer.ID, "answer", s.writerAndStart(answer.AuthorID, excerptOf(wordsOf(answer.Body))), tool.ProjectID, s.checkinAnswerURL(tool, answer), answer.Comments)
+					add(answer.ID, "answer", s.writerAndStart(answer.AuthorID, excerptOf(wordsOf(answer.Body))), tool.AreaID, s.checkinAnswerURL(tool, answer), answer.Comments)
 				}
 			}
 		}
@@ -416,7 +416,7 @@ func (s *Server) reminderItems(person *Person) []reminderItem {
 	for _, tool := range s.Calendars {
 		for _, event := range tool.Events {
 			if _, visible := s.visibleEvent(event.ID, person); visible != nil {
-				add(event.ID, "event", event.Title, tool.ProjectID, s.eventURL(tool, event), event.Comments)
+				add(event.ID, "event", event.Title, tool.AreaID, s.eventURL(tool, event), event.Comments)
 			}
 		}
 	}

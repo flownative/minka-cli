@@ -556,7 +556,7 @@ func TestClosingNeedsItsAudience(t *testing.T) {
 	}{
 		{[]string{"--audience", "chosen"}, "notifyIdsMissing", "one --notify per person"},
 		{[]string{"--audience", "everybody", "--notify", "Anke"}, "notifyIdsWithoutChosenAudience", "--audience chosen"},
-		{[]string{"--audience", "chosen", "--notify", f.Stranger.ID}, "personNotAProjectMember", "minka people list"},
+		{[]string{"--audience", "chosen", "--notify", f.Stranger.ID}, "personNotAnAreaMember", "minka people list"},
 		{[]string{"--audience", "chosen", "--notify", f.Client.ID}, "personCannotSeeIt", "The meeting stays open"},
 	} {
 		env, r := e.runJSON("", append([]string{"events", "meeting", "close", event}, c.args...)...)

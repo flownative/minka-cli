@@ -26,7 +26,7 @@ type UploadVersion struct {
 	WrittenAt time.Time
 }
 
-// The versions are the team's alone: a client of the project meets 404 at
+// The versions are the team's alone: a client of the area meets 404 at
 // every one of these addresses, also where the document or upload itself is
 // shown to them.
 func (s *Server) registerVersionRoutes(mux *http.ServeMux) {
@@ -67,7 +67,7 @@ func (s *Server) documentVersion(w http.ResponseWriter, r *http.Request, person 
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id": version.ID, "documentId": document.ID, "number": number + 1, "current": number == len(document.Versions)-1,
-			"title": version.Title, "body": storedForm(version.Body), "attachments": s.attachmentsIn(tool.ProjectID, version.Body),
+			"title": version.Title, "body": storedForm(version.Body), "attachments": s.attachmentsIn(tool.AreaID, version.Body),
 			"author": s.personReferenceOrNil(version.AuthorID), "writtenAt": timestamp(version.WrittenAt),
 			"appUrl": s.documentURL(tool, document) + "/history/" + version.ID,
 		})
@@ -98,8 +98,8 @@ func (s *Server) uploadVersions(w http.ResponseWriter, r *http.Request, person *
 // addUploadVersion gives an upload another stored file, keeping its title and
 // description and the file it showed as an earlier version. It refuses in the
 // order the controller and its write statement refuse: the body, the upload,
-// the client, the expectation, the file as the project knows it, and then
-// what the write meets — the archived project and entry before the answer
+// the client, the expectation, the file as the area knows it, and then
+// what the write meets — the archived area and entry before the answer
 // that nothing changed, the expectation before whether the file may be taken.
 func (s *Server) addUploadVersion(w http.ResponseWriter, r *http.Request, person *Person) {
 	fields, ok := readBody(w, r)
@@ -111,7 +111,7 @@ func (s *Server) addUploadVersion(w http.ResponseWriter, r *http.Request, person
 		notFound(w)
 		return
 	}
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	expected, guarded, ok := expectedUpdatedAt(w, fields)
 	if !ok {
 		return
@@ -124,15 +124,15 @@ func (s *Server) addUploadVersion(w http.ResponseWriter, r *http.Request, person
 		malformed(w, `The field "blobId" has to name a stored file by its identifier.`)
 		return
 	}
-	file := s.storedFileOf(tool.ProjectID, *blobID)
+	file := s.storedFileOf(tool.AreaID, *blobID)
 	if file == nil {
-		if !s.refusedAsArchived(w, project) {
+		if !s.refusedAsArchived(w, area) {
 			fileUnknown(w)
 		}
 		return
 	}
 
-	if s.refusedAsArchived(w, project) || s.refusedAsAnArchivedEntry(w, tool, upload.FolderID, upload.Archived, "upload") {
+	if s.refusedAsArchived(w, area) || s.refusedAsAnArchivedEntry(w, tool, upload.FolderID, upload.Archived, "upload") {
 		return
 	}
 	// The file it shows already is no write and no conflict, whatever the
@@ -184,7 +184,7 @@ func (d *Document) keepAVersion(authorID string, at time.Time) {
 func (s *Server) versionsOfUpload(upload *FilesUpload) []*UploadVersion {
 	if len(upload.Versions) == 0 {
 		authorID := upload.CreatorID
-		if file := s.storedFileOf(s.projectOfFilesUpload(upload), upload.BlobID); file != nil && file.UploaderID != "" {
+		if file := s.storedFileOf(s.areaOfFilesUpload(upload), upload.BlobID); file != nil && file.UploaderID != "" {
 			authorID = file.UploaderID
 		}
 		upload.keepAVersion(upload.BlobID, authorID, upload.CreatedAt)
@@ -210,11 +210,11 @@ func (u *FilesUpload) showedEarlier(blobID string) bool {
 	return false
 }
 
-func (s *Server) projectOfFilesUpload(upload *FilesUpload) string {
+func (s *Server) areaOfFilesUpload(upload *FilesUpload) string {
 	for _, tool := range s.FilesTools {
 		for _, one := range tool.Uploads {
 			if one == upload {
-				return tool.ProjectID
+				return tool.AreaID
 			}
 		}
 	}
@@ -222,7 +222,7 @@ func (s *Server) projectOfFilesUpload(upload *FilesUpload) string {
 }
 
 // isAnEarlierFile says whether the file is one an upload showed before and
-// shows no longer, which only the team of its project reaches.
+// shows no longer, which only the team of its area reaches.
 func (s *Server) isAnEarlierFile(blobID string) bool {
 	for _, tool := range s.FilesTools {
 		for _, upload := range tool.Uploads {

@@ -10,7 +10,7 @@ import (
 	"github.com/flownative/minka-cli/internal/fakeapi"
 )
 
-// withThingsDue gives the project a to-do and a card of Anke's due in the
+// withThingsDue gives the area a to-do and a card of Anke's due in the
 // week of 19 October 2026, and a step of hers on a card of nobody's.
 func withThingsDue(f *fakeapi.Fixture) {
 	day := func(value string) *string { return &value }

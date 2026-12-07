@@ -31,16 +31,16 @@ trash is in neither and in no count. **Done to-dos are counted and never
 listed**: Minka reads them a page at a time at an address of their own, which
 `todos completed` asks.
 
-`GET projects/{projectId}/todos` names the tools that are **in use**. A tool
+`GET areas/{areaId}/todos` names the tools that are **in use**. A tool
 that is no longer in use is not named there and is still read, and written, at
 its own address.
 
 `GET todos-tools/{toolId}`, which `todolists tool <toolId>` asks, answers one
-tool by its ID alone with the project it stands in: `id`, `projectId`,
-`project` (`id`, `name`), `title` and `appUrl`. A tool no longer in use is
-answered too; a client of the project gets 404 for a tool not shown to clients,
+tool by its ID alone with the area it stands in: `id`, `areaId`,
+`area` (`id`, `name`), `title` and `appUrl`. A tool no longer in use is
+answered too; a client of the area gets 404 for a tool not shown to clients,
 like an outsider, and so does a tool in the trash. The command is named for the
-one tool beside `todolists tools` for the tools of a project
+one tool beside `todolists tools` for the tools of an area
 ([C-120](../decisions.md#c-120)).
 
 A group has **no address to read it at**. Every write on a group answers the
@@ -85,8 +85,8 @@ flag is a usage error here.
 
 A description that carries files or mentions is not replaced by one that does
 not, unless `--drop-attachments` is given, as for a card. For a list of the
-archive and in an archived project that guard stands aside, and Minka's
-`todoListArchived` or `projectArchived` is the answer
+archive and in an archived area that guard stands aside, and Minka's
+`todoListArchived` or `areaArchived` is the answer
 ([C-082](../decisions.md#c-082)).
 
 ## The archive of a list
@@ -120,7 +120,7 @@ does not name.
 
 A neighbour has to be **another** group of the **same** list, out of the trash.
 Anything else, the group itself included, is 422 `todoPlaceUnknown` from Minka,
-and nothing moves; in an archived project it is `projectArchived` instead. A
+and nothing moves; in an archived area it is `areaArchived` instead. A
 neighbour that is no identifier at all is `todoPlaceUnknown` before the
 archive is asked, which the CLI never sends: `--after` and `--before` take an
 ID.
@@ -128,12 +128,12 @@ ID.
 ## Lists from templates
 
 The organization's templates are the lists of the To-dos tool of its **template
-library**, a hidden project whose members are the team and their agents. No
-list of projects names it, and its to-dos are in nobody's `todos mine`. A
+library**, a hidden area whose members are the team and their agents. No
+list of areas names it, and its to-dos are in nobody's `todos mine`. A
 client, and anybody outside the team, is in no library.
 
-`GET templates/todo-lists` answers `{projectId, toolId, templates}`: the
-library's project and tool, and the templates in use in their order, each as a
+`GET templates/todo-lists` answers `{areaId, toolId, templates}`: the
+library's area and tool, and the templates in use in their order, each as a
 line of `todolists list`; `completedCount` is always 0. `todolists templates`
 hands it over as it comes, and a person in no library is exit 2. There is no
 filter. The archived templates are `todolists list <library toolId>
@@ -152,16 +152,16 @@ todos-tools/{toolId}/lists` with `template` and, only where `--title` is given,
 tool from the template: its description, its groups out of the trash with
 their colours and order, its to-dos out of the trash with notes and subtasks.
 It starts fresh, nothing done and no day on it; comments and series stay with
-the template, files of the texts are copied into the project, the maker
-follows the list, nobody is notified, and the clients of the project are not
+the template, files of the texts are copied into the area, the maker
+follows the list, nobody is notified, and the clients of the area are not
 shown it. The title is the template's unless one is given; a description is
 not read. **There is nothing else to give**: no description, no start day, no
 people.
 
 Assignees, the notified and the assignees of subtasks are carried where they
-are members of the project. The answer is the list as `todolists show` reads it
+are members of the area. The answer is the list as `todolists show` reads it
 plus **`leftOff`**: `{id, name}` of everybody on the template's to-dos and
-subtasks who is no member of the project and on the team, ordered by name, `[]`
+subtasks who is no member of the area and on the team, ordered by name, `[]`
 for nobody. Somebody no longer on the team is left off **without being named**.
 The summary names those left off, and the text lists them, or says `Left off:
 nobody`.
@@ -173,9 +173,9 @@ The order of the refusals: the tool (404), the type of `template` and of
 library — `templateUnknown` for a person in none —, `templateIntoLibrary`
 where the tool is the library's own, `templateUnknown` for an ID that names no
 template the person sees (unknown, in the trash, another organization's, a
-list of a project). **Where no title is given**, an archived template is
+list of an area). **Where no title is given**, an archived template is
 `templateArchived` here, before the title; otherwise the title is checked
-first. Then the write, and only where it wrote nothing: `projectArchived`,
+first. Then the write, and only where it wrote nothing: `areaArchived`,
 then `templateArchived`, and 404 for a tool that is no longer in use, which the
 lookup at the start finds.
 
@@ -184,7 +184,7 @@ lookup at the start finds.
 The writes check in the controller's order: whether the tool, the list or the
 group is there first, then the body and the title, then the colour of a group
 or the description of a list, and only after the statement refused why it
-did — the project, then the archive of the list.
+did — the area, then the archive of the list.
 
 | Answer | Command | Exit |
 |---|---|---|
@@ -199,6 +199,6 @@ did — the project, then the archive of the list.
 | 422 `todoListArchived` | every write on an archived list but `unarchive` and `delete`, `todogroups create` on one included | 9 |
 | 422 `todoListNotArchived` | `todolists unarchive` on a list in use | 9 |
 | 422 `todoPlaceUnknown` | `todogroups move` next to a group of another list or one in the trash | 9 |
-| 422 `projectArchived` | every write, before `todoListArchived`, `todoListNotArchived` and `todoPlaceUnknown` | 9 |
+| 422 `areaArchived` | every write, before `todoListArchived`, `todoListNotArchived` and `todoPlaceUnknown` | 9 |
 | 422 `nothingToChange` | unreachable: an edit without a change is a usage error here | — |
 | 415 `unsupportedMediaType`, 400 `malformedBody` | unreachable: every write of this CLI sends JSON with the fields as strings | — |

@@ -11,7 +11,7 @@ card missing from either is not necessarily done.
 ## The page, and why its size is bounded here
 
 `GET boards/{b}/archive` takes `before` and `limit`, answers a plain list of
-eight fields per card — `id`, `projectId`, `shortId`, `title`, `archivedAt`,
+eight fields per card — `id`, `areaId`, `shortId`, `title`, `archivedAt`,
 `archivedBy`, `appUrl`, `shortUrl` — newest put away first, and carries **no
 other sign for the end of the list**: a caller knows the end by getting fewer
 cards than it asked for.
@@ -94,7 +94,7 @@ which lay in the archive throughout.
 | 422 `archivedCardsBeforeUnknown` | `boards archive --before` | 9 |
 | 422 `cardArchived` | `cards archive` on a card of an archive | 9 |
 | 422 `cardNotArchived` | `cards unarchive` on a card of a board | 9 |
-| 422 `projectArchived` | both writes, before either code above | 9 |
+| 422 `areaArchived` | both writes, before either code above | 9 |
 | 404 | both writes, for a card in the trash | 2 |
 | 200 with a page that carries a run no further | `boards archive --all` | 7 |
 

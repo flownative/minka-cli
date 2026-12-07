@@ -44,7 +44,7 @@ func occasionsOf(body map[string]any) []string {
 // toward the limit: the page comes back without it, and the cursor moves past
 // it, so the next page goes on behind it.
 func TestARowThatMakesNoLineUsesUpThePageAndMovesTheCursorOn(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	retired := server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "retired.kind"})
 	server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "comment.written", Summary: "Anke wrote"})
 
@@ -61,7 +61,7 @@ func TestARowThatMakesNoLineUsesUpThePageAndMovesTheCursorOn(t *testing.T) {
 // A held wait that only rows without a line arrived in answers empty when its
 // time is up, its cursor behind them.
 func TestAWaitThatRanOutReadsPastRowsThatMakeNoLine(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	ranOut := make(chan time.Time, 1)
 	server.WaitsOut = func(time.Duration) <-chan time.Time { return ranOut }
 	server.WhileWaiting = func(*Person) {
@@ -76,14 +76,14 @@ func TestAWaitThatRanOutReadsPastRowsThatMakeNoLine(t *testing.T) {
 }
 
 // Rows the person may no longer see are left out before the limit counts and
-// do not move the cursor: no member of the project any more, a project in the
+// do not move the cursor: no member of the area any more, an area in the
 // archive, a card in the trash or in the archive of its board.
 func TestRowsThePersonMayNoLongerSeeDoNotUseUpAPage(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	trashed, archived := &Card{ID: newID(), Title: "Thrown out"}, &Card{ID: newID(), Title: "Put away"}
 	fixture.Doing.Cards = append(fixture.Doing.Cards, trashed, archived)
 	for _, hidden := range []*Notification{
-		{PersonID: fixture.Bruno.ID, Occasion: "comment.written", ProjectID: fixture.OtherProject.ID},
+		{PersonID: fixture.Bruno.ID, Occasion: "comment.written", AreaID: fixture.OtherArea.ID},
 		{PersonID: fixture.Bruno.ID, Occasion: "card.assigned", CardID: trashed.ID},
 		{PersonID: fixture.Bruno.ID, Occasion: "card.assigned", CardID: archived.ID},
 	} {
@@ -99,25 +99,25 @@ func TestRowsThePersonMayNoLongerSeeDoNotUseUpAPage(t *testing.T) {
 		t.Fatalf("page %v, want the one line that is shown", page)
 	}
 
-	fixture.Project.Archived = true
+	fixture.Area.Archived = true
 	_, page = getNotifications(t, server, fixture.Token, "after=0")
 	if len(occasionsOf(page)) != 0 || page["cursor"] != "0" {
-		t.Fatalf("a line of an archived project: %v", page)
+		t.Fatalf("a line of an archived area: %v", page)
 	}
 }
 
 // A sign of life renews only a board the person still sees as one of the team:
-// one of a project they are a member of, archived or not, as somebody who is
+// one of an area they are a member of, archived or not, as somebody who is
 // no client.
 func TestASignOfLifeRenewsOnlyABoardThePersonStillSeesOnTheTeam(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	began := server.Now()
 	server.WaitsOut = func(time.Duration) <-chan time.Time {
 		passed := make(chan time.Time, 1)
 		passed <- began
 		return passed
 	}
-	members := slices.Clone(fixture.Project.MemberIDs)
+	members := slices.Clone(fixture.Area.MemberIDs)
 	renews := func(change, undo func()) bool {
 		t.Helper()
 		fixture.Board.Coordinators = map[string]*Coordinator{fixture.Bruno.ID: {Session: "planning", Since: began, LastSeenAt: began}}
@@ -129,13 +129,13 @@ func TestASignOfLifeRenewsOnlyABoardThePersonStillSeesOnTheTeam(t *testing.T) {
 		return fixture.Board.Coordinators[fixture.Bruno.ID].LastSeenAt.After(began)
 	}
 
-	if !renews(func() { fixture.Project.Archived = true }, func() { fixture.Project.Archived = false }) {
-		t.Error("a board of an archived project was not renewed")
+	if !renews(func() { fixture.Area.Archived = true }, func() { fixture.Area.Archived = false }) {
+		t.Error("a board of an archived area was not renewed")
 	}
 	if renews(func() {
-		fixture.Project.MemberIDs = slices.DeleteFunc(slices.Clone(members), func(id string) bool { return id == fixture.Bruno.ID })
-	}, func() { fixture.Project.MemberIDs = members }) {
-		t.Error("a board of a project the person left was renewed")
+		fixture.Area.MemberIDs = slices.DeleteFunc(slices.Clone(members), func(id string) bool { return id == fixture.Bruno.ID })
+	}, func() { fixture.Area.MemberIDs = members }) {
+		t.Error("a board of an area the person left was renewed")
 	}
 	if renews(func() { fixture.Bruno.Client = true }, func() { fixture.Bruno.Client = false }) {
 		t.Error("a board was renewed for a client")
@@ -146,10 +146,10 @@ func TestASignOfLifeRenewsOnlyABoardThePersonStillSeesOnTheTeam(t *testing.T) {
 // the trash as well; once the column is gone for good, the line says the
 // bell's own sentence about the card.
 func TestAMoveNamesItsColumnUntilTheColumnIsGone(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	server.Notify(&Notification{
 		PersonID: fixture.Bruno.ID, Occasion: "card.moved", ActorID: fixture.Anke.ID, CardID: fixture.CardInTriage.ID,
-		ProjectID: fixture.Project.ID, MovedToColumnID: fixture.Doing.ID, Summary: "as it was written",
+		AreaID: fixture.Area.ID, MovedToColumnID: fixture.Doing.ID, Summary: "as it was written",
 	})
 	summary := func() string {
 		t.Helper()
@@ -181,23 +181,23 @@ func TestAMoveNamesItsColumnUntilTheColumnIsGone(t *testing.T) {
 
 // One line reads and settles only for its person: somebody else's, a malformed
 // and an unknown ID, one that makes no line and a reaction all answer the same
-// 404, and so does a line of an archived project. Marking read twice settles
+// 404, and so does a line of an archived area. Marking read twice settles
 // it once, and the count is the bell's, with what makes no line and reactions
 // in it.
 func TestOneLineReadsAndSettlesOnlyForItsPerson(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	line := server.Notify(&Notification{
 		PersonID: fixture.Bruno.ID, Occasion: "person.mentioned", ActorID: fixture.Anke.ID, CardID: fixture.CardInTriage.ID,
-		ProjectID: fixture.Project.ID, Summary: "Anke mentioned you",
+		AreaID: fixture.Area.ID, Summary: "Anke mentioned you",
 	})
 	retired := server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "retired.kind"})
 	reaction := server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: reactionKind})
 	agents := server.Notify(&Notification{PersonID: fixture.Agent.ID, Occasion: "comment.written"})
-	// Unread, and about a project Bruno is no member of: the bell does not count it.
-	server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "comment.written", ProjectID: fixture.OtherProject.ID})
+	// Unread, and about an area Bruno is no member of: the bell does not count it.
+	server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "comment.written", AreaID: fixture.OtherArea.ID})
 
 	status, _, shown := bell(t, server, fixture.Token, http.MethodGet, "notifications/"+strings.ToUpper(line.ID))
-	if status != http.StatusOK || shown["id"] != line.ID || shown["title"] != "Anke mentioned you" || shown["body"] != fixture.Project.Name ||
+	if status != http.StatusOK || shown["id"] != line.ID || shown["title"] != "Anke mentioned you" || shown["body"] != fixture.Area.Name ||
 		shown["read"] != false || shown["threadId"] != fixture.CardInTriage.ID || shown["timeSensitive"] != true ||
 		shown["unreadCount"] != float64(3) || !strings.HasSuffix(shown["appUrl"].(string), "/cards/"+fixture.CardInTriage.ID) {
 		t.Fatalf("%d %v", status, shown)
@@ -232,9 +232,9 @@ func TestOneLineReadsAndSettlesOnlyForItsPerson(t *testing.T) {
 		t.Fatalf("a line marked read reads %v", again)
 	}
 
-	fixture.Project.Archived = true
+	fixture.Area.Archived = true
 	if status, raw, _ := bell(t, server, fixture.Token, http.MethodGet, "notifications/"+line.ID); status != http.StatusNotFound || raw != NotFoundBody {
-		t.Fatalf("a line of an archived project: %d %s", status, raw)
+		t.Fatalf("a line of an archived area: %d %s", status, raw)
 	}
 }
 
@@ -258,7 +258,7 @@ func bellWith(t *testing.T, server *Server, token, method, path, body string) in
 // that column, so its line is still listed, names the column, and is shown
 // and marked read: the bell does not ask whether a column is in the trash.
 func TestALineAboutACardInATrashedColumnStaysAndNamesTheColumn(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	server.Tokens["minka_pat_anke"] = fixture.Anke.ID
 	fixture.CardInTriage.AssigneeIDs = []string{fixture.Bruno.ID}
 	if status := bellWith(t, server, "minka_pat_anke", http.MethodPost, "cards/"+fixture.CardInTriage.ID+"/moves", `{"columnId":"`+fixture.Doing.ID+`"}`); status != http.StatusOK {
@@ -291,7 +291,7 @@ func TestALineAboutACardInATrashedColumnStaysAndNamesTheColumn(t *testing.T) {
 // A reaction is left out before the limit counts, as a line the person may
 // not see is: it neither uses up a page nor moves the cursor.
 func TestAReactionNeitherUsesUpAPageNorMovesTheCursor(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: reactionKind})
 	if _, page := getNotifications(t, server, fixture.Token, "after=0&limit=1"); len(occasionsOf(page)) != 0 || page["cursor"] != "0" {
 		t.Fatalf("page %v", page)
@@ -304,10 +304,10 @@ func TestAReactionNeitherUsesUpAPageNorMovesTheCursor(t *testing.T) {
 
 // What a push of a line says: a comment arrives quietly, a completion is the
 // bell's own sentence about the card as it is called now, and a line that
-// names no project is about the project of its card. A move that names no
+// names no area is about the area of its card. A move that names no
 // column is summed up in the list with the same sentence.
 func TestALineSaysWhatItsPushSaid(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 	quiet := server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "comment.written", CardID: fixture.CardInTriage.ID, Summary: "Anke wrote"})
 	completed := server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "card.completed", CardID: fixture.CardInTriage.ID, Summary: "Completed: as it was"})
 	moved := server.Notify(&Notification{PersonID: fixture.Bruno.ID, Occasion: "card.moved", CardID: fixture.CardInTriage.ID, Summary: "as it was written"})
@@ -320,7 +320,7 @@ func TestALineSaysWhatItsPushSaid(t *testing.T) {
 	}
 
 	_, _, shown := bell(t, server, fixture.Token, http.MethodGet, "notifications/"+quiet.ID)
-	if shown["timeSensitive"] != false || shown["body"] != fixture.Project.Name {
+	if shown["timeSensitive"] != false || shown["body"] != fixture.Area.Name {
 		t.Fatalf("a comment: %v", shown)
 	}
 	if _, _, shown = bell(t, server, fixture.Token, http.MethodGet, "notifications/"+completed.ID); shown["title"] != "Completed: Renamed" {

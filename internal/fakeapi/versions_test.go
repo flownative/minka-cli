@@ -7,10 +7,10 @@ import (
 	"testing"
 )
 
-// aStoredFile is a file of Bruno's in the project of the fixture that stands
+// aStoredFile is a file of Bruno's in the area of the fixture that stands
 // nowhere yet.
 func aStoredFile(s *Server, f *Fixture) *Upload {
-	file := &Upload{ID: newID(), Circle: f.Project.ID, Filename: "plan-v2.pdf", ContentType: "application/pdf",
+	file := &Upload{ID: newID(), Circle: f.Area.ID, Filename: "plan-v2.pdf", ContentType: "application/pdf",
 		Content: []byte("%PDF-1.4 the second plan"), UploaderID: f.Bruno.ID}
 	s.Uploads = append(s.Uploads, file)
 	return file
@@ -41,7 +41,7 @@ func listOf(t *testing.T, s *Server, token, path string) []map[string]any {
 // A document written before versions were kept has one version naming no
 // author; every write after it adds one, oldest first, the newest current.
 func TestTheVersionsOfADocumentAreListedOldestFirst(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	versions := "/api/v1/documents/" + f.Document.ID + "/versions"
 
 	if got, _ := answerTo(t, s, f.Token, http.MethodPatch, "/api/v1/documents/"+f.Document.ID, `{"title":"Up it goes","body":"<p>Nine people.</p>"}`); got != "200" {
@@ -76,12 +76,12 @@ func TestTheVersionsOfADocumentAreListedOldestFirst(t *testing.T) {
 }
 
 // The versions are the team's alone, and are where the document and the
-// upload are: in the archive and in an archived project as well.
+// upload are: in the archive and in an archived area as well.
 func TestTheVersionsAreTheTeamsAlone(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	f.Folder.ShownToClients = true
-	f.Project.Archived = true
+	f.Area.Archived = true
 	document := "/api/v1/documents/" + f.DocumentInFolder.ID
 	version := listOf(t, s, f.Token, document+"/versions")[0]["id"].(string)
 	upload := "/api/v1/files-uploads/" + f.FilesUpload.ID
@@ -113,7 +113,7 @@ func TestTheVersionsAreTheTeamsAlone(t *testing.T) {
 }
 
 // Another file for an upload is taken in the order Minka refuses: the body,
-// the upload, the client, the expectation, the file as the project knows it,
+// the upload, the client, the expectation, the file as the area knows it,
 // and then what the write meets.
 func TestAnUploadIsGivenAnotherFileInTheOrderMinkaRefuses(t *testing.T) {
 	for _, c := range []struct {
@@ -125,21 +125,21 @@ func TestAnUploadIsGivenAnotherFileInTheOrderMinkaRefuses(t *testing.T) {
 	}{
 		{"a body that is no JSON", nil, "", `{`, "400 malformedBody"},
 		{"a client", nil, "minka_pat_client", `{}`, "404"},
-		{"a client in an archived project", func(_ *Server, f *Fixture, _ *Upload) { f.Project.Archived = true }, "minka_pat_client", `{"blobId":"BLOB"}`, "404"},
+		{"a client in an archived area", func(_ *Server, f *Fixture, _ *Upload) { f.Area.Archived = true }, "minka_pat_client", `{"blobId":"BLOB"}`, "404"},
 		{"an expectation that is no moment", nil, "", `{"blobId":"BLOB","expectedUpdatedAt":"yesterday"}`, "400 malformedBody"},
 		{"no blob", nil, "", `{}`, "400 malformedBody"},
 		{"a blob that is no identifier", nil, "", `{"blobId":"plan.pdf"}`, "400 malformedBody"},
-		{"a swept blob in an archived project", func(_ *Server, f *Fixture, file *Upload) {
+		{"a swept blob in an archived area", func(_ *Server, f *Fixture, file *Upload) {
 			file.Swept = true
-			f.Project.Archived = true
-		}, "", `{"blobId":"BLOB"}`, "422 projectArchived"},
+			f.Area.Archived = true
+		}, "", `{"blobId":"BLOB"}`, "422 areaArchived"},
 		{"a swept blob", func(_ *Server, _ *Fixture, file *Upload) { file.Swept = true }, "", `{"blobId":"BLOB"}`, "422 fileUnknown"},
-		{"a blob of another project", func(_ *Server, f *Fixture, file *Upload) { file.Circle = f.OtherProject.ID }, "", `{"blobId":"BLOB"}`, "422 fileUnknown"},
-		{"an archived project", func(_ *Server, f *Fixture, _ *Upload) { f.Project.Archived = true }, "", `{"blobId":"BLOB","expectedUpdatedAt":"2000-01-01T00:00:00.000000Z"}`, "422 projectArchived"},
-		{"an archived upload in an archived project", func(_ *Server, f *Fixture, _ *Upload) {
+		{"a blob of another area", func(_ *Server, f *Fixture, file *Upload) { file.Circle = f.OtherArea.ID }, "", `{"blobId":"BLOB"}`, "422 fileUnknown"},
+		{"an archived area", func(_ *Server, f *Fixture, _ *Upload) { f.Area.Archived = true }, "", `{"blobId":"BLOB","expectedUpdatedAt":"2000-01-01T00:00:00.000000Z"}`, "422 areaArchived"},
+		{"an archived upload in an archived area", func(_ *Server, f *Fixture, _ *Upload) {
 			f.FilesUpload.Archived = true
-			f.Project.Archived = true
-		}, "", `{"blobId":"BLOB"}`, "422 projectArchived"},
+			f.Area.Archived = true
+		}, "", `{"blobId":"BLOB"}`, "422 areaArchived"},
 		{"an archived upload", func(_ *Server, f *Fixture, _ *Upload) { f.FilesUpload.Archived = true }, "", `{"blobId":"BLOB","expectedUpdatedAt":"2000-01-01T00:00:00.000000Z"}`, "422 uploadArchived"},
 		{"below an archived folder", func(_ *Server, f *Fixture, _ *Upload) { f.Folder.Archived = true }, "", `{"blobId":"BLOB"}`, "422 uploadArchived"},
 		{"the file it shows, against an old expectation", nil, "", `{"blobId":"CURRENT","expectedUpdatedAt":"2000-01-01T00:00:00.000000Z"}`, "200"},
@@ -154,7 +154,7 @@ func TestAnUploadIsGivenAnotherFileInTheOrderMinkaRefuses(t *testing.T) {
 		{"in capitals", nil, "", `{"blobId":"UPPER"}`, "201"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s, f := New(t)
+			s, f := newSpeakingArea(t)
 			s.Tokens["minka_pat_client"] = f.Client.ID
 			file := aStoredFile(s, f)
 			if c.prepare != nil {
@@ -184,7 +184,7 @@ func TestAnUploadIsGivenAnotherFileInTheOrderMinkaRefuses(t *testing.T) {
 // fetched by the team, hidden from a client, and in use, so naming it again
 // is refused until its bytes are stored anew.
 func TestAnEarlierFileStaysWithTheUpload(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	earlier := f.FilesUpload.BlobID
 	title, description := f.FilesUpload.Title, f.FilesUpload.Description

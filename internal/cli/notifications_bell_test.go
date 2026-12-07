@@ -52,18 +52,18 @@ func TestTheIDOfAWaitedLineIsShownAndMarkedRead(t *testing.T) {
 	}
 }
 
-// The text view of a line says the push's sentence, the project and whether
+// The text view of a line says the push's sentence, the area and whether
 // it is read.
 func TestALineReadsAsItsPushSaid(t *testing.T) {
 	e := newTestEnv(t)
 	line := e.server.Notify(&fakeapi.Notification{
 		PersonID: e.fixture.Bruno.ID, Occasion: "person.mentioned", CardID: e.fixture.CardInTriage.ID,
-		ProjectID: e.fixture.Project.ID, Summary: "Anke mentioned you in “Write the CLI”",
+		AreaID: e.fixture.Area.ID, Summary: "Anke mentioned you in “Write the CLI”",
 	})
 
 	r := e.run("", "notifications", "show", line.ID, "--styled")
 	expectCode(t, r, ExitOK)
-	for _, want := range []string{"Anke mentioned you in “Write the CLI”\n", "Project: " + e.fixture.Project.Name + "\n", "Read:    no\n", "ID:      " + line.ID + "\n"} {
+	for _, want := range []string{"Anke mentioned you in “Write the CLI”\n", "Area: " + e.fixture.Area.Name + "\n", "Read:    no\n", "ID:      " + line.ID + "\n"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("stdout %q lacks %q", r.stdout, want)
 		}

@@ -113,9 +113,9 @@ func usageErrorf(cmd *cobra.Command, format string, args ...any) *Error {
 	}
 }
 
-// apiCodeProjectArchived is what Minka answers a member who writes into an
-// archived project.
-const apiCodeProjectArchived = "projectArchived"
+// apiCodeAreaArchived is what Minka answers a member who writes into an
+// archived area.
+const apiCodeAreaArchived = "areaArchived"
 
 // apiCodeColumnHasNoOnHoldArea is what Minka answers a move onto hold into a
 // column of the card's board that carries no area for the cards on hold.
@@ -147,14 +147,14 @@ func apiError(err error, host string) *Error {
 			e.Hint = "The account of the token may not use this part of Minka."
 		case status == http.StatusNotFound:
 			e.Code = CodeNotFound
-			e.Hint = "It does not exist, it belongs to a project you are not a member of, or its project is in the trash."
+			e.Hint = "It does not exist, it belongs to an area you are not a member of, or its area is in the trash."
 		case status == http.StatusBadRequest || status == http.StatusUnsupportedMediaType ||
 			status == http.StatusRequestEntityTooLarge || status == http.StatusUnprocessableEntity ||
 			status == http.StatusConflict:
 			e.Code = CodeValidation
 			switch apiErr.Code {
-			case apiCodeProjectArchived:
-				e.Hint = "The project can still be read. Nothing is written in it until it is put back in use, which is done in Minka on the web. List archived projects with: minka projects list --archived"
+			case apiCodeAreaArchived:
+				e.Hint = "The area can still be read. Nothing is written in it until it is put back in use, which is done in Minka on the web. List archived areas with: minka areas list --archived"
 			case "cardTitleHasInvisibleCharacters", "cardDescriptionHasInvisibleCharacters", "commentHasInvisibleCharacters":
 				e.Hint = hiddenCharactersHint
 			}

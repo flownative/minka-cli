@@ -32,7 +32,7 @@ func sameIDs(got []string, want ...string) bool {
 // arranged by hand in the order they showed, every place in it names the
 // book, and the book is read as one tree from any of its folders.
 func TestAMarkedFolderIsReadAsABook(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	folder := "/api/v1/files-folders/" + f.Folder.ID
 
 	got, marked := answerTo(t, s, f.Token, http.MethodPatch, folder, `{"isBook":true}`)
@@ -91,7 +91,7 @@ func TestAMarkedFolderIsReadAsABook(t *testing.T) {
 
 // A book is read by whoever sees its folder; outside a book there is none.
 func TestABookIsNotFoundOutsideABook(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	f.Folder.IsBook = true
 	f.FolderShownToClients.IsBook = true
@@ -117,7 +117,7 @@ func TestABookIsNotFoundOutsideABook(t *testing.T) {
 // No book stands inside another: not by a mark, not by a move, and a book in
 // the trash counts.
 func TestABookNeverStandsInsideAnother(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	plans := "/api/v1/files-folders/" + f.Folder.ID
 	got, made := answerTo(t, s, f.Token, http.MethodPost, "/api/v1/files-tools/"+f.Files.ID+"/folders", `{"title":"Chapter","folderId":"`+f.Folder.ID+`"}`)
 	if got != "201" || made["order"] != "automatic" {
@@ -157,10 +157,10 @@ func TestABookNeverStandsInsideAnother(t *testing.T) {
 }
 
 // The mark is refused before anything is written, in Minka's order: what the
-// body says, a client, an archived project, an archived folder, a book within
+// body says, a client, an archived area, an archived folder, a book within
 // a book; the title only after.
 func TestTheMarkIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	plans := "/api/v1/files-folders/" + f.Folder.ID
 	shown := "/api/v1/files-folders/" + f.FolderShownToClients.ID
@@ -181,12 +181,12 @@ func TestTheMarkIsRefusedInMinkasOrder(t *testing.T) {
 		t.Fatalf("titles %q, %q", f.Folder.Title, f.FolderShownToClients.Title)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	orderSteps(t, s, []orderStep{
-		{"around a book in an archived project", f.Token, http.MethodPatch, plans, `{"isBook":true}`, "422 projectArchived"},
-		{"an archived folder in an archived project", f.Token, http.MethodPatch, "/api/v1/files-folders/" + f.ArchivedFolder.ID, `{"isBook":false}`, "422 projectArchived"},
-		{"no boolean in an archived project", f.Token, http.MethodPatch, plans, `{"isBook":1}`, "400 malformedBody"},
-		{"null in an archived project", f.Token, http.MethodPatch, plans, `{"isBook":null}`, "422 isBookNotABoolean"},
+		{"around a book in an archived area", f.Token, http.MethodPatch, plans, `{"isBook":true}`, "422 areaArchived"},
+		{"an archived folder in an archived area", f.Token, http.MethodPatch, "/api/v1/files-folders/" + f.ArchivedFolder.ID, `{"isBook":false}`, "422 areaArchived"},
+		{"no boolean in an archived area", f.Token, http.MethodPatch, plans, `{"isBook":1}`, "400 malformedBody"},
+		{"null in an archived area", f.Token, http.MethodPatch, plans, `{"isBook":null}`, "422 isBookNotABoolean"},
 	})
 }
 
@@ -194,7 +194,7 @@ func TestTheMarkIsRefusedInMinkasOrder(t *testing.T) {
 // navigation is refused before anything is written, is not written with a
 // title or body refused, and moves no moment of the document.
 func TestADocumentLeavesTheNavigationAndComesBack(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	document := "/api/v1/documents/" + f.DocumentInFolder.ID
 	updatedAt := timestamp(f.DocumentInFolder.UpdatedAt)
@@ -227,17 +227,17 @@ func TestADocumentLeavesTheNavigationAndComesBack(t *testing.T) {
 		t.Fatalf("%s %v", got, answer)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	orderSteps(t, s, []orderStep{
-		{"an archived document in an archived project", f.Token, http.MethodPatch, "/api/v1/documents/" + f.ArchivedDocument.ID, `{"inNavigation":true}`, "422 projectArchived"},
-		{"in an archived project", f.Token, http.MethodPatch, document, `{"inNavigation":false}`, "422 projectArchived"},
+		{"an archived document in an archived area", f.Token, http.MethodPatch, "/api/v1/documents/" + f.ArchivedDocument.ID, `{"inNavigation":true}`, "422 areaArchived"},
+		{"in an archived area", f.Token, http.MethodPatch, document, `{"inNavigation":false}`, "422 areaArchived"},
 	})
 }
 
 // A place is arranged by hand in the order it showed, takes what comes into
 // it at the end, and orders automatically again as before.
 func TestAPlaceIsArrangedByHandAndBack(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	order := "/api/v1/files-tools/" + f.Files.ID + "/order"
 
 	got, arranged := answerTo(t, s, f.Token, http.MethodPut, order, `{"order":"manual"}`)
@@ -270,9 +270,9 @@ func TestAPlaceIsArrangedByHandAndBack(t *testing.T) {
 }
 
 // Choosing the order is refused in Minka's order: the body, the tool, the
-// order, the folder, the project, and a client last.
+// order, the folder, the area, and a client last.
 func TestTheOrderIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	order := "/api/v1/files-tools/" + f.Files.ID + "/order"
 
@@ -285,12 +285,12 @@ func TestTheOrderIsRefusedInMinkasOrder(t *testing.T) {
 		{"an archived folder", f.Token, http.MethodPut, order, `{"order":"manual","folderId":"` + f.ArchivedFolder.ID + `"}`, "422 folderArchived"},
 		{"by a client", "minka_pat_client", http.MethodPut, order, `{"order":"manual"}`, "404"},
 	})
-	f.Project.Archived = true
+	f.Area.Archived = true
 	orderSteps(t, s, []orderStep{
-		{"an order that is none in an archived project", f.Token, http.MethodPut, order, `{"order":"sideways"}`, "422 orderUnknown"},
-		{"an archived folder in an archived project", f.Token, http.MethodPut, order, `{"order":"manual","folderId":"` + f.ArchivedFolder.ID + `"}`, "422 projectArchived"},
-		{"in an archived project", f.Token, http.MethodPut, order, `{"order":"manual"}`, "422 projectArchived"},
-		{"by a client in an archived project", "minka_pat_client", http.MethodPut, order, `{"order":"manual"}`, "422 projectArchived"},
+		{"an order that is none in an archived area", f.Token, http.MethodPut, order, `{"order":"sideways"}`, "422 orderUnknown"},
+		{"an archived folder in an archived area", f.Token, http.MethodPut, order, `{"order":"manual","folderId":"` + f.ArchivedFolder.ID + `"}`, "422 areaArchived"},
+		{"in an archived area", f.Token, http.MethodPut, order, `{"order":"manual"}`, "422 areaArchived"},
+		{"by a client in an archived area", "minka_pat_client", http.MethodPut, order, `{"order":"manual"}`, "422 areaArchived"},
 	})
 }
 
@@ -298,7 +298,7 @@ func TestTheOrderIsRefusedInMinkasOrder(t *testing.T) {
 // behind the previous one, right before the next one, or first where neither
 // stands there.
 func TestAMovePlacesAnEntryBetweenItsNeighbours(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	moves := func(kind, id string) string { return "/api/v1/" + kind + "/" + id + "/moves" }
 	into := func(neighbours string) string { return `{"folderId":"` + f.Folder.ID + `"` + neighbours + `}` }
 
@@ -340,17 +340,17 @@ func TestAMovePlacesAnEntryBetweenItsNeighbours(t *testing.T) {
 		t.Fatalf("order %v", order)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	orderSteps(t, s, []orderStep{
-		{"a neighbour that is no ID in an archived project", f.Token, http.MethodPost, moves("files-uploads", f.FilesUpload.ID), into(`,"previousEntryId":"first"`), "422 entryPlaceUnknown"},
-		{"a neighbour in an archived project", f.Token, http.MethodPost, moves("files-uploads", f.FilesUpload.ID), `{"folderId":null,"previousEntryId":"` + f.Folder.ID + `"}`, "422 projectArchived"},
+		{"a neighbour that is no ID in an archived area", f.Token, http.MethodPost, moves("files-uploads", f.FilesUpload.ID), into(`,"previousEntryId":"first"`), "422 entryPlaceUnknown"},
+		{"a neighbour in an archived area", f.Token, http.MethodPost, moves("files-uploads", f.FilesUpload.ID), `{"folderId":null,"previousEntryId":"` + f.Folder.ID + `"}`, "422 areaArchived"},
 	})
 }
 
 // Whatever comes into a book is arranged by hand: a folder made in it, and a
 // folder that was never marked moved into it, with every folder below it.
 func TestWhatComesIntoABookIsArrangedByHand(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Folder.IsBook = true
 	f.ArchivedFolder.Archived = false
 	arrangeByHand(f.Files, f.Folder.ID)

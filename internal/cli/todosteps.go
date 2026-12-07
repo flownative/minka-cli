@@ -19,7 +19,7 @@ const (
 	apiCodeStepCardAndTodo  = "stepCardAndTodo"
 )
 
-const stepTodoUnknownHint = "No to-do you can see has that ID: it does not exist, is in the trash or in a project you are not a member of. A to-do is named by its ID alone, which minka todos list <listId> and minka todos mine hand out."
+const stepTodoUnknownHint = "No to-do you can see has that ID: it does not exist, is in the trash or in an area you are not a member of. A to-do is named by its ID alone, which minka todos list <listId> and minka todos mine hand out."
 
 const todoStepsUnknownHint = "Its Minka is older than this minka expects and does not know a to-do as the step of a card yet. Until it is updated, name the to-do in the text of a step or in a comment."
 

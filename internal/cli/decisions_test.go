@@ -42,7 +42,7 @@ func TestTheDecisionsOfAToolAreListedTheLastDecidedFirst(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
-	tools := listOfObjects(t, runOK(t, e, "decisions", "tools", f.Project.ID).Data)
+	tools := listOfObjects(t, runOK(t, e, "decisions", "tools", f.Area.ID).Data)
 	if len(tools) != 1 || tools[0]["id"] != f.Decisions.ID {
 		t.Fatalf("tools %v", tools)
 	}
@@ -134,11 +134,11 @@ func TestAClientMeetsNoDraftAndNoVersion(t *testing.T) {
 }
 
 // A label is filtered by its ID, so a name is looked up among the labels of
-// the project before the list is read, and one found nowhere reads no list.
-func TestALabelNamedForTheListIsLookedUpInTheProject(t *testing.T) {
+// the area before the list is read, and one found nowhere reads no list.
+func TestALabelNamedForTheListIsLookedUpInTheArea(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	label := e.server.AddLabel(f.Project.ID, "", "Board", "red")
+	label := e.server.AddLabel(f.Area.ID, "", "Board", "red")
 	e.server.PutLabelOn(f.ProposedDecision.ID, label)
 
 	env := runOK(t, e, "decisions", "list", f.Decisions.ID, "--label", "board")

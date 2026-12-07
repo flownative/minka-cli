@@ -60,6 +60,7 @@ internal/richtext/    HTML of a text → Markdown for reading, heading anchors
 internal/export/      a book or a folder of Docs & Files as files in a directory
 internal/cli/         commands, output, exit codes
 internal/fakeapi/     in-memory Minka API for tests (httptest)
+internal/jsonfields/  a second name for fields of a JSON document, the rest untouched
 skills/               SKILL.md for agents, embedded into the binary
 ```
 

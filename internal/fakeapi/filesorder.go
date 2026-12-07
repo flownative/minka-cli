@@ -89,7 +89,7 @@ func (s *Server) filesArchive(w http.ResponseWriter, r *http.Request, person *Pe
 	list := []any{}
 	for _, entry := range archived {
 		list = append(list, map[string]any{
-			"id": entry.id, "projectId": tool.ProjectID, "kind": entry.kind, "title": entry.title,
+			"id": entry.id, "areaId": tool.AreaID, "kind": entry.kind, "title": entry.title,
 			"archivedAt": timestamp(entry.state.ArchivedAt), "archivedBy": s.personReferenceOrNil(entry.state.ArchivedBy),
 			"archivedWithAFolderAbove": folderIsOutOfUse(tool, *entry.parent),
 			"appUrl":                   s.entryURL(entry),
@@ -131,7 +131,7 @@ func (s *Server) addFolder(w http.ResponseWriter, r *http.Request, person *Perso
 		}
 		shown = visible != nil && *visible || s.isAClient(person.ID)
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 
@@ -173,7 +173,7 @@ func (s *Server) updateFolder(w http.ResponseWriter, r *http.Request, person *Pe
 			notFound(w)
 			return
 		}
-		if s.refusedAsArchived(w, s.projectWithID(entry.tool.ProjectID)) || refusedAsAnArchivedFolder(w, entry) {
+		if s.refusedAsArchived(w, s.areaWithID(entry.tool.AreaID)) || refusedAsAnArchivedFolder(w, entry) {
 			return
 		}
 		if *isBook && wouldNestABook(entry.tool, entry.folder) {
@@ -185,7 +185,7 @@ func (s *Server) updateFolder(w http.ResponseWriter, r *http.Request, person *Pe
 		if !validTitle(w, "folder", "a folder", *title) {
 			return
 		}
-		if s.refusedAsArchived(w, s.projectWithID(entry.tool.ProjectID)) || refusedAsAnArchivedFolder(w, entry) {
+		if s.refusedAsArchived(w, s.areaWithID(entry.tool.AreaID)) || refusedAsAnArchivedFolder(w, entry) {
 			return
 		}
 		if renamed := phpTrim(*title); renamed != entry.folder.Title {
@@ -204,7 +204,7 @@ func (s *Server) updateFolder(w http.ResponseWriter, r *http.Request, person *Pe
 	writeJSON(w, http.StatusOK, s.entriesResource(entry.tool, entry.folder))
 }
 
-// removeFilesEntry puts an entry into the trash of its project, from the tool
+// removeFilesEntry puts an entry into the trash of its area, from the tool
 // or from its archive, a folder with everything in it. A client puts away only
 // what they made. Why nothing was written is asked afterwards, as the
 // controller asks it.
@@ -215,9 +215,9 @@ func (s *Server) removeFilesEntry(kind, argument string) handler {
 			notFound(w)
 			return
 		}
-		project := s.projectWithID(entry.tool.ProjectID)
-		if !s.mayPutAway(entry, person) || project.Archived || folderIsOutOfUse(entry.tool, *entry.parent) {
-			if !s.refusedAsArchived(w, project) && !refusedBelowAnArchivedFolder(w, entry) {
+		area := s.areaWithID(entry.tool.AreaID)
+		if !s.mayPutAway(entry, person) || area.Archived || folderIsOutOfUse(entry.tool, *entry.parent) {
+			if !s.refusedAsArchived(w, area) && !refusedBelowAnArchivedFolder(w, entry) {
 				notFound(w)
 			}
 			return
@@ -241,7 +241,7 @@ func (s *Server) restoreFilesEntry(kind, argument string) handler {
 			notFound(w)
 			return
 		}
-		if s.refusedAsArchived(w, s.projectWithID(entry.tool.ProjectID)) {
+		if s.refusedAsArchived(w, s.areaWithID(entry.tool.AreaID)) {
 			return
 		}
 		if folderIsOutOfUse(entry.tool, *entry.parent) {
@@ -263,9 +263,9 @@ func (s *Server) archiveFilesEntry(kind, argument string) handler {
 			notFound(w)
 			return
 		}
-		project := s.projectWithID(entry.tool.ProjectID)
-		if !s.mayPutAway(entry, person) || project.Archived || isArchivedOrBelowTheArchive(entry) {
-			if !s.refusedAsArchived(w, project) && !refusedAsAnArchivedEntryOfAnyKind(w, entry) {
+		area := s.areaWithID(entry.tool.AreaID)
+		if !s.mayPutAway(entry, person) || area.Archived || isArchivedOrBelowTheArchive(entry) {
+			if !s.refusedAsArchived(w, area) && !refusedAsAnArchivedEntryOfAnyKind(w, entry) {
 				notFound(w)
 			}
 			return
@@ -286,11 +286,11 @@ func (s *Server) unarchiveFilesEntry(kind, argument string) handler {
 			notFound(w)
 			return
 		}
-		project := s.projectWithID(entry.tool.ProjectID)
+		area := s.areaWithID(entry.tool.AreaID)
 		folderAboveOutOfUse := folderIsOutOfUse(entry.tool, *entry.parent)
-		if !*entry.archived || folderAboveOutOfUse || s.isAClient(person.ID) || project.Archived {
+		if !*entry.archived || folderAboveOutOfUse || s.isAClient(person.ID) || area.Archived {
 			switch {
-			case s.refusedAsArchived(w, project):
+			case s.refusedAsArchived(w, area):
 			case s.isAClient(person.ID):
 				notFound(w)
 			case !isArchivedOrBelowTheArchive(entry):
@@ -312,7 +312,7 @@ func (s *Server) unarchiveFilesEntry(kind, argument string) handler {
 // tool for a folderId of null; a toolId of another tool moves it there
 // instead. Within the tool it lands first among its kind in a place ordered
 // automatically, last in one arranged by hand, or next to the neighbours the
-// request names. The body and the target are read before an archived project
+// request names. The body and the target are read before an archived area
 // refuses the move, one to where the entry stands already included; there
 // nothing is written unless neighbours are named.
 func (s *Server) moveFilesEntry(kind, argument string) handler {
@@ -322,9 +322,9 @@ func (s *Server) moveFilesEntry(kind, argument string) handler {
 			notFound(w)
 			return
 		}
-		project := s.projectWithID(entry.tool.ProjectID)
+		area := s.areaWithID(entry.tool.AreaID)
 		if isArchivedOrBelowTheArchive(entry) {
-			if !s.refusedAsArchived(w, project) {
+			if !s.refusedAsArchived(w, area) {
 				refusedAsAnArchivedEntryOfAnyKind(w, entry)
 			}
 			return
@@ -355,8 +355,8 @@ func (s *Server) moveFilesEntry(kind, argument string) handler {
 		if !ok {
 			return
 		}
-		neighbours, ok := s.namedNeighbours(w, fields, entry.tool, project, folderIDOf(target))
-		if !ok || s.refusedAsArchived(w, project) {
+		neighbours, ok := s.namedNeighbours(w, fields, entry.tool, area, folderIDOf(target))
+		if !ok || s.refusedAsArchived(w, area) {
 			return
 		}
 		if kind == "folder" && target != nil && folderChainHolds(entry.tool, target.ID, func(folder *Folder) bool { return folder.ID == entry.id }) {
@@ -403,7 +403,7 @@ func (s *Server) restoreDocumentVersion(w http.ResponseWriter, r *http.Request, 
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) || s.refusedAsAnArchivedEntry(w, tool, document.FolderID, document.Archived, "document") {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) || s.refusedAsAnArchivedEntry(w, tool, document.FolderID, document.Archived, "document") {
 		return
 	}
 	// Restoring writes the title and the text, which a lock keeps.
@@ -450,7 +450,7 @@ func (s *Server) visibleEntry(kind, id string, person *Person) (filesEntry, bool
 	return filesEntry{}, false
 }
 
-// shownToClientsAsAnEntry says whether the clients of the project see the
+// shownToClientsAsAnEntry says whether the clients of the area see the
 // entry: the topmost folder above it decides, and at the top of the tool a
 // folder decides for itself. A document or upload there is shown to clients
 // where a client made it, which is the only way one at the top is shown
@@ -475,7 +475,7 @@ func (s *Server) shownAsAnEntryTo(person *Person, tool *FilesTool, kind, id stri
 }
 
 // trashedEntry finds an entry that lies in the trash by itself, for the team
-// of its project alone. A draft is at no address, its author's included.
+// of its area alone. A draft is at no address, its author's included.
 func (s *Server) trashedEntry(kind, id string, person *Person) (filesEntry, bool) {
 	if !uuidPattern.MatchString(id) {
 		return filesEntry{}, false
@@ -485,7 +485,7 @@ func (s *Server) trashedEntry(kind, id string, person *Person) (filesEntry, bool
 			if entry.kind != kind || entry.id != id {
 				continue
 			}
-			if !entry.state.Trashed || entry.draft || s.visibleProject(tool.ProjectID, person) == nil || s.isAClient(person.ID) {
+			if !entry.state.Trashed || entry.draft || s.visibleArea(tool.AreaID, person) == nil || s.isAClient(person.ID) {
 				return filesEntry{}, false
 			}
 			return entry, true
@@ -609,13 +609,13 @@ func (s *Server) momentAfterEveryFilesArchiving(tool *FilesTool) time.Time {
 	return moment
 }
 
-// trashedFilesEntries are the rows the trash of a project lists for Docs &
+// trashedFilesEntries are the rows the trash of an area lists for Docs &
 // Files: what lies in it by itself, and a draft for its author alone, who
 // cannot bring it back here.
-func (s *Server) trashedFilesEntries(project *Project, person *Person) []trashRow {
+func (s *Server) trashedFilesEntries(area *Area, person *Person) []trashRow {
 	var rows []trashRow
 	for _, tool := range s.FilesTools {
-		if tool.ProjectID != project.ID {
+		if tool.AreaID != area.ID {
 			continue
 		}
 		for _, entry := range entriesOf(tool) {
@@ -634,7 +634,7 @@ func (s *Server) trashedFilesEntries(project *Project, person *Person) []trashRo
 				"board": map[string]any{"id": tool.ID, "title": tool.Title}, "column": nil,
 				"trashedAt": timestampOrNil(nilIfZero(entry.state.TrashedAt)), "trashedBy": s.personReferenceOrNil(entry.state.TrashedBy),
 				"restorable": blockedBy == nil && !entry.draft, "blockedBy": blockedBy,
-				"appUrl": s.URL + "/projects/" + project.ID + "/trash",
+				"appUrl": s.URL + "/areas/" + area.ID + "/trash",
 			}})
 		}
 	}

@@ -362,7 +362,7 @@ that would drop them is refused unless --drop-attachments is given.`,
 				return s.fail(err)
 			}
 			// A comment under a card of the archive takes no text at all.
-			dropped, err := a.keepsTheAttachmentsOfAComment(s, card.Value.ProjectID, closedIf(card.Value.Archived), card.Value.Comments, args[1], body, dropAttachments,
+			dropped, err := a.keepsTheAttachmentsOfAComment(s, card.Value.AreaID, closedIf(card.Value.Archived), card.Value.Comments, args[1], body, dropAttachments,
 				"Change the bodySource of the comment from cards show --json and send it back with --format html, or give --drop-attachments.")
 			if err != nil {
 				return err

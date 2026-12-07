@@ -14,7 +14,7 @@ import (
 const apiCodeDocumentNotLocked = "documentNotLocked"
 
 // Only the team locks and unlocks, and a client is told nothing is there.
-const onlyTheTeamLocks = "Only the team locks and unlocks a document: a client of the project meets the same."
+const onlyTheTeamLocks = "Only the team locks and unlocks a document: a client of the area meets the same."
 
 // documentLockUnknownHint names a Minka that answers a lock with a page of
 // its web, which says nothing about the document.
@@ -31,7 +31,7 @@ version, and its decisions blocks show the decisions as they stood at the lock.
 Comments, labels, the navigation, moves, the archive and the trash stay open.
 Nobody is told.
 
-It is the team's alone: a client of the project exits 2 (not_found), as for a
+It is the team's alone: a client of the area exits 2 (not_found), as for a
 document that is not there or a draft. A document in the archive, itself or
 through a folder above it, exits 9 with documentArchived, and one that is
 locked already exits 9 with documentLocked.`,
@@ -47,7 +47,7 @@ func (a *app) newDocsUnlockCmd() *cobra.Command {
 title and body take writes again, and its decisions blocks list the decisions
 afresh on every reading. Nobody is told.
 
-It is the team's alone: a client of the project exits 2 (not_found), as for a
+It is the team's alone: a client of the area exits 2 (not_found), as for a
 document that is not there or a draft. A document in the archive, itself or
 through a folder above it, exits 9 with documentArchived, and one that is not
 locked exits 9 with documentNotLocked.`,

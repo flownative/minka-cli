@@ -256,7 +256,7 @@ func (a *app) newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "minka",
 		Short: "Work with Minka from the command line",
-		Long: `minka works with projects, boards and cards of a Minka instance through its API.
+		Long: `minka works with areas, boards and cards of a Minka instance through its API.
 
 Output is text on a terminal and JSON otherwise. --json prints an envelope
 {ok, data, summary, notice, breadcrumbs}; --quiet prints only data. Failures
@@ -304,7 +304,7 @@ only used for the host in $MINKA_HOST, and not where a profile is chosen.`,
 		a.newAuthCmd(),
 		a.newProfilesCmd(),
 		a.newMeCmd(),
-		a.newProjectsCmd(),
+		a.newAreasCmd(),
 		a.newBoardsCmd(),
 		a.newPeopleCmd(),
 		a.newToolsCmd(),
@@ -357,6 +357,37 @@ func group(use, short string, children ...*cobra.Command) *cobra.Command {
 	}
 	cmd.AddCommand(children...)
 	return cmd
+}
+
+// formerAreaFlag is what --area is called in a script written for an older
+// Minka, which calls an area a project.
+const formerAreaFlag = "project"
+
+// areaFlag gives a command --area, and beside it the former name of the
+// flag, which the help leaves out, so that such a script keeps working.
+// Whoever gives both has to mean the same area with them.
+func areaFlag(cmd *cobra.Command, target *string, usage string) {
+	flags := cmd.Flags()
+	flags.StringVar(target, "area", "", usage)
+	var former string
+	flags.StringVar(&former, formerAreaFlag, "", "Former name of --area")
+	_ = flags.MarkHidden(formerAreaFlag)
+
+	next := cmd.PreRunE
+	cmd.PreRunE = func(cmd *cobra.Command, args []string) error {
+		if flags.Changed(formerAreaFlag) {
+			if flags.Changed("area") && *target != former {
+				return usageErrorf(cmd, "--area and --%s name different areas; --%s is the former name of --area, so give one of them", formerAreaFlag, formerAreaFlag)
+			}
+			if err := flags.Set("area", former); err != nil {
+				return usageErrorf(cmd, "%s", err)
+			}
+		}
+		if next != nil {
+			return next(cmd, args)
+		}
+		return nil
+	}
 }
 
 // requireArgs checks the positional arguments. An argument whose name ends in
@@ -511,7 +542,7 @@ func (s *session) resolveCard(ctx context.Context, card *string) error {
 		e := s.fail(err)
 		if e.Code == CodeNotFound {
 			e.Message = "no card you can see goes by " + identifier
-			e.Hint = "It does not exist, its board shows no short identifiers, it is in the trash or in a project you are not a member of, or two of your organizations use this prefix. The ID of a card always works; minka trash list <projectId> gives the ID of a card in the trash."
+			e.Hint = "It does not exist, its board shows no short identifiers, it is in the trash or in an area you are not a member of, or two of your organizations use this prefix. The ID of a card always works; minka trash list <areaId> gives the ID of a card in the trash."
 		}
 		return e
 	}

@@ -53,7 +53,7 @@ where it refers to something outside the export; the rest is rendered anew
 from what the manifest keeps of it, so a page follows the rename or move of a
 page it links to. A file whose bytes are the same is left as it is, a file
 Minka no longer holds is removed, and a name stays with its entry while the
-title gives it. A client of the project is told no versions, and every page
+title gives it. A client of the area is told no versions, and every page
 is read again. Every edit makes a version; a maintenance rewrite of the
 stored texts on the host does not, so --read-all reads every page again
 after one.
@@ -161,7 +161,7 @@ func exportRefusal(s *session, err error) *Error {
 	}
 	e := s.fail(err)
 	if e.Code == CodeNotFound {
-		e.Hint = "The folder, a page or a file of it is not there, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you."
+		e.Hint = "The folder, a page or a file of it is not there, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you."
 	}
 	return e
 }

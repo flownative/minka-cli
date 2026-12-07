@@ -39,7 +39,7 @@ func (s *Server) unlockDocument(w http.ResponseWriter, r *http.Request, person *
 
 // documentToLockOrUnlock finds the document and refuses in Minka's order: a
 // document that is not there, and a client, who meets the same, then an
-// archived project, then the document or a folder above it in the archive.
+// archived area, then the document or a folder above it in the archive.
 // Whether it is locked is asked only after all of them.
 func (s *Server) documentToLockOrUnlock(w http.ResponseWriter, r *http.Request, person *Person) (*FilesTool, *Document, bool) {
 	tool, document := s.visibleDocument(r.PathValue("documentId"), person)
@@ -47,7 +47,7 @@ func (s *Server) documentToLockOrUnlock(w http.ResponseWriter, r *http.Request, 
 		notFound(w)
 		return nil, nil, true
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) || s.refusedAsAnArchivedEntry(w, tool, document.FolderID, document.Archived, "document") {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) || s.refusedAsAnArchivedEntry(w, tool, document.FolderID, document.Archived, "document") {
 		return nil, nil, true
 	}
 	return tool, document, false

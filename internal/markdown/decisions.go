@@ -65,7 +65,7 @@ func isDecisionsMarker(node ast.Node, source []byte) bool {
 
 // DecisionsElementOf writes the element of a decisions marker, or says why
 // the marker cannot be one. Only the form is checked here: whether the
-// identifiers name a tool, label, status, event or card of the project is
+// identifiers name a tool, label, status, event or card of the area is
 // Minka's to say. A value is lowercased, as Minka writes identifiers, and an
 // empty one is left out, as Minka leaves it out.
 func DecisionsElementOf(marker string) (string, error) {

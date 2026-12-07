@@ -224,7 +224,7 @@ func TestTheTextViewsGiveTheLongAddressWhereThereIsNoShortOne(t *testing.T) {
 				e.fixture.CardInDoing.ShortID = "MNK-1A"
 			}
 			board := e.fixture.Board
-			want := e.server.URL + "/projects/" + board.ProjectID + "/boards/" + board.ID + "/cards/" + e.fixture.CardInDoing.ID
+			want := e.server.URL + "/areas/" + board.AreaID + "/boards/" + board.ID + "/cards/" + e.fixture.CardInDoing.ID
 			for where, got := range textAddressesOfACard(e, e.fixture.CardInDoing.ID) {
 				if got != want {
 					t.Errorf("%s: %s, want %s", where, got, want)

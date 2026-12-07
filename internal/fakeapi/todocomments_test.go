@@ -8,7 +8,7 @@ import (
 // An archived list takes no word under itself nor under its to-dos, and says
 // so for somebody else's comment as well; reading stays open.
 func TestAnArchivedListTakesNoCommentsAndSaysSo(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	list, todo := f.ArchivedList, f.ArchivedListTodo
 	list.Comments = []*Comment{{ID: newID(), AuthorID: f.Bruno.ID, Body: "<p>As it was</p>", CreatedAt: s.now,
 		Reactions: []*Reaction{{Content: "👍", PersonIDs: []string{f.Bruno.ID}}}}}
@@ -43,10 +43,10 @@ func TestAnArchivedListTakesNoCommentsAndSaysSo(t *testing.T) {
 
 // Under a to-do and a list a request is answered in the order of the
 // controller: a body that is no JSON before the item, the item and the comment
-// under it before what the body says, and the archive of the project before
+// under it before what the body says, and the archive of the area before
 // the author.
 func TestACommentUnderAToDoIsRefusedInTheOrderMinkaAsks(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	todo := f.LooseTodo
 	others := &Comment{ID: newID(), AuthorID: f.Anke.ID, Body: "<p>Mine</p>", CreatedAt: s.now}
 	todo.Comments = []*Comment{others}
@@ -69,19 +69,19 @@ func TestACommentUnderAToDoIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 		}
 	}
 
-	f.Project.Archived = true
-	if got, _ := answerTo(t, s, f.Token, http.MethodPatch, under+"/"+others.ID, `{"body":"Mine now"}`); got != "422 projectArchived" {
-		t.Errorf("a change of somebody else's comment in an archived project: %s", got)
+	f.Area.Archived = true
+	if got, _ := answerTo(t, s, f.Token, http.MethodPatch, under+"/"+others.ID, `{"body":"Mine now"}`); got != "422 areaArchived" {
+		t.Errorf("a change of somebody else's comment in an archived area: %s", got)
 	}
 	if others.Body != "<p>Mine</p>" {
 		t.Errorf("the comment changed: %q", others.Body)
 	}
 }
 
-// Somebody outside the project reaches no comment of a to-do or a list, with
+// Somebody outside the area reaches no comment of a to-do or a list, with
 // the 404 of every address that leads nowhere.
-func TestSomebodyOutsideTheProjectReachesNoCommentOfAToDo(t *testing.T) {
-	s, f := New(t)
+func TestSomebodyOutsideTheAreaReachesNoCommentOfAToDo(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	todo := f.LooseTodo
 	todo.Comments = []*Comment{{ID: newID(), AuthorID: f.Bruno.ID, Body: "<p>Mine</p>", CreatedAt: s.now}}
 

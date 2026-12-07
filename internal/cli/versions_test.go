@@ -83,7 +83,7 @@ func TestTheFilesOfAVersionAreListedBesideItsBody(t *testing.T) {
 	}
 }
 
-// The versions are the team's alone: a client of the project is answered as
+// The versions are the team's alone: a client of the area is answered as
 // somebody outside it, also for a document and an upload it is shown, and the
 // hint says so.
 func TestAClientReachesNoVersion(t *testing.T) {
@@ -111,7 +111,7 @@ func TestAClientReachesNoVersion(t *testing.T) {
 }
 
 // A file of this machine replaces the file of an upload in one run: the upload
-// is read for its project and its versions, the file stored there and given to
+// is read for its area and its versions, the file stored there and given to
 // the upload, whose earlier file stays as a version.
 func TestAnUploadIsGivenAnotherFileInOneRun(t *testing.T) {
 	e := newTestEnv(t)
@@ -132,7 +132,7 @@ func TestAnUploadIsGivenAnotherFileInOneRun(t *testing.T) {
 	for _, request := range e.server.Requests() {
 		sent = append(sent, request.Method+" "+request.Path)
 	}
-	want := []string{"GET /api/v1/files-uploads/" + upload.ID, "GET " + uploadVersionsPath(e), "POST " + projectUploads(e), "POST " + uploadVersionsPath(e)}
+	want := []string{"GET /api/v1/files-uploads/" + upload.ID, "GET " + uploadVersionsPath(e), "GET /api/v1/areas", "POST " + areaUploads(e), "POST " + uploadVersionsPath(e)}
 	if !slices.Equal(sent, want) {
 		t.Fatalf("requests %v, want %v", sent, want)
 	}
@@ -221,7 +221,7 @@ func TestAStoredFileIsHandedOverWhereTheUploadRefusedIt(t *testing.T) {
 	e.server.AfterStoring = nil
 	e.fixture.FilesUpload.Archived = false
 	runOK(t, e, "docs", "uploads", "versions", "create", e.fixture.FilesUpload.ID, "--blob", stored)
-	if requestsTo(e, http.MethodPost, projectUploads(e)) != 1 || e.fixture.FilesUpload.BlobID != stored {
+	if requestsTo(e, http.MethodPost, areaUploads(e)) != 1 || e.fixture.FilesUpload.BlobID != stored {
 		t.Fatalf("the file was sent a second time, or not given: %s", e.fixture.FilesUpload.BlobID)
 	}
 }

@@ -86,7 +86,7 @@ func TestAnIdentifierInCapitalsNamesWhatItNamesInLowercase(t *testing.T) {
 		{name: "entries folder", method: "GET", path: "/api/v1/files-tools/{files}/entries?folderId={FOLDER}", want: "200"},
 	}
 	for _, p := range probes {
-		s, f := New(t)
+		s, f := newSpeakingArea(t)
 		if p.prepare != nil {
 			p.prepare(s, f)
 		}
@@ -126,13 +126,13 @@ func TestAnIdentifierInCapitalsNamesWhatItNamesInLowercase(t *testing.T) {
 }
 
 // Minka answers an address whose identifier is none with the 404 of an
-// address that names nothing, before it asks whether the project is archived:
-// only an identifier that could name something learns that the project is,
+// address that names nothing, before it asks whether the area is archived:
+// only an identifier that could name something learns that the area is,
 // and of a comment, a message or a step only one that is there.
 func TestAnAddressThatNamesNoIdentifierIsNotFoundBeforeTheArchive(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.CardInTriage.Steps = []*Step{{ID: newID(), Title: "Check"}}
-	f.Project.Archived = true
+	f.Area.Archived = true
 	card, todo := f.CardInTriage.ID, f.GroupedTodo.ID
 	document, upload, chat := f.Document.ID, f.FilesUpload.ID, f.Chat.ID
 	for _, p := range []struct{ method, path, body string }{
@@ -176,8 +176,8 @@ func TestAnAddressThatNamesNoIdentifierIsNotFoundBeforeTheArchive(t *testing.T) 
 		{"DELETE", "/api/v1/cards/" + card + "/steps/" + newID(), ""},
 		{"DELETE", "/api/v1/todos/" + todo + "/subtasks/" + newID(), ""},
 	} {
-		if got, _ := answerTo(t, s, f.Token, p.method, p.path, p.body); got != "422 projectArchived" {
-			t.Errorf("%s %s: %s, want 422 projectArchived", p.method, p.path, got)
+		if got, _ := answerTo(t, s, f.Token, p.method, p.path, p.body); got != "422 areaArchived" {
+			t.Errorf("%s %s: %s, want 422 areaArchived", p.method, p.path, got)
 		}
 	}
 }
@@ -186,7 +186,7 @@ func TestAnAddressThatNamesNoIdentifierIsNotFoundBeforeTheArchive(t *testing.T) 
 // another card or to-do is not there; an address that names no step or
 // subtask at all is 404, and so is a subscriber that is no identifier.
 func TestARemovalNamingNoIdentifierIsNotFound(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	foreignStep := &Step{ID: newID(), Title: "Theirs"}
 	f.CardInDoing.Steps = []*Step{foreignStep}
 	card, todo := f.CardInTriage.ID, f.GroupedTodo.ID
@@ -215,9 +215,9 @@ func TestARemovalNamingNoIdentifierIsNotFound(t *testing.T) {
 
 // A reply answers a message of the same chat that still stands; a value that
 // is no identifier, and a message of another chat, are refused alike, but only
-// the first before an archived project.
+// the first before an archived area.
 func TestAReplyAnswersAMessageOfTheSameChat(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	removed := f.Chat.Messages[1]
 	removed.Removed = true
 	for replyTo, want := range map[string]string{
@@ -233,16 +233,16 @@ func TestAReplyAnswersAMessageOfTheSameChat(t *testing.T) {
 		}
 	}
 
-	// A value that is no identifier is refused before an archived project is
+	// A value that is no identifier is refused before an archived area is
 	// told; a message that is not there, after.
-	f.Project.Archived = true
+	f.Area.Archived = true
 	for replyTo, want := range map[string]string{
 		"nonsense": "422 chatMessageReplyToUnknown",
-		newID():    "422 projectArchived",
+		newID():    "422 areaArchived",
 	} {
 		body := `{"body":"<p>hi</p>","replyTo":"` + replyTo + `"}`
 		if got, _ := answerTo(t, s, f.Token, "POST", "/api/v1/chats/"+f.Chat.ID+"/messages", body); got != want {
-			t.Errorf("replyTo %q in an archived project: %s, want %s", replyTo, got, want)
+			t.Errorf("replyTo %q in an archived area: %s, want %s", replyTo, got, want)
 		}
 	}
 }
@@ -250,7 +250,7 @@ func TestAReplyAnswersAMessageOfTheSameChat(t *testing.T) {
 // The reply is read only after the chat is found, so a chat the person may
 // not see answers 404 whatever the reply carries.
 func TestAReplyIsReadAfterTheChat(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	body := `{"body":"<p>hi</p>","replyTo":1}`
 	if got, _ := answerTo(t, s, f.Token, "POST", "/api/v1/chats/"+f.OtherChat.ID+"/messages", body); got != "404" {
 		t.Errorf("a reply that is no string to a chat not seen: %s, want 404", got)
@@ -264,7 +264,7 @@ func TestAReplyIsReadAfterTheChat(t *testing.T) {
 // read, named in lowercase however it was written; one that answers nothing
 // says so with null.
 func TestAReplyNamesTheMessageItAnswers(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	question := f.Chat.Messages[0]
 	body := `{"body":"<p>Me!</p>","replyTo":"` + strings.ToUpper(question.ID) + `"}`
 	got, answer := answerTo(t, s, f.Token, "POST", "/api/v1/chats/"+f.Chat.ID+"/messages", body)
@@ -306,13 +306,13 @@ func TestAPersonOnANewCardNamedByNoIdentifierIsRefusedFirst(t *testing.T) {
 	}{
 		{"beside a column that is not there", `{"title":"t","assigneeIds":["nobody"],"columnId":"nonsense"}`, false},
 		{"beside a description too long", `{"title":"t","assigneeIds":["nobody"],"description":"` + strings.Repeat("x", maxDescriptionLength+1) + `"}`, false},
-		{"in an archived project", `{"title":"t","assigneeIds":["nobody"]}`, true},
+		{"in an archived area", `{"title":"t","assigneeIds":["nobody"]}`, true},
 	} {
-		s, f := New(t)
-		f.Project.Archived = c.archived
+		s, f := newSpeakingArea(t)
+		f.Area.Archived = c.archived
 		before := len(f.Triage.Cards)
-		if got, _ := answerTo(t, s, f.Token, "POST", "/api/v1/boards/"+f.Board.ID+"/cards", c.body); got != "422 personNotAProjectMember" {
-			t.Errorf("%s: %s, want 422 personNotAProjectMember", c.name, got)
+		if got, _ := answerTo(t, s, f.Token, "POST", "/api/v1/boards/"+f.Board.ID+"/cards", c.body); got != "422 personNotAnAreaMember" {
+			t.Errorf("%s: %s, want 422 personNotAnAreaMember", c.name, got)
 		}
 		if len(f.Triage.Cards) != before {
 			t.Errorf("%s: a refused card was written", c.name)

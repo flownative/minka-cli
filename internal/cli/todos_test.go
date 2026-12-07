@@ -66,9 +66,9 @@ func TestATodoNobodyMayReadIsAtNoAddress(t *testing.T) {
 	f.LooseTodo.Trashed = true
 
 	for name, id := range map[string]string{
-		"of another project": f.OtherTodo.ID,
-		"unknown":            unknownID,
-		"in the trash":       f.LooseTodo.ID,
+		"of another area": f.OtherTodo.ID,
+		"unknown":         unknownID,
+		"in the trash":    f.LooseTodo.ID,
 	} {
 		env, r := e.runJSON("", "todos", "show", id)
 		expectCode(t, r, ExitNotFound)
@@ -568,11 +568,11 @@ func TestMyTodosAreThoseLeftToDoInTheOrderOfMyPage(t *testing.T) {
 		t.Fatalf("asked with %q: the page size goes out every time", last.Query)
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	env, r = e.runJSON("", "todos", "mine")
 	expectCode(t, r, ExitOK)
 	if n := len(listOfObjects(t, env.Data)); n != 0 {
-		t.Fatalf("%d to-dos of an archived project", n)
+		t.Fatalf("%d to-dos of an archived area", n)
 	}
 }
 
@@ -634,7 +634,7 @@ func TestAPageOfMyTodosIsBoundedAndAFullOneSaysSo(t *testing.T) {
 	}
 }
 
-func TestSomebodyOutsideTheProjectIsNotNamedOnATodo(t *testing.T) {
+func TestSomebodyOutsideTheAreaIsNotNamedOnATodo(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
@@ -648,7 +648,7 @@ func TestSomebodyOutsideTheProjectIsNotNamedOnATodo(t *testing.T) {
 	} {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodePersonNotAProjectMember || env.Hint != todoPeopleHint {
+		if env.Meta["apiCode"] != apiCodePersonNotAnAreaMember || env.Hint != todoPeopleHint {
 			t.Fatalf("%s: apiCode %v, hint %q", name, env.Meta["apiCode"], env.Hint)
 		}
 	}
@@ -712,7 +712,7 @@ func TestWhatIsWrongWithTheRequestIsSaidAfterWhatItIsFor(t *testing.T) {
 	}
 }
 
-// Where the CLI reads before it writes — the list or the to-do, for the project
+// Where the CLI reads before it writes — the list or the to-do, for the area
 // a person named by name, address or "me" is looked for in, or the start a due
 // day is held against — something that is not there answers before what is
 // wrong with the request.
@@ -785,12 +785,12 @@ func TestEveryWriteOnATodoOfAnArchivedListIsRefusedAndSaysWhy(t *testing.T) {
 	}
 }
 
-// Minka asks why nothing was written in one order: the project, then the
+// Minka asks why nothing was written in one order: the area, then the
 // archive of the list, then the place or the people named.
-func TestTheArchivedProjectAnswersBeforeTheArchivedListAndThePlace(t *testing.T) {
+func TestTheArchivedAreaAnswersBeforeTheArchivedListAndThePlace(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	f.Project.Archived = true
+	f.Area.Archived = true
 	writes := todoWrites(f.ArchivedListTodo.ID)
 	for name, args := range map[string][]string{
 		"todos create":                     {"todos", "create", "--list", f.ArchivedList.ID, "--title", "Late"},
@@ -811,7 +811,7 @@ func TestTheArchivedProjectAnswersBeforeTheArchivedListAndThePlace(t *testing.T)
 	for name, args := range writes {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodeProjectArchived {
+		if env.Meta["apiCode"] != apiCodeAreaArchived {
 			t.Fatalf("%s: apiCode %v", name, env.Meta["apiCode"])
 		}
 	}
@@ -840,19 +840,19 @@ func TestTheArchivedListAnswersBeforeThePlaceAndThePeople(t *testing.T) {
 	}
 }
 
-// A to-do that is not there is not there in an archived project either.
-func TestAnUnknownTodoIsNotFoundBeforeTheArchivedProject(t *testing.T) {
+// A to-do that is not there is not there in an archived area either.
+func TestAnUnknownTodoIsNotFoundBeforeTheArchivedArea(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	f.Project.Archived = true
+	f.Area.Archived = true
 	writes := todoWrites(unknownID)
 	writes["todos create"] = []string{"todos", "create", "--list", unknownID, "--title", "Late"}
 
 	for name, args := range writes {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitNotFound)
-		if env.Meta["apiCode"] == apiCodeProjectArchived {
-			t.Fatalf("%s: the archived project answered first", name)
+		if env.Meta["apiCode"] == apiCodeAreaArchived {
+			t.Fatalf("%s: the archived area answered first", name)
 		}
 	}
 }

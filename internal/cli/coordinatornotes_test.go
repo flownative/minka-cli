@@ -382,7 +382,7 @@ func TestTheHistoryOfTheNotes(t *testing.T) {
 }
 
 // The refusals name the way on: no console, a human, a missing claim, what
-// Minka refuses in the text, and an archived project.
+// Minka refuses in the text, and an archived area.
 func TestRefusalsOfTheNotesNameTheWayOn(t *testing.T) {
 	e := newAgentEnv(t)
 	board := e.fixture.Board.ID
@@ -435,11 +435,11 @@ func TestRefusalsOfTheNotesNameTheWayOn(t *testing.T) {
 	}
 
 	expectCode(t, e.run("", "boards", "coordinator", "claim", board, "--session", "minka-13k", "--json"), ExitOK)
-	e.fixture.Project.Archived = true
+	e.fixture.Area.Archived = true
 	env, r = e.runJSON("Plan", set...)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "projectArchived" || !strings.Contains(env.Hint, "minka projects list --archived") {
-		t.Errorf("an archived project: %v, hint %q", env.Meta, env.Hint)
+	if env.Meta["apiCode"] != "areaArchived" || !strings.Contains(env.Hint, "minka areas list --archived") {
+		t.Errorf("an archived area: %v, hint %q", env.Meta, env.Hint)
 	}
 	if len(e.versionsOfTheNotes()) != 0 {
 		t.Errorf("a refusal wrote: %+v", e.versionsOfTheNotes()[0])

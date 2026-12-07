@@ -42,10 +42,10 @@ human moves the first, an agent the second. A mark moves neither back nor
 past `lastSeq`; a lower number changes nothing and is no error. Marking also
 settles the unread bell lines of that side about the console, whatever the
 number says. Reading and marking need no claim, and both are taken in an
-archived project.
+archived area.
 
 The owner writes at any time. An agent writes only while it holds a live
-claim on the board. Nobody writes into the console of a board whose project
+claim on the board. Nobody writes into the console of a board whose area
 is archived.
 
 ### The bell
@@ -60,7 +60,7 @@ of both is the board (`type` `board`, `id` the board, `shortId` null) and
 ### The refusals, in Minka's order
 
 1. 404 `notFound`: the board does not exist, is not visible, the identifier
-   is none, or the person is a client of the project.
+   is none, or the person is a client of the area.
 2. 403 `consoleNotAllowed`: the person is a bot or a feed.
 3. 404 `consoleNotOpened`: on the team, but without a console here. On a
    read this comes before a mistake in the query.
@@ -74,16 +74,16 @@ of both is the board (`type` `board`, `id` the board, `shortId` null) and
    `""` is `free`), then `clientEntryId` (`consoleEntryDraftNotAnIdentifier`;
    null or `""` writes without one). A `kind` that is no string beside an
    empty `text` is therefore `consoleEntryMissing`. Last comes the writer:
-   in an archived project 422 `projectArchived`, then an agent without a
+   in an archived area 422 `areaArchived`, then an agent without a
    live claim gets 422 `consoleClaimMissing`.
 6. Mark: 422 `consoleReadUpToMissing` unless `upTo` is a JSON integer of at
    least zero; a string, a fraction and a missing field are refused.
 
-In an archived project the owner and an agent get `projectArchived` alike,
+In an archived area the owner and an agent get `areaArchived` alike,
 whether or not the agent holds a claim, and also for a `clientEntryId` that
 arrived before: the first entry is not answered again there. Somebody
 without a console gets `consoleNotOpened` there as anywhere, and a mistake in
-the entry is told before the project is.
+the entry is told before the area is.
 
 ## `boards console show`
 
@@ -142,9 +142,9 @@ that lapsed after the first try arrived, so the hint names `show --unread` to
 look. `consoleNotOpened` says, on all three commands, that the console opens
 with the first claim of the board by an agent of the person.
 `consoleNotAllowed` and the four refusals of the text get a sentence each.
-`projectArchived` on a write is exit 9 with the hint of every write into an
-archived project, which says that the project can still be read and names
-`minka projects list --archived`. It does not name the console.
+`areaArchived` on a write is exit 9 with the hint of every write into an
+archived area, which says that the area can still be read and names
+`minka areas list --archived`. It does not name the console.
 
 ## `boards console mark-read`
 
@@ -281,7 +281,7 @@ a token.
 Minka's own 404 on the board remove the note, where it still names the
 session, so the session stops asking, and so does a token of another digest
 than the one that claimed. `consoleClaimMissing` keeps it, since the next
-wait renews the claim; so do `projectArchived`, a 401, a 5xx, a broken
+wait renews the claim; so do `areaArchived`, a 401, a 5xx, a broken
 connection, an account nobody is signed in with, and a 404 that is not
 Minka's, which says nothing about the board.
 
@@ -303,7 +303,7 @@ Everything here was read in Minka's code — `CoordinatorConsoleApiController`,
 | `GET /boards/{boardId}/coordinator/notes/history` | `{versions: [...]}`, the newest first, each in the shape of the first address; the last 20 are kept |
 
 Whoever reads the console reads the notes, an agent without a claim and in an
-archived project as well. Only an agent writes, and only from the session
+archived area as well. Only an agent writes, and only from the session
 that holds the board: the `session` of the write has to be the name of the
 agent's own live claim. `session` of a version is the name its writer sent.
 The `body` is stored as sent, light Markdown that is never parsed and not
@@ -344,7 +344,7 @@ console on the board.
    true`. `allowEmpty` is read only for an empty text, where anything but a
    boolean or null is 400 `malformedBody`.
 6. 400 `malformedBody` where `session` is no string.
-7. 422 `projectArchived`, then 422 `coordinatorNotesClaimMissing`: the agent
+7. 422 `areaArchived`, then 422 `coordinatorNotesClaimMissing`: the agent
    holds no live claim, sent no `session`, or sent another than the one of
    its claim, as a session another one took over from does.
 8. The text in force: 200, nothing written.
@@ -402,8 +402,8 @@ the notes are the successor's to write where another session took over, and
 names the claim only for a claim that lapsed or went by another name.
 `coordinatorNotesNotAllowed` (exit 4) names `notes show` and `boards console
 write`. `coordinatorNotesEmpty` names `--allow-empty`; the three refusals of
-the text get a sentence each. `projectArchived` is exit 9 with the hint of
-every write into an archived project. A write that wrote no version because
+the text get a sentence each. `areaArchived` is exit 9 with the hint of
+every write into an archived area. A write that wrote no version because
 the board has no notes and the text is empty says so in its summary.
 
 ### `boards coordinator notes history`

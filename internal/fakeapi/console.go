@@ -234,7 +234,7 @@ func (s *Server) consoleEntries(w http.ResponseWriter, r *http.Request, person *
 // the text (no string, missing, control characters, invisible ones, the
 // length), the kind (no string, unknown), the identifier of the client (no
 // string, no UUID), and only then whether the writer may write at all: nobody
-// into a project that is archived, which is told before anything else about
+// into an area that is archived, which is told before anything else about
 // the writer and also where the same identifier arrived before, and an agent
 // only while it holds the board. The same identifier of the same author again
 // writes nothing and answers the first entry with 200.
@@ -293,7 +293,7 @@ func (s *Server) writeConsoleEntry(w http.ResponseWriter, r *http.Request, perso
 		return
 	}
 
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return
 	}
 	isAgent := kindOf(person) == "agent"
@@ -322,7 +322,7 @@ func (s *Server) writeConsoleEntry(w http.ResponseWriter, r *http.Request, perso
 // markConsoleRead moves the mark of the caller's side, the owner's or the
 // agents', never back and never past the last entry, and settles the unread
 // lines of that side's bell about this console, whatever the number says. It
-// needs no claim and is taken in an archived project as well.
+// needs no claim and is taken in an archived area as well.
 func (s *Server) markConsoleRead(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, console := s.openConsoleOf(w, r, person)
 	if console == nil {
@@ -374,17 +374,17 @@ func isAboutAConsole(occasion string) bool {
 // tellOfAConsoleEntry writes the bell lines of an entry at once: the owner's
 // entry reaches each of their agents that holds the board now, an agent's
 // entry of the kind waiting its owner, and no other entry anybody; whoever is
-// no member of the board's project is told nothing. The line is about the
+// no member of the board's area is told nothing. The line is about the
 // board and carries neither the entry nor a mark.
 func (s *Server) tellOfAConsoleEntry(board *Board, author *Person, entry *ConsoleEntry) {
-	members := s.projectOf(board).MemberIDs
+	members := s.areaOf(board).MemberIDs
 	line := func(personID, occasion, summary string) {
-		// Only a member of the board's project is told.
+		// Only a member of the board's area is told.
 		if !slices.Contains(members, personID) {
 			return
 		}
 		s.notify(&Notification{
-			PersonID: personID, Occasion: occasion, ActorID: author.ID, ProjectID: board.ProjectID,
+			PersonID: personID, Occasion: occasion, ActorID: author.ID, AreaID: board.AreaID,
 			SubjectType: "board", SubjectID: board.ID, SubjectTitle: board.Title, Summary: summary + board.Title,
 		})
 	}

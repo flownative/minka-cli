@@ -55,7 +55,7 @@ type Notification struct {
 	SubjectType  string
 	SubjectID    string
 	SubjectTitle string
-	ProjectID    string
+	AreaID       string
 
 	// MovedToColumnID is the column a card.moved line tells of, which its
 	// summary names as it is called when the line is read. Where the column
@@ -167,19 +167,19 @@ func (s *Server) positionOf(person *Person) int {
 }
 
 // isShown says whether a row of the bell is one the person may still see:
-// in a project the person is a member of and that is in use, about a card
+// in an area the person is a member of and that is in use, about a card
 // that still stands on a board or in a column in the trash. What it hides is
 // left out before a page is counted.
 func (s *Server) isShown(n *Notification, person *Person) bool {
-	if n.ProjectID != "" {
-		project := s.projectWithID(n.ProjectID)
-		if project == nil || project.Archived || !slices.Contains(project.MemberIDs, person.ID) {
+	if n.AreaID != "" {
+		area := s.areaWithID(n.AreaID)
+		if area == nil || area.Archived || !slices.Contains(area.MemberIDs, person.ID) {
 			return false
 		}
 	}
 	if n.CardID != "" {
 		board, _, card := s.cardOfTheBell(n.CardID, person)
-		if card == nil || s.projectOf(board).Archived {
+		if card == nil || s.areaOf(board).Archived {
 			return false
 		}
 	}
@@ -194,7 +194,7 @@ func (s *Server) cardOfTheBell(id string, person *Person) (*Board, *Column, *Car
 		return board, column, card
 	}
 	for _, trashed := range s.TrashedColumns {
-		if s.visibleProject(trashed.Board.ProjectID, person) == nil {
+		if s.visibleArea(trashed.Board.AreaID, person) == nil {
 			continue
 		}
 		for _, card := range trashed.Column.Cards {
@@ -343,9 +343,9 @@ func (s *Server) notificationResource(n *Notification, person *Person) map[strin
 	if a := s.People[n.ActorID]; a != nil {
 		actor = map[string]any{"id": a.ID, "name": a.Name}
 	}
-	var project any
-	if p := s.projectWithID(n.ProjectID); p != nil {
-		project = map[string]any{"id": p.ID, "name": p.Name}
+	var area any
+	if p := s.areaWithID(n.AreaID); p != nil {
+		area = map[string]any{"id": p.ID, "name": p.Name}
 	}
 
 	subject := map[string]any{"type": n.SubjectType, "id": n.SubjectID, "shortId": nil, "title": n.SubjectTitle, "url": "", "appUrl": ""}
@@ -370,9 +370,9 @@ func (s *Server) notificationResource(n *Notification, person *Person) map[strin
 			subject["shortId"], subject["title"], subject["appUrl"] = nullable(c.ShortID), c.Title, s.cardURL(board, c)
 			shortID = c.ShortID
 			card = map[string]any{"boardId": board.ID, "column": map[string]any{"id": column.ID, "title": columnTitle(column)}}
-			if project == nil {
-				p := s.projectOf(board)
-				project = map[string]any{"id": p.ID, "name": p.Name}
+			if area == nil {
+				p := s.areaOf(board)
+				area = map[string]any{"id": p.ID, "name": p.Name}
 			}
 		}
 	}
@@ -380,7 +380,7 @@ func (s *Server) notificationResource(n *Notification, person *Person) map[strin
 
 	return map[string]any{
 		"id": n.ID, "cursor": CursorOf(n), "occasion": n.Occasion, "createdAt": timestamp(n.CreatedAt), "read": n.Read,
-		"actor": actor, "summary": s.summaryOf(n, person), "subject": subject, "card": card, "project": project,
+		"actor": actor, "summary": s.summaryOf(n, person), "subject": subject, "card": card, "area": area,
 	}
 }
 
@@ -480,21 +480,21 @@ func (s *Server) oneNotification(w http.ResponseWriter, r *http.Request, person 
 		notFound(w)
 		return
 	}
-	// The body names the project of the row, which for a card is the card's.
-	project := s.projectWithID(n.ProjectID)
+	// The body names the area of the row, which for a card is the card's.
+	area := s.areaWithID(n.AreaID)
 	appURL, thread := "", n.SubjectID
 	if n.CardID != "" {
 		thread = n.CardID
 		if board, _, card := s.cardOfTheBell(n.CardID, person); card != nil {
 			appURL = s.cardURL(board, card)
-			if project == nil {
-				project = s.projectOf(board)
+			if area == nil {
+				area = s.areaOf(board)
 			}
 		}
 	}
 	body := ""
-	if project != nil {
-		body = project.Name
+	if area != nil {
+		body = area.Name
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"id": n.ID, "title": s.pushTitleOf(n, person), "body": body, "appUrl": appURL, "createdAt": timestamp(n.CreatedAt),
@@ -532,7 +532,7 @@ func (s *Server) noteTheMove(board *Board, card *Card, to *Column, mover *Person
 			continue
 		}
 		s.notify(&Notification{
-			PersonID: personID, Occasion: occasion, ActorID: mover.ID, CardID: card.ID, ProjectID: board.ProjectID, Summary: summary,
+			PersonID: personID, Occasion: occasion, ActorID: mover.ID, CardID: card.ID, AreaID: board.AreaID, Summary: summary,
 			MovedToColumnID: movedTo,
 		})
 	}
@@ -569,12 +569,12 @@ func (s *Server) seenAlive(person *Person) {
 }
 
 // seesOnTheTeam says whether a person sees a board as one of the team: a
-// member of its project, archived or not, who is no client.
+// member of its area, archived or not, who is no client.
 func (s *Server) seesOnTheTeam(board *Board, person *Person) bool {
 	return s.visibleBoard(board.ID, person) != nil && !s.isAClient(person.ID)
 }
 
-// boardToCoordinate is a board the person may edit: a member of its project
+// boardToCoordinate is a board the person may edit: a member of its area
 // who is no client. Anybody else is told that there is no such board.
 func (s *Server) boardToCoordinate(r *http.Request, person *Person) *Board {
 	board := s.visibleBoard(r.PathValue("boardId"), person)
@@ -589,7 +589,7 @@ func (s *Server) boardToCoordinate(r *http.Request, person *Person) *Board {
 // then the claim. Another session of the same person takes the entry over and
 // since starts anew, and the console of the person, where there is one, gets
 // a line about it; other people's entries are neither read nor touched, so
-// nothing is ever refused for them. Only then is an archived project refused,
+// nothing is ever refused for them. Only then is an archived area refused,
 // where nothing can be written.
 func (s *Server) claimCoordinator(w http.ResponseWriter, r *http.Request, person *Person) {
 	board := s.boardToCoordinate(r, person)
@@ -609,7 +609,7 @@ func (s *Server) claimCoordinator(w http.ResponseWriter, r *http.Request, person
 		unprocessable(w, "coordinatorSessionInvalid", "A session is a readable name of 1 to 64 characters without control characters.")
 		return
 	}
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return
 	}
 

@@ -5,11 +5,61 @@ stands where the work currently is.
 
 ## Where we are
 
-The CLI serves what `/api/v1` offers: projects, boards, cards including the
+The CLI serves what `/api/v1` offers: areas, boards, cards including the
 trash and the archive of a board, columns with their area for cards on hold,
 assignees, due dates, steps, subscribers, comments, chats, private
 conversations, uploads, mentions, reactions and one's own cards across all
-projects. `minka commands` lists them all, built from the command tree itself.
+areas. `minka commands` lists them all, built from the command tree itself.
+
+The CLI speaks "area" where it said "project", as Minka's API does from
+E-582 on, and works against a Minka that says "project" alone, one that
+answers both and one that says "area" alone: it asks `/areas…` and falls back
+to `/projects…`, names the area in a query under both names, puts `areaId`
+and `area` into an answer that lacks them, and names a refusal by its "area"
+code. `minka projects …` and `--project` still work. The rule is
+[Areas](../stable/areas.md), "A Minka that says project" (C-223…C-227).
+Checked against the fake in its three spellings, and against Minka's
+`FormerProjectApiMiddleware`. Seen live without a token: production
+(`minka.flownative.com`) answers `GET /api/v1/areas` with the 404 page of
+its web and `GET /api/v1/projects` with Minka's 401, so it says "project"
+alone; `minka.localbeach.net` answers both with Minka's 401. Seen live with
+the commands, reading only: against production the fallback finds
+`/projects…`, `areas list`, `projects list`, `boards list <areaId>` and
+`people list <areaId>` answer, a board and a card carry `areaId` beside the
+`projectId` Minka sent, and a search with `--area` is narrowed to that one
+area where the same search without it spans several; against the local
+instance of Minka's `main` the same commands answer under `/areas…` with
+both names in `data`, `--project` stands in for `--area`, and the two with
+different areas exit 1. What stays checked against the fake only is below.
+
+**For the release notes of the release that carries this.** An area is what
+was a project, and the CLI says so everywhere. What a script has to change:
+
+- Commands: `minka projects list|create|edit` is `minka areas …`. The
+  breadcrumb action `projects` is `areas`.
+- Flags: `--project` is `--area` on `search`, `uploads create`,
+  `conversations with`, `labels …` and `docs uploads create`. `import
+  basecamp --project` stays, it names a Basecamp project.
+- Arguments: `<projectId>` is `<areaId>` in every usage line; the value is
+  the same ID.
+- JSON: read `areaId` and `area` in place of `projectId` and `project`. They
+  are there on every Minka. The former fields are there only while the
+  server sends them. Where the CLI builds `data` itself, `people remove` and
+  `tools trash`, `projectId` is `areaId` at once.
+- Codes: `meta.apiCode` reads `areaArchived`, `areaCategoryUnknown`,
+  `areaDescriptionTooLong`, `areaNameHasControlCharacters`,
+  `areaNameMissing`, `areaNameTooLong`, `areaQuotaReached`,
+  `areaWithoutClientAccess`, `lastAreaMember`, `personNotAnAreaMember`,
+  `principalNotAnAreaMember` and `unknownAreaStatus` where it read the same
+  with `project` (`projectArchived`, `lastProjectMember`,
+  `personNotAProjectMember` and so on), on every Minka.
+- Text: labels, hints and summaries say "area"; `PROJECT` columns and
+  `Project:` lines are `AREA` and `Area:`.
+
+The aliases end with a later release, once Minka has dropped its own: the
+group `projects`, the hidden `--project`, the fallback to `/projects…`, the
+`projectId` beside `areaId` in a query, and the reading of the former fields
+and codes.
 
 The columns of a board are written with `columns create`, `edit` (title and
 colour, `--no-color`, a system column's title given back with `--title ""`),
@@ -19,7 +69,7 @@ C-086). Minka serves the column routes from v0.52.0+1 on. What Minka's #331
 changed is on its `main` and in no release yet: `"color": null` taking a
 colour away, a client's 404 on every column write,
 `neighbourColumnOnAnotherBoard`, and a no-op move refused in an archived
-project. Until a release carries it, a released Minka answers `--no-color`
+area. Until a release carries it, a released Minka answers `--no-color`
 alone with `nothingToChange` and keeps the colour beside `--title`, which the
 CLI reports as such; it tells a client of a system column, the archive or a
 bad title before the 404, answers a client's no-op with 200, and puts a
@@ -131,7 +181,7 @@ which changes the headers and not the bytes (C-121).
 
 `messages create --reply-to <messageId>` answers an earlier message of the same
 chat, and `messages list` shows which message a reply answers. `chats show`
-reads one chat of a project by its ID alone, and `todolists tool`, `posts
+reads one chat of an area by its ID alone, and `todolists tool`, `posts
 tool`, `docs tool`, `checkins tool` and `events tool` one tool of their kind
 (C-120). `auth logout --revoke` revokes the token of the entry on the
 server before it takes the entry out, and keeps the entry when that fails
@@ -139,7 +189,7 @@ server before it takes the entry out, and keeps the entry when that fails
 commands are checked against Minka's code and tests and the fake, not live.
 
 Labels are kept with `labels list`, `create`, `edit`, `move` and `delete`
-under `--project`, `--board` or `--tool`, and put on and taken off with `cards
+under `--area`, `--board` or `--tool`, and put on and taken off with `cards
 label`/`unlabel`, `docs label`/`unlabel` and `docs uploads label`/`unlabel`;
 the text views of cards, boards, documents, uploads and folders show them. The
 rule the commands follow is [Labels](../stable/labels.md) (C-138 to C-143).
@@ -149,7 +199,7 @@ a new card), `labels rename-scope` the first containing #519; both are on its
 the card without labels, and answers a scope rename as an unknown address.
 The icons of labels (`--icon`, `--no-icon`, `icon` on every label, C-143) need
 Minka's first release containing #521, which also refuses a scope rename in
-an archived project once before its labels; an older Minka carries no `icon`
+an archived area once before its labels; an older Minka carries no `icon`
 and ignores one sent, an icon alone answering `nothingToChange`. The fake
 knows a sample of Lucide's names only.
 Minka serves the label routes from its first release containing #515, which is
@@ -159,15 +209,15 @@ The commands are checked against Minka's code and tests and the fake, not live.
 The fake does not mirror the 404 Minka gives a label write on a card in a
 column out of use.
 
-The Docs & Files of a project are read with `docs tools`, `docs list`,
+The Docs & Files of an area are read with `docs tools`, `docs list`,
 `docs show` and `docs uploads show`; `docs create` and `docs edit` write a
 document, `docs uploads create` puts a file into a tool — both requests Minka
 takes it in, in one run, or the second alone with `--blob` — and `docs uploads
 edit` changes the title and the description of an upload; `docs comments …`
-write under a document or an upload. The tool names its project, so a file
-finds its project through the tool, and `--notify` of `docs create` and `posts
+write under a document or an upload. The tool names its area, so a file
+finds its area through the tool, and `--notify` of `docs create` and `posts
 create` and `--ask` of `checkins create` take names and e-mail addresses
-looked up there; `--project` of `docs uploads create` is hidden and checked
+looked up there; `--area` of `docs uploads create` is hidden and checked
 (C-092). The rule the commands follow is
 [Docs & Files](../stable/docs-and-files.md) (C-067, C-068, C-085, C-092).
 What the API does not offer — drafts above all — is named there and nowhere
@@ -191,11 +241,11 @@ list` names the restore of each entry it holds (C-130, E-298). Minka's side is
 #480 and #482, on its `main` and in no release yet, so production gets it with
 the next Minka release; the commands are checked against Minka's code and tests
 and the fake, and #480 was checked live against a local Minka. The fake follows
-Minka's `main` in the order of the refusals: an archived project refuses a move after its field and an unknown
+Minka's `main` in the order of the refusals: an archived area refuses a move after its field and an unknown
 target but before an archived target, `folderIntoItself` and the place the
-entry stands, an archived folder in an archived project is `projectArchived`
+entry stands, an archived folder in an archived area is `areaArchived`
 for every write into it, and a version that is none of the document's is 404
-whatever is archived. The fake does not model whether a project works with
+whatever is archived. The fake does not model whether an area works with
 clients, so a folder made at the top with `--visible-to-clients` is shown to
 clients wherever the team asks.
 
@@ -209,7 +259,7 @@ and live only in what addresses that name nothing show, see below.
 
 `search <term>...` searches everything the person may read across Minka, or
 with `--tool` and `--folder` the documents and uploads of a Files tool or a
-folder, narrowed with `--kind` and `--project`, read in pages of 25 up to
+folder, narrowed with `--kind` and `--area`, read in pages of 25 up to
 `--limit` and never beyond offset 500, each hit naming its kind, what it
 stands under and where it leads (C-132, C-156 to C-160, E-304, E-357). The
 search within a tool or a folder is in Minka's releases since v0.85.0 and was
@@ -225,8 +275,8 @@ does, and `next` is `null` once it would pass 500; the fake answers so, its
 refused, and the CLI stops at 500 under both. Checked against Minka's code,
 `ApiSearchEverywhereTest` and the fake, and live against a local Minka on its
 `main`: cards, a comment under a card with the card as its target and its
-breadcrumb, chat lines, `--kind` and `--project` narrowing, an unknown
-project as 404, and the refusals the CLI makes before asking. Paging, to-dos,
+breadcrumb, chat lines, `--kind` and `--area` narrowing, an unknown
+area as 404, and the refusals the CLI makes before asking. Paging, to-dos,
 posts, files, events and private conversations were not met live, for want of
 data the test account finds. The fake finds a term as a substring in any case, not as
 Postgres reads it (no stems, typos, phrases or operators), orders `best` as
@@ -247,7 +297,7 @@ on its `main`: each shape written from Markdown was stored byte for byte as
 sent, the tiles' addresses turned into references; read back and sent again
 it was stored the same; a document in the editor's shapes sent as HTML, read
 and sent back, kept every element. A tile starting with `#MNK-1` was not met
-live, for want of a board with short identifiers in the test project. A
+live, for want of a board with short identifiers in the test area. A
 document's address with `#h-…`, bare or as a link showing it, becomes a
 section reference on Minka's `main` (#494, E-309): `<minka-ref … anchor>`,
 read back as the address with the anchor; the CLI needs nothing for it but
@@ -269,11 +319,11 @@ by hand, `bookWithinABook` by a mark and by a move, `folderOrderAutomatic`,
 that is no boolean (400) or null (422), a 409 that leaves the navigation
 unwritten, all with the bodies the fake sends. A Minka without books, which
 the commands answer with exit 7, is checked against the fake only. A client and an
-archived project were not met live.
+archived area were not met live.
 
 `docs move`, `docs uploads move` and `docs folders move` take `--tool
 <toolId>`, which moves an entry into another Docs & Files tool, also of another
-project (C-162…C-164, E-381). Minka's side is #802 and #803, on its `main` at
+area (C-162…C-164, E-381). Minka's side is #802 and #803, on its `main` at
 d75fe9c1b and in no release yet. Against a Minka without #802, `--tool …
 --top-level` moves the entry within its own tool, which the CLI reports as exit
 7 afterwards; `--folder` of another tool is `folderUnknown` there and writes
@@ -282,11 +332,11 @@ carries #802. Checked against Minka's code (`FilesApiController`,
 `DbalFilesTransferRepository`, `CarriesItemsIntoAnotherProject`,
 `TransferFilesEntryHandler`) and `ApiFilesTransferTest`, and the fake. Checked
 live against a local Minka on its `main` (d75fe9c1b): a document into a folder
-of another project's tool, a folder with a document inside to the top of
-another project's tool (the document went along), back again with the tool ID
+of another area's tool, a folder with a document inside to the top of
+another area's tool (the document went along), back again with the tool ID
 in capitals, `toolUnknown`, `folderUnknown` with `--tool`, and `--after`
 beside `--tool` refused before any request; the notice came each time. Not met
-live: a second tool of the same project, an archived project, a book,
+live: a second tool of the same area, an archived area, a book,
 `entrySharesFiles`, a client, and a Minka without #802.
 
 `docs export <folderId> --out <dir> [--format markdown|html] [--read-all] [--force]`
@@ -324,15 +374,15 @@ other kind it leaves as a test writes it.
 
 From the Minka release that carries #494 a change of the navigation alone, or
 of the mark alone, writes only the flag: no edit of the title or body, no
-version, `updatedAt` as it was, no 409; and an archived project refuses the
+version, `updatedAt` as it was, no 409; and an archived area refuses the
 mark before `bookWithinABook`. A Minka between #493 and #494 still passed the
 title and body it had just read through its edit beside the navigation. Live
 on Minka's `main` with #494 the navigation alone, beside a stale
 `expectedUpdatedAt`, answered 200, added no version and left `updatedAt`; the
-order of the refusals in an archived project was not met live, for want of
-an archived project of the test's own.
+order of the refusals in an archived area was not met live, for want of
+an archived area of the test's own.
 
-The to-do lists of a project are read with `todolists tools`, `todolists list`
+The to-do lists of an area are read with `todolists tools`, `todolists list`
 and `todolists show`, and written with `todolists create`, `edit`, `archive`,
 `unarchive` and `delete`; the groups of a list with `todogroups create`, `edit`,
 `move` and `delete`, a group with its colour (`--color`, C-086). The rule the
@@ -350,7 +400,7 @@ release; the commands are checked against Minka's code and tests and the fake,
 and live only in what reads and addresses that name nothing show, see below.
 
 The to-dos are read with `todos show`, `todos completed` for the done ones of a
-list and `todos mine` for one's own across all projects, and written with
+list and `todos mine` for one's own across all areas, and written with
 `todos create`, `edit`, `complete`, `reopen`, `move` and `delete`; their
 subtasks with `todos subtasks list`, `create`, `edit`, `complete`, `reopen`,
 `move` and `delete`. The rule the commands follow is
@@ -430,9 +480,9 @@ say whom a decision proposed or in force reaches, and `statusSetBy` with `list
 release. Minka is to take `labelIds` on one new decision as well; until then a
 single `create --label` puts its labels on by a request each after the write.
 The commands are checked against Minka's code and tests, the fake, and live
-against a local Minka on its `main`, in a Decisions tool of a test project
+against a local Minka on its `main`, in a Decisions tool of a test area
 whose prefix is a single letter; the labels are checked against the fake only,
-since that project has none.
+since that area has none.
 
 The default profile moves only when somebody means it to: `auth login` keeps it
 and says so, `--make-default`, `profiles default` and `config set host` move
@@ -448,7 +498,7 @@ exits 3 with `no default host is set` until `minka config set host <url>`
 names one. Whoever wants the default back where it belongs runs that command
 right after upgrading; `minka auth status` shows which host is the default.
 
-The calendars of a project are listed with `events tools`, their events read
+The calendars of an area are listed with `events tools`, their events read
 with `events list` (a span of days, with the occurrences of every series in
 it) and `events show`, and written with `events create`, `edit` and `delete`;
 their comments with `events comments list`, `create`, `edit`, `delete`,
@@ -459,10 +509,10 @@ trash and showing one to clients have no address in the API. Minka's side is on 
 release; the commands are checked against Minka's code and tests and the fake,
 and live only in what a read of addresses that name nothing shows, see below.
 
-Beside its events a calendar's span carries what of its project is due,
+Beside its events a calendar's span carries what of its area is due,
 `datedItems`, unless its team chose `eventsOnly` with `events settings`; `events
 mine` reads My calendar, the events one takes part in and what is assigned to
-one and due, steps included, across one's active projects (C-106). The text
+one and due, steps included, across one's active areas (C-106). The text
 views put what is due under a heading of its own. Minka's side is on its `main`
 (#319, and #327, by which a calendar's span, My calendar and `cards mine` leave
 out the same cards and order a day's items alike) and in no release yet, so
@@ -474,36 +524,36 @@ the fake, see below.
 One's own reminders ("Remind me") are read with `reminders list` and written
 with `reminders set <kind> <item> --preset … | --at …` and `reminders delete
 <kind> <item> [--outcome done|dismissed]`, of an item, a comment or a line of
-a project chat. The rule the commands follow is
+an area chat. The rule the commands follow is
 [Reminders](../stable/reminders.md) (C-113). Minka's side (#358, and #359,
 which reads a moment in RFC 3339 only; E-252) is on its `main` and in no
 release yet, so production gets it with the next Minka
 release; the commands are checked against Minka's code and tests and the fake,
 and live only in a read, see below.
 
-A project is renamed and described with `projects edit`, which sends only
+An area is renamed and described with `areas edit`, which sends only
 `--name` and `--description` given, the description as plain text. The rule
-the command follows is [Projects](../stable/projects.md) (C-093). Minka's side
-(`PATCH /api/v1/projects/{projectId}`) is on its `main` and in no release yet,
+the command follows is [Areas](../stable/areas.md) (C-093). Minka's side
+(`PATCH /api/v1/areas/{areaId}`) is on its `main` and in no release yet,
 so the command is checked against Minka's code and tests and the fake only,
 see below.
 
-A project is started with `projects create` (`--category` files it under a
+An area is started with `areas create` (`--category` files it under a
 name of the organization's list), its members are kept with `people add` and
 `people remove` (a person as for `cards assign`, `me` leaves), and its tools
 of every type with `tools list`, `add`, `rename`, `move` (`--after`/`--before`,
 neither to the front) and `trash`. The rule the commands follow is
-[Projects](../stable/projects.md) (C-187…C-190). Minka's side is on its `main`
+[Areas](../stable/areas.md) (C-187…C-190). Minka's side is on its `main`
 (6c762fc79, #955); against a Minka without it every one of these commands
-exits 2 and says the host cannot set up projects yet, or list the tools of a
-project yet. Built (MNK-SW), checked against Minka's code and
+exits 2 and says the host cannot set up areas yet, or list the tools of an
+area yet. Built (MNK-SW), checked against Minka's code and
 `ApiProjectSetupTest` and the fake, and live on `minka.localbeach.net`
-(2026-11-17): `projects create` with its refusals for an empty name and an
+(2026-11-17): `areas create` with its refusals for an empty name and an
 unknown category; `people add` and `remove`, by an ID in capitals, somebody in
 already, by e-mail address and `me`; `tools add`, `rename`, `move` and
 `trash` with their refusals; and `trash list` with the tool in it. Not seen
-live: an agent starting a project with its human, an existing category, an
-archived project and the rules for clients.
+live: an agent starting an area with its human, an existing category, an
+archived area and the rules for clients.
 
 A reference to a card, a post, a chat, a chat message, a to-do, a to-do list,
 a document, an upload or a question in any text is read as its address,
@@ -753,7 +803,7 @@ on edit, complete, reopen and make-card; a move; a child moved to Done read as
 done and counted on the tile; "Step of" on the child; a child in the trash read
 as a card one cannot open; and removing the link keeping the child. A short
 identifier, a client and an older Minka were not met live, for want of a board
-with short identifiers in the test project.
+with short identifiers in the test area.
 
 A to-do can be the step of a card: `cards steps create <card> --todo <todoId>`
 adds one, the text views show a to-do step as its to-do with the to-do's tick,
@@ -905,6 +955,15 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 
 ## Checked against the fake only
 
+- Everything the CLI does for a Minka that says "project" (C-223…C-227): the
+  fallback of the addresses, the read that settles the spelling before a
+  file, the two names of the query, the fields put in and the codes, in each
+  of the three spellings of the fake. Live, only reads have run, against a
+  Minka that says "project" alone and one that answers both. **Not seen
+  live**: a write under the fallback, the read that settles the spelling
+  before a file (`uploads create <file> --area <areaId>`), one of the twelve
+  codes arriving in its former spelling, and a Minka that says "area" alone,
+  which does not exist yet.
 - The mirror of a closing message (MNK-15A): the note of an agent's claim
   with the digest of its token, its replacement and removal, the setting, the
   silence and the exit 0 on every refusal, on a fault of minka and on a
@@ -932,8 +991,8 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 
 - The coordinator console (MNK-13K): `boards console show`, `write` and
   `mark-read`, the refusals in the order of Minka's controller, the claim an
-  agent needs to write, the `projectArchived` of a write into an archived
-  project, the one mark of all agents of an owner, the identifier
+  agent needs to write, the `areaArchived` of a write into an archived
+  area, the one mark of all agents of an owner, the identifier
   per author, the console a first claim of an agent opens, the two bell lines
   and their settling with the mark, and a Minka without the addresses told
   apart. Built against Minka's code and tests at its #1246 and the fake, not
@@ -944,7 +1003,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   and the worker round between a write and its bell line, which the fake
   writes at once, `html` beyond paragraphs and bold, the bells that learn of
   a settled line, and of the recipients of a bell line anything beyond the
-  membership of the board's project. A 2xx whose body cannot be read is told
+  membership of the board's area. A 2xx whose body cannot be read is told
   by `boards console write` as by `messages create`: exit 7, neither
   retryable nor with the identifier, although the entry may stand.
 
@@ -957,7 +1016,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   account on "API-3 Abnahme": `show`, `history` and `set` answer
   `consoleNotOpened` with the hint of the console, a claim answers `"notes":
   null`, and `show` and `set` against the nil UUID answer Minka's `notFound`.
-  As an agent of Robert's on "Test-Board" of the local project "Minka":
+  As an agent of Robert's on "Test-Board" of the local area "Minka":
   before the first claim `show` and `set` answer `consoleNotOpened`; after
   it `show` gives the empty notes, a first write with `--expect none` and
   the session of the claim's note is taken, `none` over notes that stand is
@@ -987,7 +1046,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `bodySource` is taken to hold the element as `body` does.
 
 - Locking and unlocking a document (MNK-VZ): `docs lock` and `docs unlock`,
-  the refusals in Minka's order (404 for a client first, `projectArchived`,
+  the refusals in Minka's order (404 for a client first, `areaArchived`,
   `documentArchived`, then `documentLocked` or `documentNotLocked`), a Minka
   without the address told apart, and the hint of `documentLocked` on an
   edit or a restore naming `docs unlock`. Built against Minka's code and
@@ -1012,11 +1071,11 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   order of the refusals, the ID kept, everything below a folder going along,
   the place on top of its kind or at the end of an order by hand, the folders
   and the entries at the top hidden from clients, the labels of neither the
-  target project nor its tool coming off, and the files of uploads moving to
-  the target project. **The fake does not mirror**: subscriptions and
+  target area nor its tool coming off, and the files of uploads moving to
+  the target area. **The fake does not mirror**: subscriptions and
   notifications (it keeps none on an entry of Docs & Files), organizations and
-  tools not in use, a client of the target project only (its clients are
-  clients everywhere, so a client is 404 at the entry's project already), a
+  tools not in use, a client of the target area only (its clients are
+  clients everywhere, so a client is 404 at the entry's area already), a
   draft that only its author moves, activity and references, and of
   `entrySharesFiles` only the files of uploads and their versions and the
   backs of cards count, not files in texts.
@@ -1034,7 +1093,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   a subject that is over, the statuses a team adds and renames, an entry
   naming a comment, a chat line, a document or an upload (it reads the pages
   of a card, a to-do and a post and a `#` card name), the reader's view of an
-  entry's target beyond its project, labels of the Decisions tool itself,
+  entry's target beyond its area, labels of the Decisions tool itself,
   which only the web writes, and a subject or an earlier decision the writer
   is not shown, which Minka keeps through `appliesTo: null` and
   `--no-earlier` (the fake clears it). Nor does it mirror the lines an
@@ -1053,7 +1112,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   lists and groups (it takes when they were made, and none for a list or a
   group), a document's past versions (Minka searches them, the fake only the
   current body), a client's view of a card or of a comment (it shows a
-  client every card of the project), the trash of a Files tool or a Posts
+  client every card of the area), the trash of a Files tool or a Posts
   tool, the author and period filters of the web, the labels asked within
   files, and ranking (`best` is title before text, then the newest).
 - Waiting and coordinating (`notifications wait`, `count`, `show`,
@@ -1080,7 +1139,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   that a move names its
   column from the trash as well and says the bell's own sentence where it
   names none or the column is gone, and the lookup of one line with its 404s. **The fake does not mirror**: of what the bell hides,
-  more than a project the person left or that is archived and a card in the
+  more than an area the person left or that is archived and a card in the
   trash or the archive — a tool in the trash, the subjects other than a card,
   what a client is not shown, a draft post — so lines about those are shown;
   the unread private messages in the count and a private mention that its
@@ -1088,7 +1147,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   as time-sensitive; the appUrl of a line about anything but a card;
   subjects other than a card as Minka names them, the translated summaries
   and titles but those of a move and a completion, the poll interval of a
-  held request, and a board in the archive of a project in use, which the
+  held request, and a board in the archive of an area in use, which the
   fake has not, so the 404 Minka gives a claim on one is not held by a test.
   Nothing of it has been seen live.
 - Reminders (`reminders list`, `set`, `delete`): Minka's #358 and #359 read
@@ -1114,7 +1173,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   and the entities decoded, but not the source of `script`, `style` and their
   like dropped, an embed read as its address, nor the leniency of an HTML5
   parser with broken markup; and the bell and its read mark. That an archived
-  card in an archived project and one's own draft take a reminder, and somebody else's draft not, is what Minka's
+  card in an archived area and one's own draft take a reminder, and somebody else's draft not, is what Minka's
   `ApiRemindersTest` says
   (`aReminderMayPointAtAnArchivedCardInAnArchivedProject`,
   `aReminderMayPointAtOnesOwnDraftButNotAtAnothersDraft`).
@@ -1124,7 +1183,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   read in its controller, its copy statement and `ApiTemplatesTest`. Live on
   `minka.localbeach.net` (Bruno, 2026-10-04) only reads — `todolists
   templates` answered the library with no template in it, the library is in no
-  `projects list`, its tool is named by `todolists tools <libraryProjectId>` —
+  `areas list`, its tool is named by `todolists tools <libraryAreaId>` —
   and two writes against identifiers that name nothing: `POST
   todos-tools/8cfabb68-c3cc-466d-a7a5-38c6fc25c985/lists`, a random tool,
   with a random template, and `POST
@@ -1133,10 +1192,10 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   No list was made: the library is empty, and a POST into a real tool is not
   allowed there. **The fake does not mirror**: bots (401 before anything),
   more than one organization and its library, the team as anything but the
-  members of the library, files of a template copied into the project (the
+  members of the library, files of a template copied into the area (the
   fake copies the HTML as it is), the people left off counted before the
   write while the copy follows it, a template archived or trashed between the
-  checks and the write, and the library hidden anywhere but in `projects list`
+  checks and the write, and the library hidden anywhere but in `areas list`
   and `todos mine` (search, activity, recent visits). The fake orders
   `leftOff` by the lowercased name bytewise, as Postgres on musl does, so Ä
   comes after Z; a glibc collation would put Ä right after A. Pre-existing and
@@ -1184,15 +1243,15 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   their order. Read in the controllers, not seen live.
 
 - A tool by its identifier alone (`GET files-tools/{id}`, `posts-tools/{id}`,
-  `todos-tools/{id}`, `checkins/{id}` and `chats/{id}`, each with `projectId`
-  and `project`) and `projectId` on the lines of the entries of a tool, of the
+  `todos-tools/{id}`, `checkins/{id}` and `chats/{id}`, each with `areaId`
+  and `area`) and `areaId` on the lines of the entries of a tool, of the
   posts and the archive of a Posts tool, of the lists and the archive of a
   To-dos tool and of the archive of a board: read in the controllers and
   resources of v0.41.0+1, not seen live. The fake answers 404 for a tool of
-  another kind, of a project one is no member of, and, for a Docs & Files or a
+  another kind, of an area one is no member of, and, for a Docs & Files or a
   Posts tool, one a client is not shown. It has no client switch on a To-dos
   tool, a Check-ins tool or a chat, which Minka has, and models no Docs & Files
-  or Posts tool in the trash and no project in the trash. The CLI reads the
+  or Posts tool in the trash and no area in the trash. The CLI reads the
   tools of Docs & Files, Posts and Check-ins.
 
 - Everything of `columns create`, `edit`, `move` and `delete`: no request has
@@ -1204,7 +1263,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `DbalBoardColumnRepository`, `BoardColumnColor`, `Gap` and `ApiColumnsTest`
   on Minka's `main`, `--no-color`, the client's 404 on every column write,
   `neighbourColumnOnAnotherBoard` and the refused no-op move in an archived
-  project included, and mirrored by the fake in the order of
+  area included, and mirrored by the fake in the order of
   [Columns](../stable/columns.md). What
   the fake does not mirror: a board in the trash, which it has no word for;
   bringing a column back, which only the web does; Minka's positions, for
@@ -1233,7 +1292,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   move is the API's own.
 - A card as a step (`cards steps create --card`, `make-card`, `stepOf`), in
   what the live run above did not meet: the child by a short identifier, a
-  client, the refusals in an archived project, the people of make-card and a
+  client, the refusals in an archived area, the people of make-card and a
   Minka without card steps. Read in `BoardApiController::addStepAction`,
   `addCardStep`, `updateStepAction`, `makeStepIntoCardAction`,
   `AddCardStepHandler`, `MakeStepIntoCardHandler`, `DbalCardStepRepository`,
@@ -1252,7 +1311,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   the fake in the order of
   [Steps](../stable/steps.md#the-order-of-the-refusals). The fake has no
   to-do deleted for good, which at Minka takes its step along, sees a to-do
-  by the membership of its project where Minka asks for the same
+  by the membership of its area where Minka asks for the same
   organization and that the person sees it, refuses a card and a to-do in one
   body as Minka's `main` does and not as a released Minka, which takes the
   card, and stands in for a Minka without
@@ -1280,37 +1339,37 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   cancels a day only where a test sets that, judges such a day by the
   schedule alone, where Minka also drops a move of the wrong kind, all-day
   against timed, and stands in for a Minka without meetings by a switch.
-- `projects create`, `people add`, `people remove` and `tools …`: no request
+- `areas create`, `people add`, `people remove` and `tools …`: no request
   of them has gone to a real Minka. Read in `ProjectsApiController`,
   `ProjectToolsApiController`, `ProjectToolResource`, `CreateProjectHandler`,
   `ProjectJoining`, `RemoveProjectMemberHandler` and `ApiProjectSetupTest` at
   Minka 6c762fc79, and mirrored by the fake in the order of
-  [Projects](../stable/projects.md#members). What the fake does not mirror:
+  [Areas](../stable/areas.md#members). What the fake does not mirror:
   the organization, whose member everybody of the fake is; the posts kinds a
-  new Posts tool gets, which the fake keeps per project; the template library,
+  new Posts tool gets, which the fake keeps per area; the template library,
   whose team cannot leave it; a category removed between the check and the
   start. A trashed board, To-dos tool and Check-ins tool are marked as in the
   trash, a tool of every other type leaves its list. A tool of the fixture
   goes in the order of its type until one is added or moved. That a released
   Minka answers these addresses with the 404 page of its web is inferred from
-  `projects edit`, not measured.
-- `projects edit`: no request of it has gone to a real Minka, and none can
+  `areas edit`, not measured.
+- `areas edit`: no request of it has gone to a real Minka, and none can
   until a release carries the rename. Read in `ProjectsApiController::
   updateProjectAction`, `DbalProjectRepository::rename` and `RenameProjectTest`
   on Minka's `main`, and mirrored by the fake: the same 404 for a client as
   for an outsider before anything about the body, then the body, then
-  `projectArchived`. A Minka
+  `areaArchived`. A Minka
   without the rename answers the address with a 404 page of text/html instead
   of its JSON on `minka.flownative.com` and `dev.minka.flownative.com`,
   measured read only with a GET; a PATCH meets the same missing route (v0.41
   has no route for the address under any method). The CLI tells such a 404 apart from Minka's own
   and says the host's Minka is older than this address. The fake keeps no
-  project in the trash, which Minka answers with 404 as well.
+  area in the trash, which Minka answers with 404 as well.
 
 - The status of what stands in a list or a group on the shelf or in the trash:
   seen live for an archived list, whose groups and to-dos come `archived` with
   `inherits_status` in its `groups.json` and `todos.json` and among the
-  archived records of the project. Not seen live, and mirrored by the fake all
+  archived records of the area. Not seen live, and mirrored by the fake all
   the same: a trashed list or group, and a group or to-do with a status of its
   own under a parent that has one, which the fake reports as the parent's and
   inherited. A live check is open.
@@ -1326,27 +1385,27 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   every ID in lowercase all the same, which every Minka reads.
 - `replyTo` of a chat message: the fake refuses one that is no identifier, or
   names no standing message of the chat, with `chatMessageReplyToUnknown`, the
-  first before an archived project and the second after it; it neither keeps
+  first before an archived area and the second after it; it neither keeps
   nor shows which message was answered. No command sends one. Read in the
   Minka code: the controller refuses the first, and the repository asks the
-  second only after the counter of the chat, which an archived project does
+  second only after the counter of the chat, which an archived area does
   not move.
 - An address whose identifier is none: Minka answers 404 before it tells
-  anybody that a project is archived — for assignees, subscribers, steps and
+  anybody that an area is archived — for assignees, subscribers, steps and
   subtasks, and for the removal of a comment under a card, a document or an
   upload and of a chat message — and a removal of a step or a subtask named so
-  is 404 rather than 204; a subscriber named so was `personNotAProjectMember`
+  is 404 rather than 204; a subscriber named so was `personNotAnAreaMember`
   before. A step
   of another card is 404 on a change and 204 on a removal, which takes nothing
   off the other card. Read in the code, mirrored by the fake, not seen live,
   and unreachable from the CLI, which checks every ID as a UUID before a
   request.
 
-- Of the back of a card: a client of the project gets 404 for the notes and
+- Of the back of a card: a client of the area gets 404 for the notes and
   the attachments, which the fake mirrors and the local instance had no token
   to show. The fake checks an attach in Minka's order (the card, the body, the
   card's state, then the upload) and does not carry the uploads of a back into
-  another project with a moved card, has no column or board out of use and so
+  another area with a moved card, has no column or board out of use and so
   no `cardTakesNoChanges`, re-encodes no picture and serves no ranges.
 
 - Of the notes of a card: `cardNotesHasControlCharacters`, and `cardArchived`
@@ -1378,7 +1437,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   and mirrored in the fake from that reading alone. Every one of the three is
   reached by a command, so all three are held by a run of `docs create` against
   the fake, hint and order included. For `personCannotSeeIt` the fake carries a
-  person who works with the project as a client and a folder whose contents its
+  person who works with the area as a client and a folder whose contents its
   clients are shown — that client signs in nowhere, so the fake never has to
   answer as one. The fake also carries whether the tool is shown to clients,
   that the topmost folder decides, that an agent of a client counts as a
@@ -1392,7 +1451,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `EditUploadHandler` and `DbalFilesRepository::editUpload` at Minka 345c063e,
   and mirrored in the fake from that reading alone: the tool, then the file,
   then the title, the description and the folder, and only from the write
-  itself `projectArchived`, `fileInUse` for a file of one's own and
+  itself `areaArchived`, `fileInUse` for a file of one's own and
   `fileUnknown` for everything else; a change that keeps the file whatever is
   sent and empties the description on `null` as on `""`. What the fake does not
   mirror: it does not look through its texts for a stored file, so a test says
@@ -1429,11 +1488,11 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `TodoQueryService`, the handlers and `DbalTodoRepository`: the order the
   controller refuses in — the tool, the list or the group before the body, the
   title before the description, a neighbour that is no identifier before the
-  archive — the project before the
+  archive — the area before the
   archive of the list, the group of an archived list at no address, the
   archive ordered by the moment of archiving, a list coming back to its place,
   a trashed group taking its to-dos out of every count, and a tool no longer in
-  use that the project does not name and that is read at its own address. What
+  use that the area does not name and that is read at its own address. What
   it does not mirror: which lists and groups a **client** is shown beyond a
   list hidden from the clients (`HiddenFromClients`), which the fake has no
   word for on a tool, a group or a to-do; `todoListDescriptionNotReadable`,
@@ -1461,10 +1520,10 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   or shown twice in one moment. Of the notes it mirrors the order — the type
   after the title's, the value after the title and before the people, the
   archive and the guard — notes kept and compared as a to-do's, `notesSource`
-  and `attachments`; not the cleaning against the project, which drops a
+  and `attachments`; not the cleaning against the area, which drops a
   foreign or forged handle and a stranger's mention (the fake keeps them in
   the stored notes, and only its source and its files leave out a file of no
-  circle of the project, as Minka's source does), the references Minka
+  circle of the area, as Minka's source does), the references Minka
   resolves on
   saving, the files hanging on the series rather than in its text, and
   `todoNotesNotReadable`, which needs markup nested deeper than a cleaner
@@ -1482,7 +1541,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   the person asking, in which Minka decides `isOverdue` and writes the moment
   into the cursor — the fake takes UTC for both, and the cursor stays opaque to
   the CLI; which to-dos a **client** is shown; `todoNotesNotReadable`; and somebody who left the
-  project and is not named again in a new set, whom Minka leaves on the to-do
+  area and is not named again in a new set, whom Minka leaves on the to-do
   unseen and the fake takes off. Ticking off gives every to-do of the fake a moment a
   second after the one before, so that the done to-dos have an order to read
   while its clock stands still.
@@ -1499,7 +1558,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   and `DbalCheckinQuestionRepository::askOnly`, not seen live), a client the
   question is not shown to refused as no member when named (read at v0.41.0 in
   `PeopleACheckinAsks::askOnly`, not seen live), pausing and resuming twice,
-  an archived project refusing both whatever the state, the page of answers
+  an archived area refusing both whatever the state, the page of answers
   without an end and cut at 100, a boundary in the trash still marking where a
   page ends, the day of an answer without `askedFor` as the latest asking by the
   schedule, and the reminders as the latest day per question, open until an
@@ -1508,7 +1567,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   day, the latest asking and so the day of an answer — the fake takes UTC;
   `answerNotReadable`; and the cleaning of a body against the files of its
   circle. An agent that stepped down is listed in `asked` wherever it is still a
-  member, which Minka leaves it only in the projects archived then. That a question set up through the API is shown to no
+  member, which Minka leaves it only in the areas archived then. That a question set up through the API is shown to no
   client was read, not measured: the insert names no `visible_to_clients`, and
   the column defaults to false.
 - Everything of `posts`: no request of it has gone to a real Minka. The fake
@@ -1516,8 +1575,8 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `PostQueryService`, `PostsCursor`, the post handlers, `PeopleAPostTells`,
   `DbalPostRepository`, `DbalItemSubscriptionRepository` and `ApiPostsTest`:
   the order the controller refuses in — the tool before the title of a new
-  post, the request before the project, the project before the kind and the
-  kind before the people, the trash before the project when a post is
+  post, the request before the area, the area before the kind and the
+  kind before the people, the trash before the area when a post is
   archived — the page with the pinned first and `next` null on the last page,
   behind the values of a post and not the post, the silent cut above 100, the
   archive ordered by its moment, a pin that keeps its place and survives the
@@ -1527,8 +1586,8 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   not mirror: the time zone of the reader, in which Minka writes the moments of
   a cursor — the fake takes UTC and the cursor stays opaque to the CLI; the
   plain text a `lead` is cut from, which the fake takes as the body without its
-  tags; the cleaning of a body against the files of its project; and the trash
-  of a project, which lists cards alone in the fake; and what a **client** is
+  tags; the cleaning of a body against the files of its area; and the trash
+  of an area, which lists cards alone in the fake; and what a **client** is
   shown — the fake's clients sign in nowhere, so a post or a tool hidden from a
   client is never read as one. `postAudienceMissing` and a `notifyIds` entry
   that is no identifier are mirrored and unreachable. A comment on a post
@@ -1537,7 +1596,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   upload, a to-do, a list and a card as well.
 - The calendars and events: no write of them has gone to a real Minka. On
   `minka.localbeach.net` (Minka's `main`), `events tools` answered `[]` for the
-  three projects Bruno sees — none has a calendar, and the live check allows
+  three areas Bruno sees — none has a calendar, and the live check allows
   no write that would add one — and `events tools`, `events list` (with a
   span and with one that is no span), `events show` and `events edit` of
   `0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6` answered the byte-identical 404, so
@@ -1551,7 +1610,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `CalendarEventQueryService`, `EventOccurrences`, `EventRepetition`,
   `EventParticipants`, `DbalCalendarEventRepository` and `ApiEventsTest`: the
   calendar or event before the body, the type of every field before any value,
-  the values in the controller's order, `projectArchived` after them — also for
+  the values in the controller's order, `areaArchived` after them — also for
   a change that changes nothing — and before the people, the clock time a
   series keeps in its zone across summer time, with an hour that comes twice
   taken the first time and one that is skipped moved forward as PHP's
@@ -1565,7 +1624,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   (`internal/fakeapi/phpzones.json`), so a zone a later PHP adds or drops
   differs until it is taken again; PHP's check of a URL, which the
   fake approaches by a host it demands; the cleaning of a description
-  against its project and `eventDescriptionNotReadable`; whom a write tells
+  against its area and `eventDescriptionNotReadable`; whom a write tells
   and that the writer follows the event; and a calendar in the trash.
 - What a calendar shows and My calendar. Seen live on `minka.localbeach.net`
   (Minka's `main` with #319) on 2026-10-03, as Bruno: `events mine` with a card
@@ -1582,7 +1641,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   UUID) with `{"content":"eventsOnly"}` and with `{"content":"everything"}`,
   and `PATCH /api/v1/calendars/00000000-0000-0000-0000-000000000000` with
   `{"content":"eventsOnly"}`, each the byte-identical 404, so the calendar is
-  looked up before the value. No project of Bruno's has a calendar, so the
+  looked up before the value. No area of Bruno's has a calendar, so the
   dated items of a calendar's span, `content`, `calendarContentUnknown` and
   the client's 404 after the archive are checked against Minka's code and
   `ApiMyCalendarTest` and the fake only. The rules of #327 are mirrored and
@@ -1596,20 +1655,20 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `EventCommentsApiController` and `ApiEventCommentsTest` through the
   handlers of the comments under a to-do: the body before the event, the
   event and the comment under it before the text or the reaction,
-  `projectArchived` before the author, 404 at all six addresses for an event
+  `areaArchived` before the author, 404 at all six addresses for an event
   in the trash and for a client on one not shown to clients, and comments
   under an event of a calendar out of use. What it does not mirror: the
-  cleaning of a comment against the files of its project and the people a
+  cleaning of a comment against the files of its area and the people a
   mention tells.
 - The comments under a to-do and under a list: no request of them has gone to
   a real Minka. The fake mirrors `TodoCommentsApiController`,
   `AbstractCommentsApiController`, `DbalCommentRepository`, `CommentableItem`
   and `ApiTodoCommentsTest`, through the same handlers as the comments under a
   post or a document: the body before the item, the item and the comment under
-  it before the text or the reaction, `projectArchived` and `todoListArchived`
+  it before the text or the reaction, `areaArchived` and `todoListArchived`
   before the author, `todoListArchived` for every write under an archived list
   and under its to-dos. What it does not mirror: the cleaning of a comment
-  against the files of its project and the people a mention tells.
+  against the files of its area and the people a mention tells.
 - The `subscribers` of posts, cards, to-dos, documents and uploads: no
   extraction has read one live. What `recordings/{id}/subscription.json`
   answers was **measured** read-only by the coordination, some 40
@@ -1643,7 +1702,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   the project: the person three of the four reasons hold for is an invented one.
   The account says `client: true` of a kind of person who is not retired and of
   no other, so nothing live has ever put the client case against the rest. Held
-  against the order Minka takes a client out of a project in.
+  against the order Minka takes a client out of an area in.
 - That a conversation with somebody from a foreign organisation gives 404: the
   fake API knows no organisations. Read in the Minka code.
 - That a foreign attachment silently disappears on saving: the fake does not
@@ -1651,14 +1710,14 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 - Every write on an archived card answers `cardArchived` in the fake, the
   ways of Minka's `ApiArchivedCardTest` and the notes, in the order
   `BoardApiController` asks: a comment or a step under the card first, then
-  the body, then `projectArchived`, `cardArchived` and last the author of a
+  the body, then `areaArchived`, `cardArchived` and last the author of a
   comment.
 - Unicode NFC for the content of a reaction: the server normalises, the fake
   does not.
-- That a write into an archived project answers 422 `projectArchived`: no
-  project that may be written to live is archived. Read in the Minka code and
+- That a write into an archived area answers 422 `areaArchived`: no
+  area that may be written to live is archived. Read in the Minka code and
   its tests. Live, the local instance shows `status` and takes the filter; the
-  test instance runs an older Minka, where `projects list --archived` refuses
+  test instance runs an older Minka, where `areas list --archived` refuses
   as it should.
 - A `shortId` that is not null, and a card found by it: live, every card
   carries the field and the address answers, but no board that can be read
@@ -2145,7 +2204,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   board before both 422s, `archivedCardsLimitNotANumber` for a limit that is no
   whole number of at least one, the silent cut of a page above 100, the order
   `archivedAt` descending with a card whose moment nobody noted last and the id
-  deciding a tie, `cardArchived` and `cardNotArchived` behind `projectArchived`,
+  deciding a tie, `cardArchived` and `cardNotArchived` behind `areaArchived`,
   and a card in the trash as an address that has nothing. It gives the boundary
   card's disappearance in both forms, which no live run can be made to produce on
   purpose, and as many cards at a time as a walk can lose:
@@ -2238,7 +2297,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   ever been sent live either, neither before the limit was raised nor after;
   the number is read in Minka's `uploads.maxBytes` and in the controller that
   takes an upload of the API.
-- Of `uploads download`, what is left: a file of a project one is not in, for
+- Of `uploads download`, what is left: a file of an area one is not in, for
   which the local instance offers no second account; the entity tag with the
   304 and the 416 that go with it; the ranges an audio file is played in; and
   an answer that weighs something other than the file says. The CLI sends
@@ -2403,7 +2462,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   and without `--repeat`, stopped with `--no-repeat`, a zone such as `CET`
   taken and one such as `europe/Berlin` refused, a client named and refused,
   an event put into the trash, and a comment under a series written, reacted
-  to and refused in an archived project.
+  to and refused in an archived area.
 - Check the posts live, as the [live check](../guides/live-check.md) says: a
   post sent out to `chosen` with `--notify me` and the same person twice, a
   client named and refused, a page of two with `next` and the page behind it,
@@ -2482,12 +2541,12 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   zone that is not UTC, which the fake cannot show.
 - Check the uploads of a Docs & Files tool live, as the
   [live check](../guides/live-check.md) says: a file put in with both steps, the
-  tool read for its project, one with the hidden `--project` of the tool and its
-  notice and one naming another project refused before the file travels, one
-  with `--blob` after `uploads create --project`, a title left out, one
+  tool read for its area, one with the hidden `--area` of the tool and its
+  notice and one naming another area refused before the file travels, one
+  with `--blob` after `uploads create --area`, a title left out, one
   refused as empty before the file travels, a folder of the archive refused
   after the file was stored and the retry with `--blob`, `fileInUse` for the
-  same blob twice, `fileUnknown` for a blob of another project, a description
+  same blob twice, `fileUnknown` for a blob of another area, a description
   with a mention, its change guarded and conflicting, `--description ""`, and a
   change of an upload of the archive. What a run puts in goes into the trash
   with `docs uploads delete` afterwards.
@@ -2501,8 +2560,8 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 - See the three refusals over whom a document reaches answered by a running
   instance: `notifyIdsMissing`, `notifyIdsWithoutChosenAudience` and
   `personCannotSeeIt`. All three are reachable with `docs create` now that the
-  CLI judges the combination no longer, and the first two need nothing of a
-  project but a Docs & Files tool. `personCannotSeeIt` needs a project that
+  CLI judges the combination no longer, and the first two need nothing of an
+  area but a Docs & Files tool. `personCannotSeeIt` needs an area that
   works with a client and a folder its clients are shown, which is the one of
   the three a live check has to be set up for.
 - Build the cards with the label "CLI" on "Minka Core": check the contract

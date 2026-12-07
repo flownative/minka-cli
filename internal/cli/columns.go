@@ -47,7 +47,7 @@ so a refused role changes nothing. A role grants nothing: it only tells people
 and agents where work stands. Anybody on the team may set it.`
 
 // columnWritersHelp says who may change the columns of a board.
-const columnWritersHelp = `Only the team of a project changes its columns: a client of the project gets
+const columnWritersHelp = `Only the team of an area changes its columns: a client of the area gets
 exit 2 (not_found) like somebody outside it.`
 
 const (
@@ -64,9 +64,9 @@ const (
 	apiCodeSystemColumnHasNoRole         = "systemColumnHasNoRole"
 	columnRolesUnknownHere               = "This Minka does not know column roles yet; the first release that does is needed."
 	columnWhiteInstead                   = "--color white gives the column the same look on any Minka."
-	columnNotFoundHint                   = "It does not exist, lies in the trash, or belongs to a project you are not on the team of."
-	columnBoardNotFoundHint              = "The board does not exist, lies in the trash, or belongs to a project you are not on the team of."
-	columnBoardNotReadHint               = "The board does not exist, lies in the trash, or belongs to a project you are not in."
+	columnNotFoundHint                   = "It does not exist, lies in the trash, or belongs to an area you are not on the team of."
+	columnBoardNotFoundHint              = "The board does not exist, lies in the trash, or belongs to an area you are not on the team of."
+	columnBoardNotReadHint               = "The board does not exist, lies in the trash, or belongs to an area you are not in."
 	columnSystemColumnsKeepTheirPlaces   = "Triage, Not now and Done keep their places; only a working column moves."
 	columnSystemColumnsBelongToTheBoard  = "Triage, Not now and Done belong to every board and cannot be deleted."
 )
@@ -465,10 +465,10 @@ func (a *app) newColumnsDeleteCmd() *cobra.Command {
 		Use:     "delete <column>",
 		Aliases: []string{"trash"},
 		Short:   "Move a working column to the trash, its cards with it",
-		Long: `Moves a working column into the trash of its project, and its cards go with it:
+		Long: `Moves a working column into the trash of its area, and its cards go with it:
 none of the cards standing in it can be read, moved or restored on its own
 until the column is back. A card of the column in the archive of the board
-stays readable and comes back into the first working column. Deleting it again exits 2 (not_found). "trash list <projectId>" shows
+stays readable and comes back into the first working column. Deleting it again exits 2 (not_found). "trash list <areaId>" shows
 the column, and it comes back from there in Minka on the web; the API brings
 no column back. Triage, Not now and Done cannot be deleted: exit 9
 (validation) with meta.apiCode systemColumnCannotBeRemoved.
@@ -557,7 +557,7 @@ Switching it on or off a second time changes nothing.
 			if err != nil {
 				e := s.fail(err)
 				if e.Code == CodeNotFound {
-					e.Hint = "It does not exist or belongs to a project you are not a member of."
+					e.Hint = "It does not exist or belongs to an area you are not a member of."
 				}
 				return e
 			}

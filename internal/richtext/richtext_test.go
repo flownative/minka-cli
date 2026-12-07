@@ -61,7 +61,7 @@ func TestMarkdownOfADescriptionConvertsBackToTheSameHTML(t *testing.T) {
 		"# Title\n\nSome **bold** and *em* with [a link](https://example.com) and <https://example.org>.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n\n````\ncode ``` <x>\n````",
 		"Text with \\*stars\\*, \\_under\\_, snake_case, a \\`tick\\`, \\[brackets\\] and \\<angle>.  \nAfter a hard break.",
 		"\\# not a heading\\\n\\- not a list\\\n1\\. not a list either\\\n\\> not a quote",
-		"AT&T \\&copy; ~~gone~~ and [a path](/projects/x)",
+		"AT&T \\&copy; ~~gone~~ and [a path](/areas/x)",
 		"#### Four\n\n##### Five\n\n1. one\n\ntext\n\n3. three\n4. four\n\n| a | *b* |\n| --- | --- |\n| 1 | [x](https://example.com \"T\") |\n| 2 |  |",
 		"## Second\n\n### Third\n\n---\n\nUse `a <b>` and `` c`d `` and `` `e ``.\n\n```go\nfunc main() {}\n```",
 	}
@@ -107,9 +107,9 @@ func TestReferencesAreShownByTheirAddress(t *testing.T) {
 		want string
 	}{
 		{"card with a short identifier", "<p>See " + card + ".</p>", "See " + cardLink + "."},
-		{"card on a board without short identifiers", `<p><minka-ref kind="card" id="01a0" title="Zelt" href="https://minka.example/projects/p/boards/b/cards/01a0"></minka-ref></p>`, "<https://minka.example/projects/p/boards/b/cards/01a0>"},
-		{"post", `<p><minka-ref kind="post" id="01a0" title="Zeltverleih" href="https://minka.example/projects/p/posts/t/01a0"></minka-ref></p>`, "<https://minka.example/projects/p/posts/t/01a0>"},
-		{"chat", `<p><minka-ref kind="chat" id="01a0" title="Allgemein" href="https://minka.example/projects/p/chats/c"></minka-ref></p>`, "<https://minka.example/projects/p/chats/c>"},
+		{"card on a board without short identifiers", `<p><minka-ref kind="card" id="01a0" title="Zelt" href="https://minka.example/areas/p/boards/b/cards/01a0"></minka-ref></p>`, "<https://minka.example/areas/p/boards/b/cards/01a0>"},
+		{"post", `<p><minka-ref kind="post" id="01a0" title="Zeltverleih" href="https://minka.example/areas/p/posts/t/01a0"></minka-ref></p>`, "<https://minka.example/areas/p/posts/t/01a0>"},
+		{"chat", `<p><minka-ref kind="chat" id="01a0" title="Allgemein" href="https://minka.example/areas/p/chats/c"></minka-ref></p>`, "<https://minka.example/areas/p/chats/c>"},
 		{"card the reader cannot open", `<p>Siehe <minka-ref kind="card" id="01a0"></minka-ref></p>`, "Siehe (a card you cannot open)"},
 		{"post the reader cannot open", `<p><minka-ref kind="post" id="01a0"></minka-ref></p>`, "(a post you cannot open)"},
 		{"chat the reader cannot open", `<p><minka-ref kind="chat" id="01a0"></minka-ref></p>`, "(a chat you cannot open)"},
@@ -117,7 +117,7 @@ func TestReferencesAreShownByTheirAddress(t *testing.T) {
 		{"to-do the reader cannot open", `<p><minka-ref kind="todo" id="01a0"></minka-ref></p>`, "(a to-do you cannot open)"},
 		{"to-do list the reader cannot open", `<p><minka-ref kind="todolist" id="01a0"></minka-ref></p>`, "(a to-do list you cannot open)"},
 		{"document the reader cannot open", `<p><minka-ref kind="document" id="01a0"></minka-ref></p>`, "(a document you cannot open)"},
-		{"section of a document", `<p><minka-ref kind="document" id="01a0" anchor="h-zugang-pruefen" title="Runbook" href="https://minka.example/projects/p/files/t/01a0#h-zugang-pruefen"></minka-ref></p>`, "<https://minka.example/projects/p/files/t/01a0#h-zugang-pruefen>"},
+		{"section of a document", `<p><minka-ref kind="document" id="01a0" anchor="h-zugang-pruefen" title="Runbook" href="https://minka.example/areas/p/files/t/01a0#h-zugang-pruefen"></minka-ref></p>`, "<https://minka.example/areas/p/files/t/01a0#h-zugang-pruefen>"},
 		{"section of a document the reader cannot open", `<p><minka-ref kind="document" id="01a0" anchor="h-zugang-pruefen"></minka-ref></p>`, "(a document you cannot open)"},
 		{"upload the reader cannot open", `<p><minka-ref kind="upload" id="01a0"></minka-ref></p>`, "(a file you cannot open)"},
 		{"question the reader cannot open", `<p><minka-ref kind="question" id="01a0"></minka-ref></p>`, "(a question you cannot open)"},
@@ -128,7 +128,7 @@ func TestReferencesAreShownByTheirAddress(t *testing.T) {
 		{"title with Markdown characters stays out of the view", "<p><minka-ref kind=\"card\" id=\"01a0\" title=\"*Zelt* [neu] &lt;b&gt; a`b` &quot;q&quot;\" short-id=\"MNK-1\" href=\"https://minka.example/go/card/MNK-1\"></minka-ref></p>", cardLink},
 		{"no address", `<p>See <minka-ref kind="card" id="01a0" title="*Zelt*" short-id="MNK-1"></minka-ref></p>`, "See #MNK-1 \\*Zelt\\*"},
 		{"no address at the start of a line", `<p><minka-ref kind="card" id="01a0" title="Zelt" short-id="MNK-1"></minka-ref> is done</p>`, "\\#MNK-1 Zelt is done"},
-		{"address that is no web address", `<p><minka-ref kind="post" id="01a0" title="P" href="/projects/p/posts/t/1"></minka-ref></p>`, "[/projects/p/posts/t/1](/projects/p/posts/t/1)"},
+		{"address that is no web address", `<p><minka-ref kind="post" id="01a0" title="P" href="/areas/p/posts/t/1"></minka-ref></p>`, "[/areas/p/posts/t/1](/areas/p/posts/t/1)"},
 		{"address with a space", `<p><minka-ref kind="post" id="01a0" title="P" href="https://minka.example/a b"></minka-ref></p>`, "[https://minka.example/a b](<https://minka.example/a b>)"},
 		{"in a list", "<ul><li>" + card + "</li><li><minka-ref kind=\"card\" id=\"01a1\"></minka-ref></li></ul>", "- " + cardLink + "\n- (a card you cannot open)"},
 		{"in a heading", "<h2>About " + card + "</h2>", "## About " + cardLink},
@@ -164,7 +164,7 @@ func TestAReferenceComesBackAsALinkShowingItsAddress(t *testing.T) {
 // A reference to a section of a document comes back with its anchor, which
 // Minka keeps on the reference it turns the address into again.
 func TestASectionReferenceComesBackWithItsAnchor(t *testing.T) {
-	const address = "https://minka.example/projects/p/files/t/01a0#h-zugang-pruefen"
+	const address = "https://minka.example/areas/p/files/t/01a0#h-zugang-pruefen"
 	served := `<p>See <minka-ref kind="document" id="01a0" anchor="h-zugang-pruefen" title="Runbook" href="` + address + `"></minka-ref>.</p>`
 	back := markdown.ToHTML(ToMarkdown(served)).HTML
 	if want := `<p>See <a href="` + address + `">` + address + `</a>.</p>`; back != want {
@@ -196,7 +196,7 @@ func TestAnExclamationMarkBeforeALinkStaysText(t *testing.T) {
 
 func TestDropped(t *testing.T) {
 	const visible = `<minka-ref kind="card" id="01a0" title="Zelt" short-id="MNK-1" href="https://minka.example/go/card/MNK-1"></minka-ref>`
-	const visibleWithoutShortID = `<minka-ref kind="post" id="01a1" title="P" href="https://minka.example/projects/p/posts/t/01a1"></minka-ref>`
+	const visibleWithoutShortID = `<minka-ref kind="post" id="01a1" title="P" href="https://minka.example/areas/p/posts/t/01a1"></minka-ref>`
 	const hidden = `<minka-ref kind="card" id="01a2"></minka-ref>`
 	const file = `<action-text-attachment sgid="x" content-type="application/pdf"></action-text-attachment>`
 	const cardLink = `<a href="https://minka.example/go/card/MNK-1">https://minka.example/go/card/MNK-1</a>`
@@ -223,7 +223,7 @@ func TestDropped(t *testing.T) {
 		{"reference lost to code", "<p>" + visible + "</p>", "<p><code>#MNK-1</code> <code>https://minka.example/go/card/MNK-1</code></p>", false, true},
 		{"reference lost to a short identifier something touches", "<p>" + visible + "</p>", "<p>#MNK-12 x#MNK-1 #MNK-1-2 ##MNK-1x</p>", false, true},
 		{"reference lost to another address", "<p>" + visible + "</p>", `<p><a href="https://minka.example/go/card/MNK-2">https://minka.example/go/card/MNK-2</a></p>`, false, true},
-		{"reference without short identifier kept by its address", "<p>" + visibleWithoutShortID + "</p>", `<p><a href="https://minka.example/projects/p/posts/t/01a1">https://minka.example/projects/p/posts/t/01a1</a></p>`, false, false},
+		{"reference without short identifier kept by its address", "<p>" + visibleWithoutShortID + "</p>", `<p><a href="https://minka.example/areas/p/posts/t/01a1">https://minka.example/areas/p/posts/t/01a1</a></p>`, false, false},
 		{"hidden reference lost to its words", "<p>" + hidden + "</p>", "<p>(a card you cannot open)</p>", false, true},
 		{"hidden reference kept as the element", "<p>" + hidden + "</p>", "<p>" + hidden + " new</p>", false, false},
 		{"one of two references lost", "<p>" + visible + " " + visibleWithoutShortID + "</p>", "<p>" + cardLink + "</p>", false, true},

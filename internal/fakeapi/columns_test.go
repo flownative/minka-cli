@@ -34,7 +34,7 @@ func addColumn(t *testing.T, s *Server, f *Fixture, title string) *Column {
 // the colour the board holds least of, the earliest of the palette among
 // equals and never white.
 func TestTheFakeAddsAColumnBehindTheWorkingColumnsInTheRarestColour(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	red, white := "red", "white"
 	f.Doing.Color = &red
 	review := addColumn(t, s, f, "Review")
@@ -57,7 +57,7 @@ func TestTheFakeAddsAColumnBehindTheWorkingColumnsInTheRarestColour(t *testing.T
 // and a null one are not the same: null names the title, and a working column
 // cannot go without one.
 func TestTheFakeJudgesAColumnEditBeforeItWrites(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/api/v1/columns/" + f.Doing.ID
 	for body, want := range map[string]string{
 		`{}`:                                 "422 nothingToChange",
@@ -94,7 +94,7 @@ func longTitle() string { return titleOf(201) }
 // Triage, Not now and Done take a title and give it back on an empty one or
 // null; a colour for them is refused before the title is written.
 func TestTheFakeLetsASystemColumnGoByItsTypeAgainAndRefusesItAColour(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/api/v1/columns/" + f.Triage.ID
 	for _, reset := range []string{`""`, `null`, `"  "`} {
 		if got := sendAs(t, s, f.Token, "PATCH", path, "application/json", `{"title":"Inbox"}`); got != "200" || columnTitle(f.Triage) != "Inbox" {
@@ -116,7 +116,7 @@ func TestTheFakeLetsASystemColumnGoByItsTypeAgainAndRefusesItAColour(t *testing.
 // colour looks; Triage, Not now and Done refuse it as any colour, after the
 // archive, and keep the title sent with it.
 func TestTheFakeTakesAColourAwayWithNull(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	red := "red"
 	f.Doing.Color = &red
 	if got := sendAs(t, s, f.Token, "PATCH", "/api/v1/columns/"+f.Doing.ID, "application/json", `{"color":null}`); got != "200" || deref(f.Doing.Color) != "white" {
@@ -134,9 +134,9 @@ func TestTheFakeTakesAColourAwayWithNull(t *testing.T) {
 		}
 	}
 
-	f.Project.Archived = true
-	if got := sendAs(t, s, f.Token, "PATCH", "/api/v1/columns/"+f.Done.ID, "application/json", `{"color":null}`); got != "422 projectArchived" {
-		t.Errorf("taking the colour off Done in an archived project: %s", got)
+	f.Area.Archived = true
+	if got := sendAs(t, s, f.Token, "PATCH", "/api/v1/columns/"+f.Done.ID, "application/json", `{"color":null}`); got != "422 areaArchived" {
+		t.Errorf("taking the colour off Done in an archived area: %s", got)
 	}
 }
 
@@ -144,9 +144,9 @@ func TestTheFakeTakesAColourAwayWithNull(t *testing.T) {
 // refused. One out of sight, a system column of the board and the column
 // itself are passed over: the next one counts then, and without one the
 // column goes first. A column that stands where it is asked to go is answered
-// 200 without a write while the project is in use.
+// 200 without a write while the area is in use.
 func TestTheFakeMovesAColumnByItsWorkingNeighbours(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	review := addColumn(t, s, f, "Review")
 	shipped := addColumn(t, s, f, "Shipped")
 	move := func(column *Column, body string) string {
@@ -177,7 +177,7 @@ func TestTheFakeMovesAColumnByItsWorkingNeighbours(t *testing.T) {
 	if got := move(review, `{"nextColumnId":"`+review.ID+`"}`); got != "200" || !slices.Equal(order(), []string{"Review", "Doing", "Shipped"}) {
 		t.Errorf("the column itself: %s, %v", got, order())
 	}
-	second := &Board{ID: newID(), ProjectID: f.Project.ID, Title: "Second", Columns: []*Column{{ID: newID(), Type: "triage"}, {ID: newID(), Type: "column"}}}
+	second := &Board{ID: newID(), AreaID: f.Area.ID, Title: "Second", Columns: []*Column{{ID: newID(), Type: "triage"}, {ID: newID(), Type: "column"}}}
 	s.Boards = append(s.Boards, second)
 	for _, neighbour := range second.Columns {
 		for _, body := range []string{`{"previousColumnId":"` + neighbour.ID + `"}`, `{"previousColumnId":"` + shipped.ID + `","nextColumnId":"` + strings.ToUpper(neighbour.ID) + `"}`} {
@@ -205,24 +205,24 @@ func TestTheFakeMovesAColumnByItsWorkingNeighbours(t *testing.T) {
 	if got := move(f.NotNow, `{"nextColumnId":"`+second.Columns[1].ID+`"}`); got != "422 neighbourColumnOnAnotherBoard" {
 		t.Errorf("moving Not now next to another board: %s", got)
 	}
-	f.Project.Archived = true
+	f.Area.Archived = true
 	if got := move(review, `{"nextColumnId":"`+second.Columns[1].ID+`"}`); got != "422 neighbourColumnOnAnotherBoard" {
-		t.Errorf("a neighbour on another board, in an archived project: %s", got)
+		t.Errorf("a neighbour on another board, in an archived area: %s", got)
 	}
-	if got := move(shipped, `{}`); got != "422 projectArchived" {
-		t.Errorf("a column where it stands, in an archived project: %s", got)
+	if got := move(shipped, `{}`); got != "422 areaArchived" {
+		t.Errorf("a column where it stands, in an archived area: %s", got)
 	}
-	if got := move(review, `{}`); got != "422 projectArchived" {
-		t.Errorf("a move in an archived project: %s", got)
+	if got := move(review, `{}`); got != "422 areaArchived" {
+		t.Errorf("a move in an archived area: %s", got)
 	}
 }
 
 // The write is the team's. Whatever a column write names, a client of the
-// project hears what it would hear of a column that does not exist: nothing
-// of a field, a system column, an archived project or a write that would
+// area hears what it would hear of a column that does not exist: nothing
+// of a field, a system column, an archived area or a write that would
 // change nothing.
 func TestTheFakeAnswersAClientLikeAColumnThatDoesNotExist(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens[clientToken] = f.Client.ID
 	columns := "/api/v1/boards/" + f.Board.ID + "/columns"
 	doing := "/api/v1/columns/" + f.Doing.ID
@@ -248,7 +248,7 @@ func TestTheFakeAnswersAClientLikeAColumnThatDoesNotExist(t *testing.T) {
 	}
 
 	for _, archived := range []bool{false, true} {
-		f.Project.Archived = archived
+		f.Area.Archived = archived
 		for _, c := range writes {
 			if got := sendAs(t, s, clientToken, c.method, c.path, "application/json", c.body); got != "404" {
 				t.Errorf("%s %s %s, archived %v: %s, want 404", c.method, c.path, c.body, archived, got)
@@ -260,28 +260,28 @@ func TestTheFakeAnswersAClientLikeAColumnThatDoesNotExist(t *testing.T) {
 	}
 }
 
-// In an archived project the title is judged first, and the same title again
-// is a write all the same, refused as one: Minka finds no unchanged title in a
-// project that is not in use.
+// In an archived area the title is judged first, and the same title again
+// is a write all the same, refused as one: Minka finds no unchanged title in an
+// area that is not in use.
 func TestTheFakeTellsTheArchiveAfterTheValues(t *testing.T) {
-	s, f := New(t)
-	f.Project.Archived = true
+	s, f := newSpeakingArea(t)
+	f.Area.Archived = true
 	doing := "/api/v1/columns/" + f.Doing.ID
 	for body, want := range map[string]string{
 		`{"title":""}`:      "422 columnTitleMissing",
 		`{"color":"teal"}`:  "422 columnColorUnknown",
-		`{"title":"Doing"}`: "422 projectArchived",
-		`{"color":"red"}`:   "422 projectArchived",
+		`{"title":"Doing"}`: "422 areaArchived",
+		`{"color":"red"}`:   "422 areaArchived",
 	} {
 		if got := sendAs(t, s, f.Token, "PATCH", doing, "application/json", body); got != want {
 			t.Errorf("%s: %s, want %s", body, got, want)
 		}
 	}
-	if got := sendAs(t, s, f.Token, "PATCH", "/api/v1/columns/"+f.Done.ID, "application/json", `{"color":"red"}`); got != "422 projectArchived" {
-		t.Errorf("colouring Done in an archived project: %s", got)
+	if got := sendAs(t, s, f.Token, "PATCH", "/api/v1/columns/"+f.Done.ID, "application/json", `{"color":"red"}`); got != "422 areaArchived" {
+		t.Errorf("colouring Done in an archived area: %s", got)
 	}
-	if got := sendAs(t, s, f.Token, "POST", "/api/v1/boards/"+f.Board.ID+"/columns", "application/json", `{"title":"New"}`); got != "422 projectArchived" {
-		t.Errorf("adding a column in an archived project: %s", got)
+	if got := sendAs(t, s, f.Token, "POST", "/api/v1/boards/"+f.Board.ID+"/columns", "application/json", `{"title":"New"}`); got != "422 areaArchived" {
+		t.Errorf("adding a column in an archived area: %s", got)
 	}
 }
 
@@ -289,7 +289,7 @@ func TestTheFakeTellsTheArchiveAfterTheValues(t *testing.T) {
 // card of it in the trash cannot come back before it, and a card of it in the
 // archive comes back into the first working column.
 func TestTheFakeTakesTheCardsAwayWithTheirColumn(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	review := addColumn(t, s, f, "Review")
 	onTheColumn := &Card{ID: newID(), Title: "On the column", CreatedAt: s.now, CreatorID: f.Bruno.ID}
 	inTheTrash := &Card{ID: newID(), Title: "In the trash", CreatedAt: s.now, CreatorID: f.Bruno.ID}

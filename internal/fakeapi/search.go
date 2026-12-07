@@ -61,8 +61,8 @@ type searchHit struct {
 
 // searchFilter is what a search is narrowed to besides its term.
 type searchFilter struct {
-	kinds     []string // nil for every kind
-	projectID string
+	kinds  []string // nil for every kind
+	areaID string
 	// withinFiles is a search within a Files tool, a folder or both: it finds
 	// documents and uploads there, and neither folders nor comments.
 	withinFiles bool
@@ -75,9 +75,9 @@ func (f searchFilter) includes(kind string) bool {
 }
 
 // search finds what the person may read, refusing in the order the
-// controller does: the kinds, the project, the tool and folder, the term, the
+// controller does: the kinds, the area, the tool and folder, the term, the
 // offset. A Minka that searches only within files asks for a scope first and
-// knows neither kinds nor a project.
+// knows neither kinds nor an area.
 func (s *Server) search(w http.ResponseWriter, r *http.Request, person *Person) {
 	query := r.URL.Query()
 	toolID := strings.ToLower(query.Get("toolId"))
@@ -95,9 +95,9 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, person *Person) 
 			return
 		}
 		filter.kinds = kinds
-		if projectID := query.Get("projectId"); projectID != "" {
-			filter.projectID = strings.ToLower(projectID)
-			if !uuidPattern.MatchString(filter.projectID) || s.visibleProject(filter.projectID, person) == nil {
+		if areaID := query.Get("areaId"); areaID != "" {
+			filter.areaID = strings.ToLower(areaID)
+			if !uuidPattern.MatchString(filter.areaID) || s.visibleArea(filter.areaID, person) == nil {
 				notFound(w)
 				return
 			}
@@ -233,7 +233,7 @@ type searchItem struct {
 	targetKind, targetID string
 	title, excerpt       string
 	section              any
-	projectID, toolID    string // empty for a private conversation
+	areaID, toolID       string // empty for a private conversation
 	shortID              string
 	updatedAt            time.Time
 	archived             bool
@@ -247,9 +247,9 @@ func (s *Server) searchHitOf(item searchItem) searchHit {
 	if item.targetKind == "" {
 		item.targetKind, item.targetID = item.kind, item.id
 	}
-	var project, shortURL, apiURL any
-	if p := s.projectWithID(item.projectID); p != nil {
-		project = p.Name
+	var area, shortURL, apiURL any
+	if p := s.areaWithID(item.areaID); p != nil {
+		area = p.Name
 	}
 	if item.shortID != "" {
 		shortURL = s.URL + "/go/card/" + item.shortID
@@ -260,7 +260,7 @@ func (s *Server) searchHitOf(item searchItem) searchHit {
 	return searchHit{id: item.id, inTitle: item.inTitle, updatedAt: timestamp(item.updatedAt), resource: map[string]any{
 		"kind": item.kind, "id": item.id, "targetKind": item.targetKind, "targetId": item.targetID,
 		"title": item.title, "excerpt": item.excerpt, "section": item.section,
-		"projectId": nullable(item.projectID), "toolId": nullable(item.toolID), "project": project,
+		"areaId": nullable(item.areaID), "toolId": nullable(item.toolID), "area": area,
 		"shortId": nullable(item.shortID), "shortUrl": shortURL, "updatedAt": timestamp(item.updatedAt),
 		"archived": item.archived, "appUrl": item.appURL, "apiUrl": apiURL,
 	}}
@@ -279,12 +279,12 @@ func (f *searchFinder) holds(text string) bool {
 	return strings.Contains(strings.ToLower(text), f.needle)
 }
 
-// searches says whether the items of a project are searched: the person is
-// a member, the project is in use and no template library, and it is the
-// project asked for, where one is.
-func (f *searchFinder) searches(projectID string) bool {
-	project := f.s.visibleProject(projectID, f.person)
-	return project != nil && !project.Archived && !project.TemplateLibrary && (f.filter.projectID == "" || f.filter.projectID == projectID)
+// searches says whether the items of an area are searched: the person is
+// a member, the area is in use and no template library, and it is the
+// area asked for, where one is.
+func (f *searchFinder) searches(areaID string) bool {
+	area := f.s.visibleArea(areaID, f.person)
+	return area != nil && !area.Archived && !area.TemplateLibrary && (f.filter.areaID == "" || f.filter.areaID == areaID)
 }
 
 // item adds an item that holds the term in its title or its text.
@@ -321,7 +321,7 @@ func (f *searchFinder) comments(kind string, comments []*Comment, parent searchI
 	}
 }
 
-// everywhere finds across every project the person is a member of and in
+// everywhere finds across every area the person is a member of and in
 // their own private conversations.
 func (f *searchFinder) everywhere() {
 	f.cards()
@@ -341,10 +341,10 @@ func (f *searchFinder) everywhere() {
 func (f *searchFinder) cards() {
 	s := f.s
 	found := func(board *Board, card *Card, archived bool) {
-		if board == nil || board.Trashed || !f.searches(board.ProjectID) {
+		if board == nil || board.Trashed || !f.searches(board.AreaID) {
 			return
 		}
-		hit := searchItem{kind: "card", id: card.ID, title: card.Title, projectID: board.ProjectID, toolID: board.ID,
+		hit := searchItem{kind: "card", id: card.ID, title: card.Title, areaID: board.AreaID, toolID: board.ID,
 			shortID: card.ShortID, updatedAt: card.CreatedAt, archived: archived, appURL: s.cardURL(board, card), apiPath: "cards/" + card.ID}
 		if f.filter.includes("board") {
 			f.item(hit, plainText(card.Description))
@@ -368,14 +368,14 @@ func (f *searchFinder) cards() {
 func (f *searchFinder) posts() {
 	s := f.s
 	for _, tool := range s.PostsTools {
-		if s.visiblePostsTool(tool.ID, f.person) == nil || !f.searches(tool.ProjectID) {
+		if s.visiblePostsTool(tool.ID, f.person) == nil || !f.searches(tool.AreaID) {
 			continue
 		}
 		for _, post := range tool.Posts {
 			if post.Draft || post.Trashed || s.isAClient(f.person.ID) && !post.ShownToClients {
 				continue
 			}
-			hit := searchItem{kind: "post", id: post.ID, title: post.Title, projectID: tool.ProjectID, toolID: tool.ID,
+			hit := searchItem{kind: "post", id: post.ID, title: post.Title, areaID: tool.AreaID, toolID: tool.ID,
 				updatedAt: lastChange(post.CreatedAt, post.UpdatedAt), archived: post.Archived, appURL: s.postURL(tool, post), apiPath: "posts/" + post.ID}
 			if f.filter.includes("posts") {
 				f.item(hit, plainText(post.Body))
@@ -390,20 +390,20 @@ func (f *searchFinder) posts() {
 func (f *searchFinder) todos() {
 	s := f.s
 	for _, tool := range s.readableTodosTools() {
-		if !f.searches(tool.ProjectID) {
+		if !f.searches(tool.AreaID) {
 			continue
 		}
 		for _, list := range tool.Lists {
 			if list.Trashed || !s.showsTheList(list, f.person) {
 				continue
 			}
-			listHit := searchItem{kind: searchHitTodoList, id: list.ID, title: list.Title, projectID: tool.ProjectID, toolID: tool.ID,
+			listHit := searchItem{kind: searchHitTodoList, id: list.ID, title: list.Title, areaID: tool.AreaID, toolID: tool.ID,
 				updatedAt: list.ArchivedAt, archived: list.Archived, appURL: s.todoListURL(tool, list), apiPath: "todo-lists/" + list.ID}
 			if f.filter.includes("todos") {
 				f.item(listHit, plainText(list.Description))
 				for _, group := range list.Groups {
 					if !group.Trashed {
-						f.item(searchItem{kind: searchHitTodoGroup, id: group.ID, title: group.Title, projectID: tool.ProjectID, toolID: tool.ID,
+						f.item(searchItem{kind: searchHitTodoGroup, id: group.ID, title: group.Title, areaID: tool.AreaID, toolID: tool.ID,
 							archived: list.Archived, appURL: s.todosToolURL(tool) + "/items/" + group.ID}, "")
 					}
 				}
@@ -413,7 +413,7 @@ func (f *searchFinder) todos() {
 				if todo.Trashed || todo.GroupID != "" && groupOf(list, todo.GroupID) == nil {
 					continue
 				}
-				hit := searchItem{kind: "todo", id: todo.ID, title: todo.Title, projectID: tool.ProjectID, toolID: tool.ID,
+				hit := searchItem{kind: "todo", id: todo.ID, title: todo.Title, areaID: tool.AreaID, toolID: tool.ID,
 					updatedAt: todo.CreatedAt, archived: list.Archived, appURL: s.todoURL(tool, todo), apiPath: "todos/" + todo.ID}
 				if f.filter.includes("todos") {
 					f.item(hit, plainText(todo.Notes))
@@ -433,7 +433,7 @@ func (f *searchFinder) todos() {
 // marked.
 func (f *searchFinder) entriesOf(tool *FilesTool) {
 	s := f.s
-	if !f.searches(tool.ProjectID) {
+	if !f.searches(tool.AreaID) {
 		return
 	}
 	client := s.isAClient(f.person.ID)
@@ -451,7 +451,7 @@ func (f *searchFinder) entriesOf(tool *FilesTool) {
 			if folderIsInTheTrash(tool, folder.ID) || client && !shownToClients(tool, folder.ID) {
 				continue
 			}
-			f.item(searchItem{kind: "folder", id: folder.ID, title: folder.Title, projectID: tool.ProjectID, toolID: tool.ID,
+			f.item(searchItem{kind: "folder", id: folder.ID, title: folder.Title, areaID: tool.AreaID, toolID: tool.ID,
 				updatedAt: folder.updatedAt(), archived: folderIsOutOfUse(tool, folder.ID),
 				appURL: s.filesToolURL(tool) + "/folders/" + folder.ID, apiPath: "files-folders/" + folder.ID}, "")
 		}
@@ -460,7 +460,7 @@ func (f *searchFinder) entriesOf(tool *FilesTool) {
 		if document.Draft || document.Trashed || !inScope(document.FolderID) {
 			continue
 		}
-		hit := searchItem{kind: "document", id: document.ID, title: document.Title, projectID: tool.ProjectID, toolID: tool.ID,
+		hit := searchItem{kind: "document", id: document.ID, title: document.Title, areaID: tool.AreaID, toolID: tool.ID,
 			updatedAt: document.UpdatedAt, archived: document.Archived || folderIsOutOfUse(tool, document.FolderID),
 			appURL: s.documentURL(tool, document), apiPath: "documents/" + document.ID}
 		// A comment is marked by the archive of its item alone, not by that of a folder above.
@@ -490,7 +490,7 @@ func (f *searchFinder) entriesOf(tool *FilesTool) {
 		if upload.Trashed || !inScope(upload.FolderID) {
 			continue
 		}
-		hit := searchItem{kind: "upload", id: upload.ID, title: upload.Title, projectID: tool.ProjectID, toolID: tool.ID,
+		hit := searchItem{kind: "upload", id: upload.ID, title: upload.Title, areaID: tool.AreaID, toolID: tool.ID,
 			updatedAt: upload.UpdatedAt, archived: upload.Archived || folderIsOutOfUse(tool, upload.FolderID),
 			appURL: s.filesUploadURL(tool, upload), apiPath: "files-uploads/" + upload.ID}
 		if withComments {
@@ -502,7 +502,7 @@ func (f *searchFinder) entriesOf(tool *FilesTool) {
 			continue
 		}
 		filename := ""
-		if file := s.storedFileOf(tool.ProjectID, upload.BlobID); file != nil {
+		if file := s.storedFileOf(tool.AreaID, upload.BlobID); file != nil {
 			filename = file.Filename
 		}
 		text := plainText(upload.Description)
@@ -523,14 +523,14 @@ func (f *searchFinder) entriesOf(tool *FilesTool) {
 func (f *searchFinder) events() {
 	s := f.s
 	for _, tool := range s.Calendars {
-		if s.visibleCalendar(tool.ID, f.person) == nil || !f.searches(tool.ProjectID) {
+		if s.visibleCalendar(tool.ID, f.person) == nil || !f.searches(tool.AreaID) {
 			continue
 		}
 		for _, event := range tool.Events {
 			if !s.seesEvent(tool, event, f.person) {
 				continue
 			}
-			hit := searchItem{kind: "event", id: event.ID, title: event.Title, projectID: tool.ProjectID, toolID: tool.ID,
+			hit := searchItem{kind: "event", id: event.ID, title: event.Title, areaID: tool.AreaID, toolID: tool.ID,
 				updatedAt: event.CreatedAt, appURL: s.eventURL(tool, event), apiPath: "events/" + event.ID}
 			if f.filter.includes("calendar") {
 				f.item(hit, plainText(event.Description))
@@ -547,14 +547,14 @@ func (f *searchFinder) events() {
 func (f *searchFinder) decisions() {
 	s := f.s
 	for _, tool := range s.DecisionsTools {
-		if s.visibleDecisionsTool(tool.ID, f.person) == nil || !f.searches(tool.ProjectID) {
+		if s.visibleDecisionsTool(tool.ID, f.person) == nil || !f.searches(tool.AreaID) {
 			continue
 		}
 		for _, decision := range tool.Decisions {
 			if !s.seesDecision(tool, decision, f.person) {
 				continue
 			}
-			hit := searchItem{kind: "decision", id: decision.ID, title: decision.Title, projectID: tool.ProjectID, toolID: tool.ID,
+			hit := searchItem{kind: "decision", id: decision.ID, title: decision.Title, areaID: tool.AreaID, toolID: tool.ID,
 				updatedAt: lastChange(decision.CreatedAt, decision.UpdatedAt), archived: decision.Archived,
 				appURL: s.decisionURL(tool, decision), apiPath: "decisions/" + decision.ID}
 			if f.filter.includes("decisions") && !decision.Archived {
@@ -565,24 +565,24 @@ func (f *searchFinder) decisions() {
 	}
 }
 
-// chats finds the lines not taken back of the chats of projects and of the
-// person's own private conversations. A conversation belongs to no project,
+// chats finds the lines not taken back of the chats of areas and of the
+// person's own private conversations. A conversation belongs to no area,
 // so a search within one leaves them out.
 func (f *searchFinder) chats() {
 	s := f.s
 	for _, chat := range s.Chats {
 		var line searchItem
 		if chat.isConversation() {
-			if !f.filter.includes("conversation") || f.filter.projectID != "" || !slices.Contains(chat.Partners, f.person.ID) {
+			if !f.filter.includes("conversation") || f.filter.areaID != "" || !slices.Contains(chat.Partners, f.person.ID) {
 				continue
 			}
 			line = searchItem{kind: "conversation", title: s.otherPartnerOf(chat, f.person), appURL: s.URL + "/messages/" + chat.ID}
 		} else {
-			if !f.filter.includes("chat") || s.visibleChat(chat.ID, f.person) == nil || !f.searches(chat.ProjectID) {
+			if !f.filter.includes("chat") || s.visibleChat(chat.ID, f.person) == nil || !f.searches(chat.AreaID) {
 				continue
 			}
-			line = searchItem{kind: "chat", title: chat.Name, projectID: chat.ProjectID, toolID: chat.ID,
-				appURL: s.URL + "/projects/" + chat.ProjectID + "/chats/" + chat.ID}
+			line = searchItem{kind: "chat", title: chat.Name, areaID: chat.AreaID, toolID: chat.ID,
+				appURL: s.URL + "/areas/" + chat.AreaID + "/chats/" + chat.ID}
 		}
 		line.targetKind, line.targetID, line.apiPath = line.kind, chat.ID, "chats/"+chat.ID+"/messages"
 		for _, message := range chat.transcript() {

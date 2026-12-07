@@ -134,7 +134,7 @@ func TestTheServerCutsAPageDownWithoutAWord(t *testing.T) {
 	}
 }
 
-// A board that is not there, or belongs to a project one is not in, beats both
+// A board that is not there, or belongs to an area one is not in, beats both
 // refusals of the query. A broken limit against a foreign board therefore says
 // "board not found" and nothing about the limit, which is why the bound is held
 // here and not left to the server.

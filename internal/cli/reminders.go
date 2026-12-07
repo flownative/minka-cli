@@ -33,7 +33,7 @@ const reminderKindsHelp = `<kind> says what <item> names:
   card, post, todo, todoList, document, upload, question, answer,
   event, forward   the item, by its ID; a card also by its short identifier
   comment          a comment, by its own ID, on whichever of these it stands
-  chatMessage      a line of a project chat, by its own ID
+  chatMessage      a line of an area chat, by its own ID
 
 The kind is taken in any case. A line of a private conversation takes no
 reminder.`
@@ -48,7 +48,7 @@ like, and Z or an offset of ±HH:MM, such as 2026-10-06T09:00:00+02:00 or
 2026-10-06T07:00:00Z. That is the one form Minka reads; anything else is
 refused before it is sent. The moment has to lie ahead of Minka's clock.`
 
-const reminderNotFoundHint = "Nothing you can see goes by this ID as this kind. The kind may not be the one of the ID: a comment is kind comment and a chat line chatMessage, by their own IDs. Or it does not exist, is in the trash or in a tool or project in the trash, belongs to a project you are not a member of, is hidden from you as a client of the project, or is a line of a private conversation, which takes no reminder."
+const reminderNotFoundHint = "Nothing you can see goes by this ID as this kind. The kind may not be the one of the ID: a comment is kind comment and a chat line chatMessage, by their own IDs. Or it does not exist, is in the trash or in a tool or area in the trash, belongs to an area you are not a member of, is hidden from you as a client of the area, or is a line of a private conversation, which takes no reminder."
 
 const noReminderHint = "You have no reminder of this ID. Your reminders: minka reminders list. A reminder of something you no longer see is not listed there and is still taken away by its kind and ID."
 
@@ -64,7 +64,7 @@ func (a *app) newRemindersListCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "List your reminders, the due ones first",
-		Long: `Lists your own reminders ("Remind me" on the web) across all projects: the due
+		Long: `Lists your own reminders ("Remind me" on the web) across all areas: the due
 ones first, the most recently due first, then those ahead, the soonest first.
 A reminder is private: nobody else sees it, and an agent has its own.
 
@@ -122,7 +122,7 @@ func (a *app) newRemindersSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set <kind> <item>",
 		Short: "Set a reminder of an item, a comment or a chat line, or move it",
-		Long: `Sets a reminder of an item, a comment or a line of a project chat for you
+		Long: `Sets a reminder of an item, a comment or a line of an area chat for you
 alone. A reminder that is set already, due or not, is moved to the new
 moment; a due one is no longer due then, and its line in the bell counts as
 read, as on the web.
@@ -134,7 +134,7 @@ Give --preset or --at, one of the two.
 ` + reminderPresetHelp + `
 
 What you cannot see is not found, exit 2, and so is a kind other than the one
-of the ID. A reminder can be set in an archived project, and on a card or a
+of the ID. A reminder can be set in an archived area, and on a card or a
 post in the archive.`,
 		Example: `  minka reminders set card MNK-1A --preset tomorrow
   minka reminders set comment 0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6 --at 2026-10-06T09:00:00+02:00`,
@@ -313,13 +313,13 @@ func renderReminders(w io.Writer, reminders []api.Reminder) {
 		return
 	}
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "WHEN\tDUE\tKIND\tID\tTITLE\tPROJECT")
+	fmt.Fprintln(table, "WHEN\tDUE\tKIND\tID\tTITLE\tAREA")
 	for _, reminder := range reminders {
 		due := ""
 		if reminder.IsDue {
 			due = "due"
 		}
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\n", formatTime(reminder.RemindAt), due, reminder.Kind, reminder.ID, reminder.Title, reminder.Project.Name)
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\n", formatTime(reminder.RemindAt), due, reminder.Kind, reminder.ID, reminder.Title, reminder.Area.Name)
 	}
 	_ = table.Flush()
 }

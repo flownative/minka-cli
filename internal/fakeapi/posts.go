@@ -32,30 +32,30 @@ var postsLimit = regexp.MustCompile(`^[0-9]{1,18}$`)
 
 var postsCursorPostID = regexp.MustCompile(postsCursorPattern)
 
-// PostsTool is a Posts tool of a project, with its posts in no particular
+// PostsTool is a Posts tool of an area, with its posts in no particular
 // order: a list orders them itself.
 type PostsTool struct {
-	ID        string
-	ProjectID string
-	Title     string
+	ID     string
+	AreaID string
+	Title  string
 
-	// Archived is a tool whose status is no longer active: the project names
+	// Archived is a tool whose status is no longer active: the area names
 	// it among its tools no more, and at its own address it is read and
 	// written as before.
 	Archived bool
 
-	// ShownToClients lets the clients of the project into the tool at all.
+	// ShownToClients lets the clients of the area into the tool at all.
 	ShownToClients bool
 
 	Posts []*Post
 }
 
-// PostCategory is a kind of post a project offers; every Posts tool of the
-// project shares the list. An emoji is part of the name.
+// PostCategory is a kind of post an area offers; every Posts tool of the
+// area shares the list. An emoji is part of the name.
 type PostCategory struct {
-	ID        string
-	ProjectID string
-	Name      string
+	ID     string
+	AreaID string
+	Name   string
 }
 
 // Post is one post of a tool. A draft is at no address, its author included,
@@ -79,7 +79,7 @@ type Post struct {
 	// first. Archiving leaves it as it is.
 	PinnedAt *time.Time
 
-	// ShownToClients says whether the clients of the project see the post.
+	// ShownToClients says whether the clients of the area see the post.
 	// Neither the API nor the web sets it: a post written there is shown to no
 	// client.
 	ShownToClients bool
@@ -95,8 +95,8 @@ type Post struct {
 }
 
 func (s *Server) registerPostsRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/posts", s.authenticated(s.postsTools))
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/post-categories", s.authenticated(s.postCategories))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/posts", s.authenticated(s.postsTools))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/post-categories", s.authenticated(s.postCategories))
 	mux.HandleFunc("GET /api/v1/posts-tools/{toolId}", s.authenticated(s.postsTool))
 	mux.HandleFunc("GET /api/v1/posts-tools/{toolId}/posts", s.authenticated(s.postsPage))
 	mux.HandleFunc("POST /api/v1/posts-tools/{toolId}/posts", s.authenticated(s.addPost))
@@ -113,21 +113,21 @@ func (s *Server) registerPostsRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) postsTools(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 	tools := []any{}
 	for _, tool := range s.PostsTools {
-		if tool.ProjectID == project.ID && !tool.Archived && (tool.ShownToClients || !s.isAClient(person.ID)) {
+		if tool.AreaID == area.ID && !tool.Archived && (tool.ShownToClients || !s.isAClient(person.ID)) {
 			tools = append(tools, map[string]any{"id": tool.ID, "title": tool.Title, "appUrl": s.postsToolURL(tool)})
 		}
 	}
 	writeJSON(w, http.StatusOK, tools)
 }
 
-// postsTool reads a tool by its identifier alone, with the project it stands
+// postsTool reads a tool by its identifier alone, with the area it stands
 // in. A tool no longer in use is read as well.
 func (s *Server) postsTool(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool := s.visiblePostsTool(r.PathValue("toolId"), person)
@@ -135,20 +135,20 @@ func (s *Server) postsTool(w http.ResponseWriter, r *http.Request, person *Perso
 		notFound(w)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.ProjectID, tool.Title, s.postsToolURL(tool)))
+	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.AreaID, tool.Title, s.postsToolURL(tool)))
 }
 
-// postCategories lists the kinds of post of a project in the order the
+// postCategories lists the kinds of post of an area in the order the
 // members put them, with the deprecated `emoji` beside each, always empty.
 func (s *Server) postCategories(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 	categories := []any{}
 	for _, category := range s.PostCategories {
-		if category.ProjectID == project.ID {
+		if category.AreaID == area.ID {
 			categories = append(categories, map[string]any{"id": category.ID, "name": category.Name, "emoji": ""})
 		}
 	}
@@ -326,7 +326,7 @@ func (s *Server) archivedPosts(w http.ResponseWriter, r *http.Request, person *P
 	list := []any{}
 	for _, post := range archived {
 		list = append(list, map[string]any{
-			"id": post.ID, "projectId": tool.ProjectID, "title": post.Title, "category": s.categoryName(post.CategoryID),
+			"id": post.ID, "areaId": tool.AreaID, "title": post.Title, "category": s.categoryName(post.CategoryID),
 			"archivedAt": timestampOrNil(nilIfZero(post.ArchivedAt)), "archivedBy": s.personReferenceOrNil(post.ArchivedByID),
 			"appUrl": s.postURL(tool, post),
 		})
@@ -364,7 +364,7 @@ func (s *Server) addPost(w http.ResponseWriter, r *http.Request, person *Person)
 	if !ok {
 		return
 	}
-	stored, ok := s.storedPostBody(w, tool.ProjectID, deref(body), "", person)
+	stored, ok := s.storedPostBody(w, tool.AreaID, deref(body), "", person)
 	if !ok {
 		return
 	}
@@ -385,10 +385,10 @@ func (s *Server) addPost(w http.ResponseWriter, r *http.Request, person *Person)
 		return
 	}
 	// Every identifier is read before the audience is held against the list,
-	// and one that is none is answered like somebody outside the project.
+	// and one that is none is answered like somebody outside the area.
 	for _, personID := range notifyIDs {
 		if !uuidPattern.MatchString(personID) {
-			unprocessable(w, "personNotAProjectMember", "Only a member of the project can be told about a post.")
+			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a post.")
 			return
 		}
 	}
@@ -400,12 +400,12 @@ func (s *Server) addPost(w http.ResponseWriter, r *http.Request, person *Person)
 		unprocessable(w, "notifyIdsWithoutChosenAudience", `Only an audience of "chosen" takes "notifyIds".`)
 		return
 	}
-	// The write meets the project before the kind: an archived project is the
+	// The write meets the area before the kind: an archived area is the
 	// answer whatever kind was named.
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
-	if categoryID != "" && !s.offersTheKind(tool.ProjectID, categoryID) {
+	if categoryID != "" && !s.offersTheKind(tool.AreaID, categoryID) {
 		postCategoryUnknown(w)
 		return
 	}
@@ -424,15 +424,15 @@ func (s *Server) addPost(w http.ResponseWriter, r *http.Request, person *Person)
 
 // peopleAPostTells is the list a new post tells about itself: the writer, and
 // then whom the audience names. Of the people chosen, each is met in turn and
-// asked first whether they belong to the project and then whether the post is
+// asked first whether they belong to the area and then whether the post is
 // shown to them. Whoever is on the list already, the writer from the start, is
 // passed over, so a person named twice is told once.
 func (s *Server) peopleAPostTells(w http.ResponseWriter, writer *Person, tool *PostsTool, post *Post, audience string, chosen []string) ([]string, bool) {
-	project := s.projectWithID(tool.ProjectID)
+	area := s.areaWithID(tool.AreaID)
 	told := []string{writer.ID}
 	switch audience {
 	case "everybody":
-		for _, memberID := range project.MemberIDs {
+		for _, memberID := range area.MemberIDs {
 			if !slices.Contains(told, memberID) {
 				told = append(told, memberID)
 			}
@@ -442,13 +442,13 @@ func (s *Server) peopleAPostTells(w http.ResponseWriter, writer *Person, tool *P
 			if slices.Contains(told, personID) {
 				continue
 			}
-			if !slices.Contains(project.MemberIDs, personID) {
-				unprocessable(w, "personNotAProjectMember", "Only a member of the project can be told about a post.")
+			if !slices.Contains(area.MemberIDs, personID) {
+				unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a post.")
 				return nil, false
 			}
 			told = append(told, personID)
 			if s.isAClient(personID) && !(tool.ShownToClients && post.ShownToClients) {
-				unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the project, and this post is not shown to clients.")
+				unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this post is not shown to clients.")
 				return nil, false
 			}
 		}
@@ -486,7 +486,7 @@ func (s *Server) updatePost(w http.ResponseWriter, r *http.Request, person *Pers
 		if !ok {
 			return
 		}
-		if newBody, ok = s.storedPostBody(w, tool.ProjectID, deref(body), post.Body, person); !ok {
+		if newBody, ok = s.storedPostBody(w, tool.AreaID, deref(body), post.Body, person); !ok {
 			return
 		}
 	}
@@ -500,7 +500,7 @@ func (s *Server) updatePost(w http.ResponseWriter, r *http.Request, person *Pers
 	if s.refusedAsAClosedPost(w, tool, post) {
 		return
 	}
-	if newCategoryID != "" && !s.offersTheKind(tool.ProjectID, newCategoryID) {
+	if newCategoryID != "" && !s.offersTheKind(tool.AreaID, newCategoryID) {
 		postCategoryUnknown(w)
 		return
 	}
@@ -519,7 +519,7 @@ func (s *Server) removePost(w http.ResponseWriter, r *http.Request, person *Pers
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	post.Trashed, post.Archived, post.ArchivedAt, post.ArchivedByID = true, false, time.Time{}, ""
@@ -586,7 +586,7 @@ func (s *Server) unarchivePost(w http.ResponseWriter, r *http.Request, person *P
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if !post.Archived {
@@ -597,10 +597,10 @@ func (s *Server) unarchivePost(w http.ResponseWriter, r *http.Request, person *P
 	writeJSON(w, http.StatusOK, s.postResource(tool, post, person))
 }
 
-// refusedAsAClosedPost says why nothing was written on a post: the project is
+// refusedAsAClosedPost says why nothing was written on a post: the area is
 // archived, or the post itself is.
 func (s *Server) refusedAsAClosedPost(w http.ResponseWriter, tool *PostsTool, post *Post) bool {
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return true
 	}
 	if post.Archived {
@@ -613,9 +613,9 @@ func (s *Server) refusedAsAClosedPost(w http.ResponseWriter, tool *PostsTool, po
 // storedPostBody is a body as the server keeps it, or the refusal it draws. A
 // post that goes out says something, in words or in a file; its decisions
 // blocks are checked in between, against the body stored before.
-func (s *Server) storedPostBody(w http.ResponseWriter, projectID, value, before string, person *Person) (string, bool) {
+func (s *Server) storedPostBody(w http.ResponseWriter, areaID, value, before string, person *Person) (string, bool) {
 	stored, ok := storedRichText(w, "postBodyTooLong", "The body of a post is too long.", maxPostBodyLength, value)
-	if !ok || s.refusedDecisionBlocks(w, projectID, value, before, person) {
+	if !ok || s.refusedDecisionBlocks(w, areaID, value, before, person) {
 		return "", false
 	}
 	if saysNothing(stored) {
@@ -653,12 +653,12 @@ func postCategoryField(w http.ResponseWriter, fields map[string]any) (string, bo
 }
 
 func postCategoryUnknown(w http.ResponseWriter) {
-	unprocessable(w, "postCategoryUnknown", "This project offers no such kind of post.")
+	unprocessable(w, "postCategoryUnknown", "This area offers no such kind of post.")
 }
 
-func (s *Server) offersTheKind(projectID, categoryID string) bool {
+func (s *Server) offersTheKind(areaID, categoryID string) bool {
 	return slices.ContainsFunc(s.PostCategories, func(category *PostCategory) bool {
-		return category.ID == categoryID && category.ProjectID == projectID
+		return category.ID == categoryID && category.AreaID == areaID
 	})
 }
 
@@ -691,11 +691,11 @@ func (s *Server) aMomentAfterEveryPin(tool *PostsTool) time.Time {
 	return moment
 }
 
-// visiblePostsTool finds a tool in a project the person is a member of, and
+// visiblePostsTool finds a tool in an area the person is a member of, and
 // for a client only a tool the clients are let into.
 func (s *Server) visiblePostsTool(toolID string, person *Person) *PostsTool {
 	for _, tool := range s.PostsTools {
-		if tool.ID == toolID && s.visibleProject(tool.ProjectID, person) != nil && (tool.ShownToClients || !s.isAClient(person.ID)) {
+		if tool.ID == toolID && s.visibleArea(tool.AreaID, person) != nil && (tool.ShownToClients || !s.isAClient(person.ID)) {
 			return tool
 		}
 	}
@@ -729,7 +729,7 @@ func (s *Server) postWithID(postID string, person *Person) (*PostsTool, *Post) {
 			if post.ID != postID {
 				continue
 			}
-			if s.visibleProject(tool.ProjectID, person) == nil {
+			if s.visibleArea(tool.AreaID, person) == nil {
 				return nil, nil
 			}
 			return tool, post
@@ -740,7 +740,7 @@ func (s *Server) postWithID(postID string, person *Person) (*PostsTool, *Post) {
 
 func (s *Server) postListItemResource(tool *PostsTool, post *Post) map[string]any {
 	return map[string]any{
-		"id": post.ID, "projectId": tool.ProjectID, "title": post.Title, "lead": postLeadOf(post.Body),
+		"id": post.ID, "areaId": tool.AreaID, "title": post.Title, "lead": postLeadOf(post.Body),
 		"category": s.categoryName(post.CategoryID), "categoryId": nullable(post.CategoryID),
 		"pinned": post.PinnedAt != nil, "commentCount": len(post.Comments),
 		"createdAt": timestamp(post.CreatedAt), "creator": s.personReference(post.CreatorID),
@@ -750,16 +750,16 @@ func (s *Server) postListItemResource(tool *PostsTool, post *Post) map[string]an
 
 func (s *Server) postResource(tool *PostsTool, post *Post, person *Person) map[string]any {
 	return map[string]any{
-		"id": post.ID, "projectId": tool.ProjectID, "toolId": tool.ID,
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": post.ID, "areaId": tool.AreaID, "toolId": tool.ID,
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"title": post.Title, "body": post.Body, "bodySource": post.Body,
-		"attachments":    s.attachmentsIn(tool.ProjectID, post.Body),
-		"decisionBlocks": s.decisionBlockResources(tool.ProjectID, post.Body, nil, person),
+		"attachments":    s.attachmentsIn(tool.AreaID, post.Body),
+		"decisionBlocks": s.decisionBlockResources(tool.AreaID, post.Body, nil, person),
 		"category":       s.categoryName(post.CategoryID), "categoryId": nullable(post.CategoryID),
 		"archived": post.Archived, "pinned": post.PinnedAt != nil, "commentCount": len(post.Comments),
 		"createdAt": timestamp(post.CreatedAt), "editedAt": editedAt(post.CreatedAt, post.UpdatedAt),
 		"creator":  s.personReference(post.CreatorID),
-		"comments": s.commentResources(tool.ProjectID, s.postURL(tool, post), post.Comments),
+		"comments": s.commentResources(tool.AreaID, s.postURL(tool, post), post.Comments),
 		"appUrl":   s.postURL(tool, post),
 	}
 }
@@ -775,7 +775,7 @@ func postLeadOf(body string) string {
 }
 
 func (s *Server) postsToolURL(tool *PostsTool) string {
-	return s.URL + "/projects/" + tool.ProjectID + "/posts/" + tool.ID
+	return s.URL + "/areas/" + tool.AreaID + "/posts/" + tool.ID
 }
 
 func (s *Server) postURL(tool *PostsTool, post *Post) string {

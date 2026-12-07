@@ -45,7 +45,7 @@ func TestTheFakeFindsInvisibleCharactersAsMinkaDoes(t *testing.T) {
 // Notes and conventions refuse invisible characters after control characters
 // and before the length, and write nothing.
 func TestTheFakeRefusesInvisibleCharactersInTheirPlace(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	notes := "/api/v1/cards/" + f.CardInTriage.ID + "/notes"
 	long := strings.Repeat("x", 100001)
 	for body, want := range map[string]string{
@@ -80,7 +80,7 @@ func TestTheFakeRefusesInvisibleCharactersInTheirPlace(t *testing.T) {
 // without a word and come back so; what may hide something is refused after
 // every other refusal of the text, and nothing is written.
 func TestTheFakeStripsTheHarmlessAndRefusesTheHiddenOnAFront(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	cards := "/api/v1/boards/" + f.Board.ID + "/cards"
 
 	got, card := answerTo(t, s, f.Token, "POST", cards, `{"title":"Plan\u200b the\u00ad tent\u200e","description":"<p>Bring\u2060 it\ufeff</p>"}`)
@@ -121,7 +121,7 @@ func TestTheFakeStripsTheHarmlessAndRefusesTheHiddenOnAFront(t *testing.T) {
 // characters. Markup without words, a file, a mention, an embed or a
 // reference says nothing.
 func TestTheFakeJudgesACommentInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/comments"
 	long := strings.Repeat("x", 10001)
 	for _, step := range []struct{ name, body, want string }{

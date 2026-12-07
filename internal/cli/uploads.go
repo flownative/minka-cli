@@ -26,7 +26,7 @@ const maxUploadBytes = 100 << 20
 const maxUploadSize = "100 MiB"
 
 func (a *app) newUploadsCmd() *cobra.Command {
-	return group("uploads", "Put files into a project or a conversation and hang them in texts",
+	return group("uploads", "Put files into an area or a conversation and hang them in texts",
 		a.newUploadsCreateCmd(),
 		a.newUploadsDownloadCmd(),
 	)
@@ -39,7 +39,7 @@ func (a *app) newUploadsDownloadCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "download <blobId>",
 		Short: "Fetch the bytes of a file of Minka",
-		Long: `Fetches a file of a project or a private conversation and writes it to disk.
+		Long: `Fetches a file of an area or a private conversation and writes it to disk.
 
 The identifier is the id of an attachment: cards show, comments and messages
 name the files hanging in their text under "attachments", each with the id
@@ -82,7 +82,7 @@ before any byte travels.`,
 			if err != nil {
 				e := s.fail(err)
 				if e.Code == CodeNotFound {
-					e.Hint = "There is no such file, or it hangs in a project or a conversation you are not in. The id comes from the attachments of a card, a comment or a message."
+					e.Hint = "There is no such file, or it hangs in an area or a conversation you are not in. The id comes from the attachments of a card, a comment or a message."
 				}
 				return e
 			}
@@ -210,7 +210,7 @@ func (a *app) writeTheBytes(target string, toStandardOutput, force bool, byteSiz
 			return 0, &Error{Code: CodeUsage, Message: fmt.Sprintf("cannot replace %s: %v", target, err)}
 		}
 	}
-	// The file comes out of a project only its members see, and it is written
+	// The file comes out of an area only its members see, and it is written
 	// so that it stays that way.
 	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -293,43 +293,43 @@ func isAPlainName(name string) bool {
 }
 
 func (a *app) newUploadsCreateCmd() *cobra.Command {
-	var name, contentType, projectID, conversationID string
+	var name, contentType, areaID, conversationID string
 
 	cmd := &cobra.Command{
-		Use:   "create <file> (--project <projectId> | --conversation <conversationId>)",
-		Short: "Upload a file into a project or a private conversation",
+		Use:   "create <file> (--area <areaId> | --conversation <conversationId>)",
+		Short: "Upload a file into an area or a private conversation",
 		Long: `Uploads a file and answers with attachmentSource, the element that hangs the
 file in a text. Put it into the descriptionSource of a card or the bodySource
 of a comment or a message, unchanged, and send that back as HTML:
 
-  SOURCE=$(minka uploads create shot.png --project <projectId> --quiet | jq -r .attachmentSource)
+  SOURCE=$(minka uploads create shot.png --area <areaId> --quiet | jq -r .attachmentSource)
   minka cards show <cardId> --quiet | jq -r .descriptionSource > text.html
   printf '%s' "$SOURCE" >> text.html
   minka cards edit <cardId> --description - --description-format html < text.html
 
-A file of a project can also stand on its own in a Docs & Files tool: give its
+A file of an area can also stand on its own in a Docs & Files tool: give its
 id to "docs uploads create --blob". It goes into one place only, a text or an
 upload.
 
-A file belongs to the circle it was uploaded into: a file of a project hangs
-in the texts of that project, a file of a conversation in the messages of that
+A file belongs to the circle it was uploaded into: a file of an area hangs
+in the texts of that area, a file of a conversation in the messages of that
 conversation, and nowhere else. A foreign attachment is dropped while saving,
 without an error, so read the text back after saving if you want to be sure.
 
 ` + unattachedFileHelp + `
 
 ` + mediaTypeHelp,
-		Example: `  minka uploads create screenshot.png --project 0199...
-  minka uploads create report.csv --project 0199... --content-type text/csv
+		Example: `  minka uploads create screenshot.png --area 0199...
+  minka uploads create report.csv --area 0199... --content-type text/csv
   minka uploads create shot.png --conversation 0199...`,
 		Args: requireArgs("file"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			flags := cmd.Flags()
-			if flags.Changed("project") == flags.Changed("conversation") {
-				return usageErrorf(cmd, "give --project or --conversation, not both and not neither")
+			if flags.Changed("area") == flags.Changed("conversation") {
+				return usageErrorf(cmd, "give --area or --conversation, not both and not neither")
 			}
-			if flags.Changed("project") {
-				if err := requireID(cmd, "--project", &projectID); err != nil {
+			if flags.Changed("area") {
+				if err := requireID(cmd, "--area", &areaID); err != nil {
 					return err
 				}
 			} else if err := requireID(cmd, "--conversation", &conversationID); err != nil {
@@ -346,8 +346,8 @@ without an error, so read the text back after saving if you want to be sure.
 			if err != nil {
 				return err
 			}
-			upload := s.client.UploadToProject
-			target := projectID
+			upload := s.client.UploadToArea
+			target := areaID
 			if conversationID != "" {
 				upload, target = s.client.UploadToConversation, conversationID
 			}
@@ -369,7 +369,7 @@ without an error, so read the text back after saving if you want to be sure.
 		},
 	}
 	flags := cmd.Flags()
-	flags.StringVar(&projectID, "project", "", "Project the file goes into")
+	areaFlag(cmd, &areaID, "Area the file goes into")
 	flags.StringVar(&conversationID, "conversation", "", "Private conversation the file goes into")
 	addFileToStoreFlags(cmd, &name, &contentType)
 
@@ -450,7 +450,7 @@ func openFileToStore(path, name, contentType string) (*fileToStore, error) {
 func storeRefusal(s *session, err error) *Error {
 	e := s.fail(err)
 	if e.Code == CodeNotFound {
-		e.Hint = "There is no such project or conversation, or you are not in it."
+		e.Hint = "There is no such area or conversation, or you are not in it."
 	}
 	switch e.APICode {
 	case "contentTypeMismatch":

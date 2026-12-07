@@ -36,7 +36,7 @@ func aSecondProposal(f *Fixture) *Decision {
 	return second
 }
 
-// withAClient lets the client of the project into the calendar, the event
+// withAClient lets the client of the area into the calendar, the event
 // and the first proposal, and gives them a token.
 func withAClient(s *Server, f *Fixture, event *CalendarEvent) string {
 	f.Calendar.ShownToClients, event.ShownToClients, f.ProposedDecision.ShownToClients = true, true, true
@@ -48,13 +48,13 @@ func withAClient(s *Server, f *Fixture, event *CalendarEvent) string {
 // be closed, with exactly the fields Minka hands out. Decisions put on go to
 // the end in their order, numbered, the first one current.
 func TestAMeetingReadsAsItStands(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	second := aSecondProposal(f)
 	path := meetingOf(f.OnceEvent)
 
 	got, empty := answerTo(t, s, f.Token, "GET", path, "")
 	want := map[string]any{
-		"eventId": f.OnceEvent.ID, "projectId": f.Project.ID, "toolId": f.Calendar.ID, "title": f.OnceEvent.Title,
+		"eventId": f.OnceEvent.ID, "areaId": f.Area.ID, "toolId": f.Calendar.ID, "title": f.OnceEvent.Title,
 		"day": nil, "cancelled": false, "closed": false, "closedAt": nil, "closedBy": nil, "mayClose": false,
 		"items": []any{}, "appUrl": s.eventURL(f.Calendar, f.OnceEvent) + "/meeting",
 	}
@@ -96,7 +96,7 @@ func TestAMeetingReadsAsItStands(t *testing.T) {
 // has its own agenda, and a cancelled day reads as cancelled and takes no
 // write.
 func TestASeriesMeetsOnEachOfItsDays(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := meetingOf(f.WeeklyEvent)
 	// A day cancelled or moved that the schedule gives no more counts for nothing.
 	f.WeeklyEvent.CancelledDays = []string{"2026-11-02", "2026-10-27"}
@@ -149,13 +149,13 @@ func TestASeriesMeetsOnEachOfItsDays(t *testing.T) {
 	}
 
 	// The day is asked before the archive, the archive before a cancelled day.
-	f.Project.Archived = true
+	f.Area.Archived = true
 	if got, read := answerTo(t, s, f.Token, "GET", path+"?day=2026-10-26", ""); got != "200" || read["mayClose"] != false || itemsOf(t, read)[0]["mayMove"] != false {
-		t.Errorf("read in an archived project: %s %v", got, read)
+		t.Errorf("read in an archived area: %s %v", got, read)
 	}
-	for query, want := range map[string]string{"": "422 meetingDayMissing", "?day=2026-10-27": "404", "?day=2026-10-26": "422 projectArchived", "?day=2026-11-02": "422 projectArchived"} {
+	for query, want := range map[string]string{"": "422 meetingDayMissing", "?day=2026-10-27": "404", "?day=2026-10-26": "422 areaArchived", "?day=2026-11-02": "422 areaArchived"} {
 		if got, _ := answerTo(t, s, f.Token, "POST", path+"/agenda"+query, body); got != want {
-			t.Errorf("a write in an archived project %q: %s, want %s", query, got, want)
+			t.Errorf("a write in an archived area %q: %s, want %s", query, got, want)
 		}
 	}
 }
@@ -165,7 +165,7 @@ func TestASeriesMeetsOnEachOfItsDays(t *testing.T) {
 // turn one that is unknown or not open, and only then one that stands on the
 // agenda already.
 func TestPuttingOnIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	second := aSecondProposal(f)
 	path := meetingOf(f.OnceEvent) + "/agenda"
 	meeting := f.OnceEvent.MeetingOn("")
@@ -186,7 +186,7 @@ func TestPuttingOnIsRefusedInMinkasOrder(t *testing.T) {
 		{"a short identifier", list("DEC-2"), "422 decisionUnknown"},
 		{"an empty identifier", list(""), "422 decisionUnknown"},
 		{"an unknown decision", list(newID()), "422 decisionUnknown"},
-		{"a decision of another project", list(f.OtherDecision.ID), "422 decisionUnknown"},
+		{"a decision of another area", list(f.OtherDecision.ID), "422 decisionUnknown"},
 		{"a decision in the archive", list(f.ArchivedDecision.ID), "422 decisionUnknown"},
 		{"a decision in force", list(f.Decision.ID), "422 decisionNotForAMeetingAgenda"},
 		{"a draft", list(f.DraftDecision.ID), "422 decisionNotForAMeetingAgenda"},
@@ -218,7 +218,7 @@ func TestPuttingOnIsRefusedInMinkasOrder(t *testing.T) {
 // with neither; a neighbour is another item the reader is shown, the
 // previous one asked first.
 func TestAnAgendaItemMoves(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	second, third := aSecondProposal(f), aSecondProposal(f)
 	meeting := f.OnceEvent.MeetingOn("")
 	items := meeting.PutOnAgenda(f.ProposedDecision, second, third)
@@ -281,7 +281,7 @@ func TestAnAgendaItemMoves(t *testing.T) {
 // Taking off answers 204 and leaves the decision; a second time is 404, as
 // is an item that is none; a closed meeting keeps its items.
 func TestAnAgendaItemIsTakenOffOnce(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	meeting := f.OnceEvent.MeetingOn("")
 	item := meeting.PutOnAgenda(f.ProposedDecision, f.ArchivedDecision)[0]
 	archived := meeting.Items[1]
@@ -329,7 +329,7 @@ func TestAnAgendaItemIsTakenOffOnce(t *testing.T) {
 // changes, and moves the current item on. The last one written stands, and
 // one that defers takes back the day and the event this meeting had set.
 func TestAnOutcomeChangesTheDecision(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	second := aSecondProposal(f)
 	meeting := f.WeeklyEvent.MeetingOn("2026-10-26")
 	item := meeting.PutOnAgenda(f.ProposedDecision, second)[0]
@@ -403,7 +403,7 @@ func TestAnOutcomeChangesTheDecision(t *testing.T) {
 // A decision that comes into force by an outcome moves the earlier decision
 // it supersedes, as any other way into force does.
 func TestAnAcceptedDecisionMovesTheEarlierOne(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.ProposedDecision.EarlierID, f.ProposedDecision.Relation = f.Decision.ID, "supersedes"
 	item := f.OnceEvent.MeetingOn("").PutOnAgenda(f.ProposedDecision)[0]
 	path := meetingOf(f.OnceEvent) + "/agenda/" + item.ID + "/outcome"
@@ -419,7 +419,7 @@ func TestAnAcceptedDecisionMovesTheEarlierOne(t *testing.T) {
 // An outcome that changes only a count of votes keeps a version of the
 // decision, which carries the counts; one that changes nothing keeps none.
 func TestACountOfVotesKeepsAVersion(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	decision := f.ProposedDecision
 	item := f.OnceEvent.MeetingOn("").PutOnAgenda(decision)[0]
 	path := meetingOf(f.OnceEvent) + "/agenda/" + item.ID + "/outcome"
@@ -454,7 +454,7 @@ func TestACountOfVotesKeepsAVersion(t *testing.T) {
 // stays missing. A status removed since reads without ID, role and name on
 // the outcome that used it.
 func TestAToolIsGivenTheStatusesAnOutcomeNeeds(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	second := aSecondProposal(f)
 	items := f.OnceEvent.MeetingOn("").PutOnAgenda(f.ProposedDecision, second)
 	path := meetingOf(f.OnceEvent) + "/agenda/"
@@ -501,7 +501,7 @@ func rolesOf(tool *DecisionsTool) []string {
 // A Decisions tool in the archive is still in use, since only one in the
 // trash is not: its decisions go on an agenda and are moved there.
 func TestADecisionOfAnArchivedToolGoesOnAnAgenda(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Decisions.Archived = true
 	second := aSecondProposal(f)
 	path := meetingOf(f.OnceEvent)
@@ -517,7 +517,7 @@ func TestADecisionOfAnArchivedToolGoesOnAnAgenda(t *testing.T) {
 
 // Of two counts that are none, Minka names the first in its own order.
 func TestTheFirstMalformedCountIsNamed(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	item := f.OnceEvent.MeetingOn("").PutOnAgenda(f.ProposedDecision)[0]
 	for range 8 {
 		got, answer := answerTo(t, s, f.Token, "PUT", meetingOf(f.OnceEvent)+"/agenda/"+item.ID+"/outcome", `{"outcome":"accepted","abstentions":"x","votesAgainst":"y","votesFor":"z"}`)
@@ -530,7 +530,7 @@ func TestTheFirstMalformedCountIsNamed(t *testing.T) {
 // A vote field left out keeps its value, on the item and on the decision,
 // and null clears it.
 func TestACorrectionKeepsTheVotesItLeavesOutAndClearsTheNullOnes(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	item := f.OnceEvent.MeetingOn("").PutOnAgenda(f.ProposedDecision)[0]
 	path := meetingOf(f.OnceEvent) + "/agenda/" + item.ID + "/outcome"
 	votesOf := func(fields map[string]any) map[string]any {
@@ -565,7 +565,7 @@ func TestACorrectionKeepsTheVotesItLeavesOutAndClearsTheNullOnes(t *testing.T) {
 // closed meeting before the body, the word, a sentence where none belongs,
 // the sentence itself, the votes, and last a tool without a status for it.
 func TestAnOutcomeIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	second := aSecondProposal(f)
 	meeting := f.OnceEvent.MeetingOn("")
 	items := meeting.PutOnAgenda(f.ProposedDecision, second)
@@ -649,7 +649,7 @@ func slicesWithout(statuses []*DecisionStatus, gone *DecisionStatus) []*Decision
 // items the writer may not change, both 404; last the people who cannot be
 // told, which leaves the meeting open.
 func TestClosingIsRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := meetingOf(f.OnceEvent) + "/close"
 	meeting := f.OnceEvent.MeetingOn("")
 	people := func(ids ...string) string { return `"notifyIds":["` + strings.Join(ids, `","`) + `"]` }
@@ -660,7 +660,7 @@ func TestClosingIsRefusedInMinkasOrder(t *testing.T) {
 		{"an audience that is no string", `{"audience":1}`, "400 malformedBody"},
 		{"an unknown audience", `{"audience":"all",` + people("x") + `}`, "422 meetingAudienceUnknown"},
 		{"people that are no list", `{"notifyIds":"x"}`, "400 malformedBody"},
-		{"a person that is no identifier", `{"audience":"nobody",` + people("anke") + `}`, "422 personNotAProjectMember"},
+		{"a person that is no identifier", `{"audience":"nobody",` + people("anke") + `}`, "422 personNotAnAreaMember"},
 		{"chosen without people", `{"audience":"chosen"}`, "422 notifyIdsMissing"},
 		{"chosen with an empty list", `{"audience":"chosen","notifyIds":[]}`, "422 notifyIdsMissing"},
 		{"people without an audience", `{` + people(f.Anke.ID) + `}`, "422 notifyIdsWithoutChosenAudience"},
@@ -675,7 +675,7 @@ func TestClosingIsRefusedInMinkasOrder(t *testing.T) {
 
 	meeting.PutOnAgenda(f.ProposedDecision)
 	for _, c := range []struct{ name, body, want string }{
-		{"a stranger", `{"audience":"chosen",` + people(f.Anke.ID, f.Stranger.ID) + `}`, "422 personNotAProjectMember"},
+		{"a stranger", `{"audience":"chosen",` + people(f.Anke.ID, f.Stranger.ID) + `}`, "422 personNotAnAreaMember"},
 		{"a client of an event not shown to clients", `{"audience":"chosen",` + people(f.Client.ID) + `}`, "422 personCannotSeeIt"},
 		{"a client before a stranger", `{"audience":"chosen",` + people(f.Client.ID, f.Stranger.ID) + `}`, "422 personCannotSeeIt"},
 	} {
@@ -703,11 +703,11 @@ func TestClosingIsRefusedInMinkasOrder(t *testing.T) {
 	}
 }
 
-// Closing without an audience tells everybody of the project but the writer
+// Closing without an audience tells everybody of the area but the writer
 // and the clients an event of the team is not shown to; nobody tells nobody.
 func TestClosingTellsItsAudience(t *testing.T) {
 	for audience, told := range map[string]bool{`{}`: true, `{"audience":null}`: true, `{"audience":"everybody"}`: true, `{"audience":"nobody"}`: false} {
-		s, f := New(t)
+		s, f := newSpeakingArea(t)
 		f.OnceEvent.MeetingOn("").PutOnAgenda(f.ProposedDecision)
 		if got, _ := answerTo(t, s, f.Token, "POST", meetingOf(f.OnceEvent)+"/close", audience); got != "200" {
 			t.Fatalf("%s: %s", audience, got)
@@ -724,8 +724,8 @@ func TestClosingTellsItsAudience(t *testing.T) {
 			}
 			return false
 		}
-		if !slices.Contains(f.Project.MemberIDs, f.Agent.ID) {
-			t.Fatal("the agent is no member of the project, so the test asks nothing about agents")
+		if !slices.Contains(f.Area.MemberIDs, f.Agent.ID) {
+			t.Fatal("the agent is no member of the area, so the test asks nothing about agents")
 		}
 		if hearsOfIt(f.Anke.ID) != told || hearsOfIt(f.Bruno.ID) || hearsOfIt(f.Client.ID) || hearsOfIt(f.Stranger.ID) || hearsOfIt(f.Agent.ID) {
 			t.Errorf("%s told %v", audience, people)
@@ -737,7 +737,7 @@ func TestClosingTellsItsAudience(t *testing.T) {
 // gap, may move and record those, names no hidden item as a neighbour, and
 // closes nothing while an item is hidden from them.
 func TestAClientReadsTheirOwnAgenda(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	second := aSecondProposal(f)
 	token := withAClient(s, f, f.OnceEvent)
 	meeting := f.OnceEvent.MeetingOn("")
@@ -776,7 +776,7 @@ func TestAClientReadsTheirOwnAgenda(t *testing.T) {
 // gives also where the occurrence was moved, leaves a cancelled day out, and
 // names none for an event that does not repeat; My calendar does the same.
 func TestAnOccurrenceNamesItsDay(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	start, end := time.Date(2026, 10, 28, 13, 0, 0, 0, time.UTC), time.Date(2026, 10, 28, 14, 0, 0, 0, time.UTC)
 	f.WeeklyEvent.MovedDays = map[string]EventMove{"2026-10-26": {StartsAt: &start, EndsAt: &end}, "2026-10-22": {StartsAt: &start, EndsAt: &end}}
 	f.WeeklyEvent.CancelledDays = []string{"2026-11-02"}
@@ -827,7 +827,7 @@ func TestAnOccurrenceNamesItsDay(t *testing.T) {
 
 // A Minka from before meetings has no address for one and names no day.
 func TestAMinkaWithoutMeetings(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.KnowsNoMeetings = true
 	for _, request := range [][2]string{{"GET", ""}, {"POST", "/agenda"}, {"POST", "/close"}, {"DELETE", "/agenda/" + newID()}, {"POST", "/agenda/" + newID() + "/moves"}, {"PUT", "/agenda/" + newID() + "/outcome"}} {
 		got, answer := answerTo(t, s, f.Token, request[0], meetingOf(f.OnceEvent)+request[1], `{}`)

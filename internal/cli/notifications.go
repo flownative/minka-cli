@@ -28,7 +28,7 @@ func (a *app) newNotificationsCmd() *cobra.Command {
 	)
 }
 
-const notificationNotFoundHint = "There is no such notification, it is somebody else's, it is a reaction or of a kind this Minka does not know, or it is about something you may no longer see: a project you left or that is archived, something in the trash or archived, a draft post of somebody else, or what is not shown to you as a client. A line read long ago may be forgotten as well. The ID is the id of a line of minka notifications wait."
+const notificationNotFoundHint = "There is no such notification, it is somebody else's, it is a reaction or of a kind this Minka does not know, or it is about something you may no longer see: an area you left or that is archived, something in the trash or archived, a draft post of somebody else, or what is not shown to you as a client. A line read long ago may be forgotten as well. The ID is the id of a line of minka notifications wait."
 
 func (a *app) newNotificationsCountCmd() *cobra.Command {
 	return &cobra.Command{
@@ -63,7 +63,7 @@ func (a *app) newNotificationsShowCmd() *cobra.Command {
 		Use:   "show <notificationId>",
 		Short: "Show one line of your bell as its push named it",
 		Long: `Shows one line of the bell of the signed-in account by its ID: the push's
-own sentence (title), the project (body, empty for a private conversation),
+own sentence (title), the area (body, empty for a private conversation),
 the page it leads to (appUrl), whether it is read and the number on the bell.
 The ID is the id of a line of minka notifications wait; its title may say
 less than that line's summary. Showing a line marks nothing read: that is
@@ -91,7 +91,7 @@ minka notifications mark-read.`,
 				text: func(w io.Writer) {
 					fmt.Fprintln(w, oneLine(n.Title))
 					if n.Body != "" {
-						fmt.Fprintf(w, "Project: %s\n", oneLine(n.Body))
+						fmt.Fprintf(w, "Area: %s\n", oneLine(n.Body))
 					}
 					read := "no"
 					if n.Read {

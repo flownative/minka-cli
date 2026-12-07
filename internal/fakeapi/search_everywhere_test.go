@@ -70,10 +70,10 @@ func sortedOf(found ...string) []string {
 
 // Without a scope a search finds every kind the person may read, a comment
 // under any item and a line of a chat or of their own conversation, and
-// never a draft, the trash, a line taken back, another project or a
+// never a draft, the trash, a line taken back, another area or a
 // template.
 func TestASearchFindsEveryKindAcrossMinka(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	z := withZeppelins(s, f)
 
 	_, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"ZEPPELIN"}}), "")
@@ -92,11 +92,11 @@ func TestASearchFindsEveryKindAcrossMinka(t *testing.T) {
 		t.Errorf("a post in the archive: archived %v", got)
 	}
 
-	// The template library and an archived project are searched for nobody.
-	f.Project.Archived = true
+	// The template library and an archived area are searched for nobody.
+	f.Area.Archived = true
 	_, answer = answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"zeppelin"}}), "")
 	if got := hitsByKind(answer); !slices.Equal(got, []string{"conversation:" + z.conversationLine}) {
-		t.Errorf("in an archived project: %v", got)
+		t.Errorf("in an archived area: %v", got)
 	}
 }
 
@@ -104,14 +104,14 @@ func TestASearchFindsEveryKindAcrossMinka(t *testing.T) {
 // line its chat or conversation; a card and a comment under it the short
 // address of the card.
 func TestEachHitNamesWhatItLeadsTo(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	z := withZeppelins(s, f)
 	_, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"zeppelin"}}), "")
 
 	comment := hitWithID(t, answer, z.cardComment)
 	for field, want := range map[string]any{
 		"targetKind": "card", "targetId": f.CardInTriage.ID, "title": f.CardInTriage.Title, "excerpt": "A zeppelin, really?",
-		"shortId": "TEST-7", "shortUrl": s.URL + "/go/card/TEST-7", "project": f.Project.Name, "projectId": f.Project.ID,
+		"shortId": "TEST-7", "shortUrl": s.URL + "/go/card/TEST-7", "area": f.Area.Name, "areaId": f.Area.ID,
 		"toolId": f.Board.ID, "appUrl": s.cardURL(f.Board, f.CardInTriage) + "#comment-" + z.cardComment,
 		"apiUrl": s.URL + "/api/v1/cards/" + f.CardInTriage.ID, "section": nil, "archived": false,
 	} {
@@ -127,7 +127,7 @@ func TestEachHitNamesWhatItLeadsTo(t *testing.T) {
 
 	chat := hitWithID(t, answer, z.chatLine)
 	for field, want := range map[string]any{
-		"targetKind": "chat", "targetId": f.Chat.ID, "title": f.Chat.Name, "projectId": f.Project.ID,
+		"targetKind": "chat", "targetId": f.Chat.ID, "title": f.Chat.Name, "areaId": f.Area.ID,
 		"apiUrl": s.URL + "/api/v1/chats/" + f.Chat.ID + "/messages", "shortId": nil,
 	} {
 		if chat[field] != want {
@@ -141,7 +141,7 @@ func TestEachHitNamesWhatItLeadsTo(t *testing.T) {
 	conversation := hitWithID(t, answer, z.conversationLine)
 	for field, want := range map[string]any{
 		"targetKind": "conversation", "targetId": f.Conversation.ID, "title": f.Anke.Name,
-		"projectId": nil, "toolId": nil, "project": nil, "apiUrl": s.URL + "/api/v1/chats/" + f.Conversation.ID + "/messages",
+		"areaId": nil, "toolId": nil, "area": nil, "apiUrl": s.URL + "/api/v1/chats/" + f.Conversation.ID + "/messages",
 	} {
 		if conversation[field] != want {
 			t.Errorf("conversation %s: %#v, want %#v", field, conversation[field], want)
@@ -171,9 +171,9 @@ func TestEachHitNamesWhatItLeadsTo(t *testing.T) {
 }
 
 // The kinds narrow to their tools, a comment counting toward the tool of its
-// item; a project narrows to itself and leaves the conversations out.
-func TestKindsAndAProjectNarrowASearch(t *testing.T) {
-	s, f := New(t)
+// item; an area narrows to itself and leaves the conversations out.
+func TestKindsAndAnAreaNarrowASearch(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	z := withZeppelins(s, f)
 
 	for _, c := range []struct {
@@ -192,23 +192,23 @@ func TestKindsAndAProjectNarrowASearch(t *testing.T) {
 		}
 	}
 
-	_, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"zeppelin"}, "projectId": {f.Project.ID}, "kinds": {"chat,conversation"}}), "")
+	_, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"zeppelin"}, "areaId": {f.Area.ID}, "kinds": {"chat,conversation"}}), "")
 	if got := hitsByKind(answer); !slices.Equal(got, []string{"chat:" + z.chatLine}) {
-		t.Errorf("within the project: %v", got)
+		t.Errorf("within the area: %v", got)
 	}
 
-	// The stranger finds the line of their own project's chat, and narrowed to
+	// The stranger finds the line of their own area's chat, and narrowed to
 	// it nothing of Bruno's.
-	_, answer = answerTo(t, s, f.StrangerToken, http.MethodGet, searchPath(url.Values{"q": {"zeppelin"}, "projectId": {f.OtherProject.ID}}), "")
+	_, answer = answerTo(t, s, f.StrangerToken, http.MethodGet, searchPath(url.Values{"q": {"zeppelin"}, "areaId": {f.OtherArea.ID}}), "")
 	if got := hitsByKind(answer); !slices.Equal(got, sortedOf("card:"+f.OtherCard.ID, "chat:"+z.otherChatLine)) {
 		t.Errorf("the stranger finds %v", got)
 	}
 }
 
 // Beside a tool or a folder only documents and uploads are found: kinds
-// without files and a project the tool does not stand in leave nothing.
+// without files and an area the tool does not stand in leave nothing.
 func TestAScopeWithinFilesKeepsToItsEntries(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withZeppelins(s, f)
 	f.Document.Title = "Zeppelin document"
 
@@ -219,7 +219,7 @@ func TestAScopeWithinFilesKeepsToItsEntries(t *testing.T) {
 	}{
 		{"the tool", url.Values{"toolId": {f.Files.ID}}, []string{"document:" + f.Document.ID}},
 		{"with files among the kinds", url.Values{"toolId": {f.Files.ID}, "kinds": {"chat,files"}}, []string{"document:" + f.Document.ID}},
-		{"with its own project", url.Values{"toolId": {f.Files.ID}, "projectId": {f.Project.ID}}, []string{"document:" + f.Document.ID}},
+		{"with its own area", url.Values{"toolId": {f.Files.ID}, "areaId": {f.Area.ID}}, []string{"document:" + f.Document.ID}},
 		{"kinds without files", url.Values{"toolId": {f.Files.ID}, "kinds": {"board,chat"}}, []string{}},
 	} {
 		values := c.values
@@ -230,19 +230,19 @@ func TestAScopeWithinFilesKeepsToItsEntries(t *testing.T) {
 		}
 	}
 
-	// Another project of Bruno's, which the tool does not stand in.
-	other := &Project{ID: newID(), Name: "Bruno's other", MemberIDs: []string{f.Bruno.ID}}
-	s.Projects = append(s.Projects, other)
-	_, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"zeppelin"}, "toolId": {f.Files.ID}, "projectId": {other.ID}}), "")
+	// Another area of Bruno's, which the tool does not stand in.
+	other := &Area{ID: newID(), Name: "Bruno's other", MemberIDs: []string{f.Bruno.ID}}
+	s.Areas = append(s.Areas, other)
+	_, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"zeppelin"}, "toolId": {f.Files.ID}, "areaId": {other.ID}}), "")
 	if got := hitsByKind(answer); len(got) != 0 {
-		t.Errorf("a tool of another project finds %v", got)
+		t.Errorf("a tool of another area finds %v", got)
 	}
 }
 
 // A client finds no list hidden from the clients, no post they are not shown
 // and nothing of a tool they are not let into.
 func TestAClientFindsWhatTheClientsAreShown(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withZeppelins(s, f)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	f.TodoList.HiddenFromClients = true
@@ -260,7 +260,7 @@ func TestAClientFindsWhatTheClientsAreShown(t *testing.T) {
 // The deepest page Minka serves starts at 500 and names no next page,
 // whatever stands behind it; the older rule named one it then refused.
 func TestASearchNamesNoPageBeyondTheDeepestOffset(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	for i := range 560 {
 		f.Files.Documents = append(f.Files.Documents, &Document{ID: newID(), Title: fmt.Sprintf("Lamp %03d", i), UpdatedAt: time.Unix(int64(i), 0)})
 	}
@@ -283,10 +283,10 @@ func TestASearchNamesNoPageBeyondTheDeepestOffset(t *testing.T) {
 }
 
 // An older Minka asks for a tool or a folder before anything else, passes
-// over kinds and a project, takes any offset of six digits, and its hits
+// over kinds and an area, takes any offset of six digits, and its hits
 // name no target.
 func TestAnOlderMinkaSearchesOnlyWithinFiles(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.SearchesOnlyWithinFiles = true
 	for i := range 30 {
 		f.Files.Documents = append(f.Files.Documents, &Document{ID: newID(), Title: fmt.Sprintf("Lamp %02d", i)})
@@ -299,7 +299,7 @@ func TestAnOlderMinkaSearchesOnlyWithinFiles(t *testing.T) {
 	}{
 		{"no scope, before the kinds and the term", url.Values{"kinds": {"nonsense"}}, "422 searchScopeMissing"},
 		{"kinds it does not know", url.Values{"toolId": {f.Files.ID}, "kinds": {"nonsense"}, "q": {"lamp"}}, "200"},
-		{"a project that is none", url.Values{"toolId": {f.Files.ID}, "projectId": {"nope"}, "q": {"lamp"}}, "200"},
+		{"an area that is none", url.Values{"toolId": {f.Files.ID}, "areaId": {"nope"}, "q": {"lamp"}}, "200"},
 		{"an offset beyond 500", url.Values{"toolId": {f.Files.ID}, "offset": {"600"}, "q": {"lamp"}}, "200"},
 	} {
 		if got, _ := answerTo(t, s, f.Token, http.MethodGet, searchPath(c.values), ""); got != c.want {
@@ -322,7 +322,7 @@ func TestAnOlderMinkaSearchesOnlyWithinFiles(t *testing.T) {
 // stands in, nor by an archived folder above a document or an upload, which
 // marks the item itself.
 func TestACommentIsMarkedByItsOwnItemsArchive(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	upload := &FilesUpload{ID: newID(), Title: "Old plan", FolderID: f.ArchivedFolder.ID}
 	f.Files.Uploads = append(f.Files.Uploads, upload)
 	for _, c := range []struct {

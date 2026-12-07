@@ -10,7 +10,7 @@ import (
 // The server refuses a body with anything behind its one value, and so does
 // the fake, on every address that reads a body.
 func TestABodyWithSomethingBehindItIsMalformed(t *testing.T) {
-	server, fixture := New(t)
+	server, fixture := newSpeakingArea(t)
 
 	for body, want := range map[string]int{
 		`{}]`:   http.StatusBadRequest,
@@ -38,7 +38,7 @@ func TestABodyWithSomethingBehindItIsMalformed(t *testing.T) {
 // A comment under a card written again with the same text is a write like any
 // other: Minka answers 200 and moves its editedAt to the moment of the request.
 func TestTheSameTextOfACardCommentAgainMovesItsEditedAt(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	comment := f.CardInTriage.Comments[0]
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/comments/" + comment.ID
 
@@ -62,7 +62,7 @@ func TestTheSameTextOfACardCommentAgainMovesItsEditedAt(t *testing.T) {
 // Signing out revokes the token the request carries and no other; the same
 // token is turned away afterwards, the revocation included.
 func TestARevokedTokenIsTurnedAwayAndNoOther(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 
 	if got, _ := answerTo(t, s, f.Token, http.MethodDelete, "/api/v1/me/token", ""); got != "204" {
 		t.Fatalf("revoking: %s, want 204", got)

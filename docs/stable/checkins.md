@@ -1,35 +1,35 @@
 # Check-ins
 
 A Check-ins tool holds **questions**. A question asks chosen members of its
-project on a **schedule**; each of them is reminded for a day and answers it.
-An **answer** belongs to one day, and anybody in the project may write one.
+area on a **schedule**; each of them is reminded for a day and answers it.
+An **answer** belongs to one day, and anybody in the area may write one.
 `checkins tools`, `checkins list` and `checkins show` read the questions;
 `checkins create`, `edit`, `pause` and `resume` write them; `checkins answers
 list`, `show`, `create` and `edit` read and write the answers; `checkins
 reminders` lists what the person of the token was asked and has not answered
 ([C-077](../decisions.md#c-077)). `checkins tool <toolId>` reads one Check-ins
-tool by its ID alone, with the project it stands in, as `todolists tool` reads
+tool by its ID alone, with the area it stands in, as `todolists tool` reads
 a To-dos tool ([C-120](../decisions.md#c-120)).
 
 ## What a read hands over
 
-`GET projects/{projectId}/checkins` lists the tools in use, as `id`, `title`
+`GET areas/{areaId}/checkins` lists the tools in use, as `id`, `title`
 and `appUrl`. A tool no longer in use is not among them and is read and
 written at its own address as before.
 
 `GET checkins/{toolId}/questions` lists the questions out of the trash, the
 oldest first, and `GET questions/{questionId}` answers one, both in the same
-shape: `projectId`, `toolId`, `project` and `tool` as references, `title`,
+shape: `areaId`, `toolId`, `area` and `tool` as references, `title`,
 `schedule` with `rhythm`, `weekdays`, `timeOfDay` and `startsOn`, `paused`,
 `asked` and `appUrl`. Nothing is paged.
 
 **`asked` is not the set of the people asked.** It names only those who are
-still members of the project and may see the question, in the order of their
-names. A person who left the project, and a client asked before the question
+still members of the area and may see the question, in the order of their
+names. A person who left the area, and a client asked before the question
 was hidden from clients, stay asked unseen, and no edit takes them off. A
 client the question is not shown to cannot be named to be asked (see
 [The people](#writing-a-question)). An agent that stepped down
-stays a member of the projects that were archived then, and is listed there.
+stays a member of the areas that were archived then, and is listed there.
 The API cannot show a question to clients: that is set on the web.
 
 ## The schedule
@@ -77,22 +77,22 @@ flag is a usage error here.
 they are, also on a question that shows nobody. `askedIds` is the whole set over
 the people the question shows in `asked`: whoever of them is not named again is
 asked no longer (and stays subscribed), and a person named twice is asked once.
-Whoever `asked` does not show — a member who left the project, a client the
+Whoever `asked` does not show — a member who left the area, a client the
 question is not shown to — stays asked whatever the set names, so the people
 read from `asked` and sent back take nobody off. `[]` is `questionNobodyAsked`,
 and so is a body that leaves the people out on a new question.
 
 `checkins create --ask` takes an ID, `me`, an e-mail address or a name, and
-reads the tool, `GET checkins/{id}`, for its project where a name or an address
+reads the tool, `GET checkins/{id}`, for its area where a name or an address
 is to be looked up among its members, as for the people a new document reaches
 ([C-092](../decisions.md#c-092)). `checkins edit --ask` takes the same and
-reads the question for its project where one of the last three is given. There
+reads the question for its area where one of the last three is given. There
 is no `--no-ask`: a question asks somebody. A person named twice goes out
 twice.
 
 Only a member who may see the question can be asked. A question set up through
-the API is shown to no client, so a client of the project, or an agent working
-for one, named with `--ask` is refused with `personNotAProjectMember`, on a new
+the API is shown to no client, so a client of the area, or an agent working
+for one, named with `--ask` is refused with `personNotAnAreaMember`, on a new
 question and on an edit alike, and nothing is written. Should somebody named
 still be missing from `asked` in the answer, a `notice` names them as named but
 not asked. Where an
@@ -124,7 +124,7 @@ to-dos ([C-079](../decisions.md#c-079)): `--limit` outside 1 to 100 is a usage
 error, `api.Client.CheckinAnswers` refuses it again, the size always goes out,
 and a full page names the next one in the `notice`, `--before` the last answer,
 with `--person` and `--on` kept. `--before` has to be an ID. `--person` takes
-what `edit --ask` takes and reads the question for its project where it is no
+what `edit --ask` takes and reads the question for its area where it is no
 ID.
 
 `GET answers/{answerId}` answers one with `question`, `groupOn`, `body`,
@@ -132,7 +132,7 @@ ID.
 question is in the trash is at no address.
 
 `POST questions/{questionId}/answers` answers from `body` and `askedFor` with
-201 and `Location`. Anybody in the project may answer, as often as they like,
+201 and `Location`. Anybody in the area may answer, as often as they like,
 the same day too, a paused question as well. **`askedFor`** names the day of a
 reminder, and the answer belongs to it; a day the question was not put to the
 writer for is `answerDayNotAsked`, never quietly replaced. Without it the answer
@@ -149,19 +149,19 @@ nothing. `checkins answers edit` reads the answer first, so that a text with
 files or mentions is not replaced by one without unless `--drop-attachments` is
 given. Where it carries them and somebody else wrote it, the command says so
 with exit 2 before that guard and writes nothing, as Minka would answer: Minka
-asks who wrote the answer before the text and before the archived project. In
-an archived project one's own answer goes out and `projectArchived` is the
+asks who wrote the answer before the text and before the archived area. In
+an archived area one's own answer goes out and `areaArchived` is the
 answer, not the guard ([C-082](../decisions.md#c-082)).
 
 ## Reminders
 
 `GET me/checkin-reminders` lists the open reminders of the person of the token
-across all projects: `question`, `project`, `tool`, `askedFor`, `askedAt` and
+across all areas: `question`, `area`, `tool`, `askedFor`, `askedAt` and
 `appUrl`, the one asked last first. Per question only the latest day it asked
 for counts, and it is open while no answer of theirs belongs to that day or a
 later one: a day skipped and the next one answered leaves nothing open. A
 paused question, one in the trash, one of a tool in the trash, one that no
-longer asks the person and one of an archived project are not among them.
+longer asks the person and one of an archived area are not among them.
 
 Minka hands out **at most 100 and nothing beyond**, and takes no parameter. A
 list of 100 therefore says in the `notice` that there may be more: those left
@@ -170,9 +170,9 @@ into view ([C-079](../decisions.md#c-079)).
 
 ## Archived and trashed
 
-A question, an answer, a tool or a project in the trash is at no address: 404.
-An archived project is read like any other, and every write into it is
-`projectArchived` for a member — pausing a paused question and resuming a
+A question, an answer, a tool or an area in the trash is at no address: 404.
+An archived area is read like any other, and every write into it is
+`areaArchived` for a member — pausing a paused question and resuming a
 running one as well, and the same body of an answer again.
 
 ## The order of the refusals
@@ -182,22 +182,22 @@ passed:
 
 - **A new question:** the tool (404), then a field of the wrong type (400,
   unreachable from here), an identifier of a person that is none
-  (`personNotAProjectMember`), the wording, then the schedule — no weekday
+  (`personNotAnAreaMember`), the wording, then the schedule — no weekday
   (`questionWeekdaysMissing`), the time (`questionTimeInvalid`), the rhythm
   and the weekdays (`questionScheduleInvalid`) — then nobody asked, then
-  `projectArchived`, then a person who is no member.
+  `areaArchived`, then a person who is no member.
 - **An edit:** the question (404), then the fields, `nothingToChange`, the
   wording, the schedule held against the question's own, then nobody asked,
-  `projectArchived` and a person who is no member.
-- **Pause and resume:** the question (404), then `projectArchived`.
+  `areaArchived` and a person who is no member.
+- **Pause and resume:** the question (404), then `areaArchived`.
 - **A page of answers:** the question (404), then `on`
   (`answerDayNotADate`), `limit` (`answersLimitNotANumber`, unreachable from
   here), a `personId` that is no identifier (404), then `before`.
 - **An answer:** the question (404), then `askedFor` that is no day
   (`answerDayNotADate`), then the body (`answerTooLong`, `answerNotReadable`,
-  `answerMissing`), then `answerDayNotAsked`, then `projectArchived`.
+  `answerMissing`), then `answerDayNotAsked`, then `areaArchived`.
 - **An edit of an answer:** the answer (404, and 404 for somebody else's),
-  then `nothingToChange` (unreachable), the body, then `projectArchived`.
+  then `nothingToChange` (unreachable), the body, then `areaArchived`.
 
 Where the CLI reads before it writes, a tool, a question or an answer that is
 not there is exit 2 as well, and no write is sent. It reads the tool for
@@ -205,7 +205,7 @@ not there is exit 2 as well, and no write is sent. It reads the tool for
 for `checkins edit` where `--ask` names a person by name, address or `me`, and
 for `checkins answers list` where `--person` does; it reads the answer for
 every `checkins answers edit`. So `checkins create --title " " --ask <name>` is
-exit 2 for an unknown tool and exit 1 for a name nobody in the project has,
+exit 2 for an unknown tool and exit 1 for a name nobody in the area has,
 both before `questionTitleMissing`.
 
 | Answer | Command | Exit |
@@ -214,12 +214,12 @@ both before `questionTitleMissing`.
 | 422 `questionTitleMissing`, `questionTitleTooLong`, `questionTitleHasControlCharacters` | `checkins create`, `checkins edit` | 9 |
 | 422 `questionWeekdaysMissing`, `questionTimeInvalid`, `questionScheduleInvalid` | `checkins create`, `checkins edit` | 9 |
 | 422 `questionNobodyAsked` | `checkins create` without `--ask`; unreachable on `checkins edit`, which sends no empty set | 9 |
-| 422 `personNotAProjectMember` | `checkins create`, `checkins edit` naming somebody outside the project, or a client of it or an agent of one where the question is not shown to clients | 9 |
+| 422 `personNotAnAreaMember` | `checkins create`, `checkins edit` naming somebody outside the area, or a client of it or an agent of one where the question is not shown to clients | 9 |
 | 422 `answerDayNotADate` | `checkins answers create --asked-for`, `checkins answers list --on` | 9 |
-| 422 `answerDayNotAsked` | `checkins answers create --asked-for`, before `projectArchived` | 9 |
+| 422 `answerDayNotAsked` | `checkins answers create --asked-for`, before `areaArchived` | 9 |
 | 422 `answerMissing`, `answerTooLong`, `answerNotReadable` | `checkins answers create`, `checkins answers edit` | 9 |
 | 422 `answersBeforeUnknown` | `checkins answers list --before` | 9 |
-| 422 `projectArchived` | every write, after the body and the question | 9 |
+| 422 `areaArchived` | every write, after the body and the question | 9 |
 | 422 `nothingToChange`, `answersLimitNotANumber` | unreachable: the CLI sends no empty edit and no page outside 1 to 100 | — |
 
 ## What does not exist here

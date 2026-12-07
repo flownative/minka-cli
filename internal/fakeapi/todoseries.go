@@ -65,7 +65,7 @@ func (s *Server) todoSeriesOfList(w http.ResponseWriter, r *http.Request, person
 // repeatTodo makes a to-do of the list the first occurrence of a new series,
 // starting on its due day. The list is looked for first, then the body is
 // read in full, the type of every field before any value; what the to-do and
-// its days allow is asked after, and the archived project and list only once
+// its days allow is asked after, and the archived area and list only once
 // the write refused.
 func (s *Server) repeatTodo(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, list := s.visibleTodoList(r.PathValue("listId"), person)
@@ -151,7 +151,7 @@ func (s *Server) todoSeries(w http.ResponseWriter, r *http.Request, person *Pers
 // as it stands; without it the last write wins. A body that changes nothing
 // writes nothing and meets no conflict. The series is looked for first, then
 // the body is checked in full, the type of every field before any value and
-// the notes right after the title, and the archived project and list, the
+// the notes right after the title, and the archived area and list, the
 // guard and the people only once the write refused, in that order. The notes
 // are kept as the notes of a to-do are, and their files hang on the series.
 func (s *Server) updateTodoSeries(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -270,7 +270,7 @@ func (s *Server) updateTodoSeries(w http.ResponseWriter, r *http.Request, person
 }
 
 // stopTodoSeries ends a series; what it made stays. Why a stop wrote nothing
-// is asked only after it refused: the project, the list, then the series
+// is asked only after it refused: the area, the list, then the series
 // being stopped already.
 func (s *Server) stopTodoSeries(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, list, series := s.visibleTodoSeries(r.PathValue("seriesId"), person)
@@ -393,10 +393,10 @@ func (s *Server) peopleChange(tool *TodosTool, list *TodoList, named, stored []s
 	return named != nil && !slices.Equal(withoutRepeats(named), s.seeingTheList(tool, list, stored))
 }
 
-// seesTheList says whether somebody is a member of the project who is shown
+// seesTheList says whether somebody is a member of the area who is shown
 // the list: a client is not shown one hidden from the clients.
 func (s *Server) seesTheList(tool *TodosTool, list *TodoList, personID string) bool {
-	return slices.Contains(s.projectWithID(tool.ProjectID).MemberIDs, personID) && !(list.HiddenFromClients && s.isAClient(personID))
+	return slices.Contains(s.areaWithID(tool.AreaID).MemberIDs, personID) && !(list.HiddenFromClients && s.isAClient(personID))
 }
 
 // seeingTheList are the people of a series who still see its list, in their
@@ -443,10 +443,10 @@ func (s *Server) todoSeriesResource(tool *TodosTool, list *TodoList, series *Tod
 		group, groupID = map[string]any{"id": g.ID, "title": g.Title}, g.ID
 	}
 	return map[string]any{
-		"id": series.ID, "projectId": tool.ProjectID, "toolId": tool.ID, "listId": list.ID, "groupId": nullable(groupID),
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": series.ID, "areaId": tool.AreaID, "toolId": tool.ID, "listId": list.ID, "groupId": nullable(groupID),
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"list": map[string]any{"id": list.ID, "title": list.Title}, "group": group,
-		"title": series.Title, "notes": series.Notes, "notesSource": s.sourceOf(tool.ProjectID, series.Notes), "attachments": s.attachmentsIn(tool.ProjectID, series.Notes),
+		"title": series.Title, "notes": series.Notes, "notesSource": s.sourceOf(tool.AreaID, series.Notes), "attachments": s.attachmentsIn(tool.AreaID, series.Notes),
 		"schedule": scheduleResource(schedule), "leadDays": series.LeadDays,
 		"state": state, "endedAt": timestampOrNil(series.EndedAt),
 		"nextOccursOn": nextOccursOn, "nextShowsOn": nextShowsOn, "canShowNow": canShowNow,
@@ -829,5 +829,5 @@ func scheduleInvalid(w http.ResponseWriter, refusals scheduleRefusals) {
 }
 
 func seriesPersonNotAMember(w http.ResponseWriter) {
-	unprocessable(w, "personNotAProjectMember", "Only a member of the project who sees the list can be named on a series.")
+	unprocessable(w, "personNotAnAreaMember", "Only a member of the area who sees the list can be named on a series.")
 }

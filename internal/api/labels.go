@@ -7,25 +7,25 @@ import (
 	"net/url"
 )
 
-// Label is a label of a project, or of one of its boards or Files tools. The
+// Label is a label of an area, or of one of its boards or Files tools. The
 // same shape stands in a list of a place, in the answer of a write and on an
 // item.
 type Label struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`  // tidied, such as "Priority::High"
-	Scope     *string `json:"scope"` // the part before "::", nil for a plain label
-	Value     string  `json:"value"` // the part after "::", the whole name for a plain label
-	Color     string  `json:"color"`
-	Icon      *string `json:"icon"` // a Lucide icon name, nil for none
-	ProjectID string  `json:"projectId"`
-	ToolID    *string `json:"toolId"`   // the board or Files tool, nil for a label of the project
-	Position  int     `json:"position"` // counted from 1 within its own place
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`  // tidied, such as "Priority::High"
+	Scope    *string `json:"scope"` // the part before "::", nil for a plain label
+	Value    string  `json:"value"` // the part after "::", the whole name for a plain label
+	Color    string  `json:"color"`
+	Icon     *string `json:"icon"` // a Lucide icon name, nil for none
+	AreaID   string  `json:"areaId"`
+	ToolID   *string `json:"toolId"`   // the board or Files tool, nil for a label of the area
+	Position int     `json:"position"` // counted from 1 within its own place
 }
 
-// LabelPlace is where labels are kept: a project, a board or a Files tool,
+// LabelPlace is where labels are kept: an area, a board or a Files tool,
 // as one segment of a path such as "boards/<id>".
 type LabelPlace struct {
-	Kind string // "projects", "boards" or "files-tools"
+	Kind string // "areas", "boards" or "files-tools"
 	ID   string
 }
 
@@ -81,7 +81,7 @@ type MoveLabelInput struct {
 }
 
 // Labels lists what the items of a place can take: a tool's own labels, then
-// the project's.
+// the area's.
 func (c *Client) Labels(ctx context.Context, place LabelPlace) (Result[[]Label], error) {
 	return request[[]Label](ctx, c, http.MethodGet, place.path(), nil)
 }

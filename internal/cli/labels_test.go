@@ -10,14 +10,14 @@ import (
 	"github.com/flownative/minka-cli/internal/fakeapi"
 )
 
-// withLabels gives the project a plain label, Plain, the board two labels of
+// withLabels gives the area a plain label, Plain, the board two labels of
 // the scope Stage, Ready and then Late, and the Docs & Files tool one, Draft.
 func withLabels(e *testEnv) {
 	f := e.fixture
-	e.server.AddLabel(f.Project.ID, "", "Plain", "gray")
-	e.server.AddLabel(f.Project.ID, f.Board.ID, "Stage::Ready", "red")
-	e.server.AddLabel(f.Project.ID, f.Board.ID, "Stage::Late", "blue")
-	e.server.AddLabel(f.Project.ID, f.Files.ID, "Draft", "orange")
+	e.server.AddLabel(f.Area.ID, "", "Plain", "gray")
+	e.server.AddLabel(f.Area.ID, f.Board.ID, "Stage::Ready", "red")
+	e.server.AddLabel(f.Area.ID, f.Board.ID, "Stage::Late", "blue")
+	e.server.AddLabel(f.Area.ID, f.Files.ID, "Draft", "orange")
 }
 
 func labelNamed(e *testEnv, name string) *fakeapi.Label {
@@ -48,7 +48,7 @@ func namesOn(e *testEnv, itemID string) []string {
 	return names
 }
 
-func TestLabelsListShowsAToolsOwnLabelsBeforeTheProjects(t *testing.T) {
+func TestLabelsListShowsAToolsOwnLabelsBeforeTheAreas(t *testing.T) {
 	e := newTestEnv(t)
 	withLabels(e)
 	env := runOK(t, e, "labels", "list", "--board", e.fixture.Board.ID)
@@ -56,7 +56,7 @@ func TestLabelsListShowsAToolsOwnLabelsBeforeTheProjects(t *testing.T) {
 		t.Fatalf("labels %v", got)
 	}
 	r := e.run("", "labels", "list", "--board", e.fixture.Board.ID, "--styled")
-	for _, want := range []string{"NAME", "Stage::Ready", "red", "tool", "Plain", "project"} {
+	for _, want := range []string{"NAME", "Stage::Ready", "red", "tool", "Plain", "area"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("missing %q in:\n%s", want, r.stdout)
 		}
@@ -72,9 +72,9 @@ func TestALabelCommandRefusesWhatIsWrongBeforeWriting(t *testing.T) {
 	f := e.fixture
 	for _, args := range [][]string{
 		{"labels", "list"},
-		{"labels", "list", "--board", f.Board.ID, "--project", f.Project.ID},
+		{"labels", "list", "--board", f.Board.ID, "--area", f.Area.ID},
 		{"labels", "list", "--board", "Board"},
-		{"labels", "edit", "Plain", "--project", f.Project.ID},
+		{"labels", "edit", "Plain", "--area", f.Area.ID},
 		{"labels", "move", "Stage::Late", "--board", f.Board.ID},
 		{"labels", "move", "Stage::Late", "--board", f.Board.ID, "--first", "--after", "Stage::Ready"},
 		{"labels", "move", "Stage::Late", "--board", f.Board.ID, "--after", "stage :: LATE"},
@@ -92,7 +92,7 @@ func TestALabelCommandRefusesWhatIsWrongBeforeWriting(t *testing.T) {
 }
 
 // A name is found the way Minka compares names, case and spacing aside, among
-// the place's own labels; one of the project under a board is pointed there.
+// the place's own labels; one of the area under a board is pointed there.
 func TestALabelIsFoundByItsNameAmongThoseOfItsPlace(t *testing.T) {
 	e := newTestEnv(t)
 	withLabels(e)
@@ -108,7 +108,7 @@ func TestALabelIsFoundByItsNameAmongThoseOfItsPlace(t *testing.T) {
 
 	env, r := e.runJSON("", "labels", "edit", "plain", "--board", f.Board.ID, "--name", "Other")
 	expectCode(t, r, ExitNotFound)
-	if !strings.Contains(env.Hint, "--project "+f.Project.ID) {
+	if !strings.Contains(env.Hint, "--area "+f.Area.ID) {
 		t.Errorf("hint %q", env.Hint)
 	}
 	env, r = e.runJSON("", "labels", "delete", "Nowhere", "--tool", f.Files.ID)
@@ -124,7 +124,7 @@ func TestALabelIsFoundByItsNameAmongThoseOfItsPlace(t *testing.T) {
 func TestALabelIsCreatedRenamedAndDeleted(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	env := runOK(t, e, "labels", "create", "Priority :: High", "--project", f.Project.ID)
+	env := runOK(t, e, "labels", "create", "Priority :: High", "--area", f.Area.ID)
 	created := decode(t, env.Data)
 	if created["name"] != "Priority::High" || created["color"] != "blue" {
 		t.Fatalf("created %v", created)
@@ -144,15 +144,15 @@ func TestALabelIsCreatedRenamedAndDeleted(t *testing.T) {
 		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 	}
 
-	runOK(t, e, "labels", "edit", "Priority::High", "--project", f.Project.ID, "--name", "Priority::Urgent", "--color", "red")
+	runOK(t, e, "labels", "edit", "Priority::High", "--area", f.Area.ID, "--name", "Priority::Urgent", "--color", "red")
 	if label := labelNamed(e, "Priority::Urgent"); label.Color != "red" {
 		t.Fatalf("colour %s", label.Color)
 	}
-	env = runOK(t, e, "labels", "delete", "priority::urgent", "--project", f.Project.ID)
+	env = runOK(t, e, "labels", "delete", "priority::urgent", "--area", f.Area.ID)
 	if decode(t, env.Data)["deleted"] != true || len(e.server.Labels) != 0 {
 		t.Fatalf("data %s, labels %v", env.Data, e.server.Labels)
 	}
-	_, r = e.runJSON("", "labels", "delete", created["id"].(string), "--project", f.Project.ID)
+	_, r = e.runJSON("", "labels", "delete", created["id"].(string), "--area", f.Area.ID)
 	expectCode(t, r, ExitNotFound)
 }
 
@@ -162,7 +162,7 @@ func TestALabelMovesByOneNeighbourAtMost(t *testing.T) {
 	e := newTestEnv(t)
 	withLabels(e)
 	f := e.fixture
-	third := e.server.AddLabel(f.Project.ID, f.Board.ID, "Third", "lime")
+	third := e.server.AddLabel(f.Area.ID, f.Board.ID, "Third", "lime")
 	order := func() []string {
 		return labelNamesOf(t, runOK(t, e, "labels", "list", "--board", f.Board.ID).Data)
 	}
@@ -374,7 +374,7 @@ func TestLabelsTakenOffAreReportedAppliedWhenTheReadBackFails(t *testing.T) {
 func TestANameIsEncodedInTheQueryOfAnUnlabel(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	label := e.server.AddLabel(f.Project.ID, "", "Team::C++ Core", "teal")
+	label := e.server.AddLabel(f.Area.ID, "", "Team::C++ Core", "teal")
 	e.server.PutLabelOn(f.FilesUpload.ID, label)
 
 	runOK(t, e, "docs", "uploads", "unlabel", f.FilesUpload.ID, "team :: c++ core")
@@ -387,14 +387,14 @@ func TestANameIsEncodedInTheQueryOfAnUnlabel(t *testing.T) {
 	}
 }
 
-// A neighbour of a move that is a label of the project under a board is no
+// A neighbour of a move that is a label of the area under a board is no
 // label of that place, and the error says so instead of pointing elsewhere.
 func TestANeighbourOfAnotherPlaceIsNamedAsSuch(t *testing.T) {
 	e := newTestEnv(t)
 	withLabels(e)
 	env, r := e.runJSON("", "labels", "move", "Stage::Late", "--board", e.fixture.Board.ID, "--after", "Plain")
 	expectCode(t, r, ExitNotFound)
-	if strings.Contains(env.Hint, "--project") || !strings.Contains(env.Hint, "own place") || !strings.Contains(env.Error, "--after") {
+	if strings.Contains(env.Hint, "--area") || !strings.Contains(env.Hint, "own place") || !strings.Contains(env.Error, "--after") {
 		t.Fatalf("error %q, hint %q", env.Error, env.Hint)
 	}
 	if len(e.server.WritingRequests()) != 0 {
@@ -414,7 +414,7 @@ func labelReads(e *testEnv) int {
 }
 
 // A new card takes labels by ID and by name, a name found among the board's
-// and the project's labels the way Minka compares names; each goes once, and
+// and the area's labels the way Minka compares names; each goes once, and
 // only IDs are sent.
 func TestANewCardTakesLabelsByIDAndByName(t *testing.T) {
 	e := newTestEnv(t)
@@ -479,7 +479,7 @@ func TestANewCardsLabelsAreRefusedBeforeAnyWrite(t *testing.T) {
 	if !strings.Contains(env.Error, "Draft") || !strings.Contains(env.Hint, "labels list --board "+f.Board.ID) {
 		t.Errorf("error %q, hint %q", env.Error, env.Hint)
 	}
-	e.server.AddLabel(f.Project.ID, "", "PLAIN", "gray")
+	e.server.AddLabel(f.Area.ID, "", "PLAIN", "gray")
 	_, r = create("plain")
 	expectCode(t, r, ExitAmbiguous)
 	if len(e.server.WritingRequests()) != 0 {
@@ -508,7 +508,7 @@ func TestAScopeIsRenamedAtItsPlace(t *testing.T) {
 	e := newTestEnv(t)
 	withLabels(e)
 	f := e.fixture
-	phase := e.server.AddLabel(f.Project.ID, f.Board.ID, "Phase::Early", "lime")
+	phase := e.server.AddLabel(f.Area.ID, f.Board.ID, "Phase::Early", "lime")
 	e.server.PutLabelOn(f.CardInDoing.ID, labelNamed(e, "Stage::Ready"))
 	e.server.PutLabelOn(f.CardInDoing.ID, phase)
 
@@ -539,7 +539,7 @@ func TestARefusedScopeRenameSaysWhy(t *testing.T) {
 	e := newTestEnv(t)
 	withLabels(e)
 	f := e.fixture
-	e.server.AddLabel(f.Project.ID, f.Files.ID, "Phase::Late", "gray")
+	e.server.AddLabel(f.Area.ID, f.Files.ID, "Phase::Late", "gray")
 	for _, c := range []struct {
 		args          []string
 		exit          int
@@ -572,30 +572,30 @@ func TestARefusedScopeRenameSaysWhy(t *testing.T) {
 func TestALabelCarriesAnIcon(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	env := runOK(t, e, "labels", "create", "Done", "--project", f.Project.ID, "--icon", "check-circle")
+	env := runOK(t, e, "labels", "create", "Done", "--area", f.Area.ID, "--icon", "check-circle")
 	if body := e.lastWriteBody(); len(body) != 2 || body["icon"] != "check-circle" {
 		t.Fatalf("body %v", body)
 	}
 	if decode(t, env.Data)["icon"] != "check-circle" {
 		t.Fatalf("data %s", env.Data)
 	}
-	runOK(t, e, "labels", "create", "Plain", "--project", f.Project.ID)
+	runOK(t, e, "labels", "create", "Plain", "--area", f.Area.ID)
 	if _, sent := e.lastWriteBody()["icon"]; sent {
 		t.Fatalf("an icon was sent without --icon: %v", e.lastWriteBody())
 	}
 
-	runOK(t, e, "labels", "edit", "Plain", "--project", f.Project.ID, "--icon", "bug")
+	runOK(t, e, "labels", "edit", "Plain", "--area", f.Area.ID, "--icon", "bug")
 	if body := e.lastWriteBody(); len(body) != 1 || body["icon"] != "bug" {
 		t.Fatalf("body %v", body)
 	}
-	r := e.run("", "labels", "list", "--project", f.Project.ID, "--styled")
+	r := e.run("", "labels", "list", "--area", f.Area.ID, "--styled")
 	for _, want := range []string{"ICON", "bug", "check-circle"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("missing %q in:\n%s", want, r.stdout)
 		}
 	}
 
-	env = runOK(t, e, "labels", "edit", "Plain", "--project", f.Project.ID, "--no-icon")
+	env = runOK(t, e, "labels", "edit", "Plain", "--area", f.Area.ID, "--no-icon")
 	body := e.lastWriteBody()
 	if icon, sent := body["icon"]; len(body) != 1 || !sent || icon != nil {
 		t.Fatalf("--no-icon sent %v", body)
@@ -607,12 +607,12 @@ func TestALabelCarriesAnIcon(t *testing.T) {
 		t.Fatal("the icon stayed")
 	}
 
-	env, r2 := e.runJSON("", "labels", "edit", "Plain", "--project", f.Project.ID, "--icon", "no-such-icon")
+	env, r2 := e.runJSON("", "labels", "edit", "Plain", "--area", f.Area.ID, "--icon", "no-such-icon")
 	expectCode(t, r2, ExitValidation)
 	if env.Meta["apiCode"] != "labelIconUnknown" || !strings.Contains(env.Hint, "lucide.dev/icons") {
 		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 	}
-	_, r2 = e.runJSON("", "labels", "create", "Other", "--project", f.Project.ID, "--icon", "")
+	_, r2 = e.runJSON("", "labels", "create", "Other", "--area", f.Area.ID, "--icon", "")
 	expectCode(t, r2, ExitValidation)
 }
 
@@ -620,7 +620,7 @@ func TestALabelCarriesAnIcon(t *testing.T) {
 func TestIconAndNoIconExcludeEachOther(t *testing.T) {
 	e := newTestEnv(t)
 	withLabels(e)
-	_, r := e.runJSON("", "labels", "edit", "Plain", "--project", e.fixture.Project.ID, "--icon", "bug", "--no-icon")
+	_, r := e.runJSON("", "labels", "edit", "Plain", "--area", e.fixture.Area.ID, "--icon", "bug", "--no-icon")
 	expectCode(t, r, ExitUsage)
 	if len(e.server.Requests()) != 0 {
 		t.Fatalf("requests %v", e.server.Requests())

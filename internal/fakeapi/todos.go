@@ -14,19 +14,19 @@ import (
 // sent and again on what would be stored.
 const maxTodoListDescriptionLength = 100000
 
-// TodosTool is a To-dos tool of a project: lists, the newest on top, each with
+// TodosTool is a To-dos tool of an area: lists, the newest on top, each with
 // its groups and its to-dos.
 type TodosTool struct {
-	ID        string
-	ProjectID string
-	Title     string
+	ID     string
+	AreaID string
+	Title  string
 
-	// Archived is a tool whose status is no longer active: the project names
+	// Archived is a tool whose status is no longer active: the area names
 	// it among its tools no more, and at its own address it is read and
 	// written as before.
 	Archived bool
 
-	// Trashed is a tool in the trash of its project: it, its lists and its
+	// Trashed is a tool in the trash of its area: it, its lists and its
 	// to-dos are at no address, and nobody's to-dos come from it.
 	Trashed bool
 
@@ -48,7 +48,7 @@ type TodoList struct {
 	Comments    []*Comment
 	CreatorID   string
 
-	// HiddenFromClients keeps the list from the clients of the project: to
+	// HiddenFromClients keeps the list from the clients of the area: to
 	// them it, its to-dos and its series are at no address.
 	HiddenFromClients bool
 
@@ -125,7 +125,7 @@ type Subtask struct {
 }
 
 func (s *Server) registerTodosRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/projects/{projectId}/todos", s.authenticated(s.todosTools))
+	mux.HandleFunc("GET /api/v1/areas/{areaId}/todos", s.authenticated(s.todosTools))
 	mux.HandleFunc("GET /api/v1/todos-tools/{toolId}", s.authenticated(s.todosTool))
 	mux.HandleFunc("GET /api/v1/todos-tools/{toolId}/lists", s.authenticated(s.todoListsInUse))
 	mux.HandleFunc("POST /api/v1/todos-tools/{toolId}/lists", s.authenticated(s.addTodoList))
@@ -146,25 +146,25 @@ func (s *Server) registerTodosRoutes(mux *http.ServeMux) {
 	s.registerTemplateRoutes(mux)
 }
 
-// todosTools lists the To-dos tools of a project that are in use, in the
-// order of the project page.
+// todosTools lists the To-dos tools of an area that are in use, in the
+// order of the area page.
 func (s *Server) todosTools(w http.ResponseWriter, r *http.Request, person *Person) {
-	project := s.visibleProject(r.PathValue("projectId"), person)
-	if project == nil {
+	area := s.visibleArea(r.PathValue("areaId"), person)
+	if area == nil {
 		notFound(w)
 		return
 	}
 
 	tools := []any{}
 	for _, tool := range s.TodosTools {
-		if tool.ProjectID == project.ID && !tool.Archived && !tool.Trashed {
+		if tool.AreaID == area.ID && !tool.Archived && !tool.Trashed {
 			tools = append(tools, map[string]any{"id": tool.ID, "title": tool.Title, "appUrl": s.todosToolURL(tool)})
 		}
 	}
 	writeJSON(w, http.StatusOK, tools)
 }
 
-// todosTool reads a tool by its identifier alone, with the project it stands
+// todosTool reads a tool by its identifier alone, with the area it stands
 // in. A tool no longer in use is read as well.
 func (s *Server) todosTool(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool := s.visibleTodosTool(r.PathValue("toolId"), person)
@@ -172,7 +172,7 @@ func (s *Server) todosTool(w http.ResponseWriter, r *http.Request, person *Perso
 		notFound(w)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.ProjectID, tool.Title, s.todosToolURL(tool)))
+	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.AreaID, tool.Title, s.todosToolURL(tool)))
 }
 
 // todoListsInUse lists the lists on the page of a tool, in their order and
@@ -254,7 +254,7 @@ func (s *Server) addTodoList(w http.ResponseWriter, r *http.Request, person *Per
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 
@@ -319,7 +319,7 @@ func (s *Server) updateTodoList(w http.ResponseWriter, r *http.Request, person *
 
 // archiveTodoList takes a list into the archive of its tool. Why an archived
 // list is not taken again is asked only after the write refused, so an
-// archived project answers first.
+// archived area answers first.
 func (s *Server) archiveTodoList(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, list := s.visibleTodoList(r.PathValue("listId"), person)
 	if list == nil {
@@ -342,7 +342,7 @@ func (s *Server) unarchiveTodoList(w http.ResponseWriter, r *http.Request, perso
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if !list.Archived {
@@ -362,7 +362,7 @@ func (s *Server) removeTodoList(w http.ResponseWriter, r *http.Request, person *
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	list.Trashed = true
@@ -429,7 +429,7 @@ func (s *Server) editTodoGroup(w http.ResponseWriter, r *http.Request, person *P
 	if !ok {
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	if title != nil {
@@ -471,13 +471,13 @@ func (s *Server) moveTodoGroup(w http.ResponseWriter, r *http.Request, person *P
 	}
 	for _, neighbour := range []*string{previous, next} {
 		if neighbour != nil && (*neighbour == group.ID || groupOf(list, *neighbour) == nil) {
-			if !s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+			if !s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 				todoPlaceUnknown(w)
 			}
 			return
 		}
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 
@@ -500,7 +500,7 @@ func (s *Server) removeTodoGroup(w http.ResponseWriter, r *http.Request, person 
 		notFound(w)
 		return
 	}
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
 	group.Trashed = true
@@ -508,9 +508,9 @@ func (s *Server) removeTodoGroup(w http.ResponseWriter, r *http.Request, person 
 }
 
 // refusedAsNothingWritten says why a write on a list wrote nothing: the
-// project is archived, or the list lies in the archive of its tool.
+// area is archived, or the list lies in the archive of its tool.
 func (s *Server) refusedAsNothingWritten(w http.ResponseWriter, tool *TodosTool, list *TodoList) bool {
-	if s.refusedAsArchived(w, s.projectWithID(tool.ProjectID)) {
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return true
 	}
 	if list.Archived {
@@ -599,14 +599,14 @@ func (s *Server) momentAfterEveryArchiving(tool *TodosTool) time.Time {
 	return moment
 }
 
-// visibleTodosTool finds a tool that is not in the trash, in a project the
+// visibleTodosTool finds a tool that is not in the trash, in an area the
 // person is a member of. A tool that is no longer in use is found as well.
 func (s *Server) visibleTodosTool(toolID string, person *Person) *TodosTool {
 	if !uuidPattern.MatchString(toolID) {
 		return nil
 	}
 	for _, tool := range s.readableTodosTools() {
-		if tool.ID == toolID && s.visibleProject(tool.ProjectID, person) != nil {
+		if tool.ID == toolID && s.visibleArea(tool.AreaID, person) != nil {
 			return tool
 		}
 	}
@@ -624,7 +624,7 @@ func (s *Server) visibleTodoList(listID string, person *Person) (*TodosTool, *To
 			if list.ID != listID || list.Trashed {
 				continue
 			}
-			if s.visibleProject(tool.ProjectID, person) == nil || !s.showsTheList(list, person) {
+			if s.visibleArea(tool.AreaID, person) == nil || !s.showsTheList(list, person) {
 				return nil, nil
 			}
 			return tool, list
@@ -645,7 +645,7 @@ func (s *Server) visibleTodoGroup(groupID string, person *Person) (*TodosTool, *
 			if group == nil || list.Trashed || list.Archived {
 				continue
 			}
-			if s.visibleProject(tool.ProjectID, person) == nil || !s.showsTheList(list, person) {
+			if s.visibleArea(tool.AreaID, person) == nil || !s.showsTheList(list, person) {
 				return nil, nil, nil
 			}
 			return tool, list, group
@@ -709,7 +709,7 @@ func (s *Server) openTodoLines(tool *TodosTool, list *TodoList, groupID string) 
 func (s *Server) todoListItemResource(tool *TodosTool, list *TodoList) map[string]any {
 	open, done := openAndDone(list)
 	return map[string]any{
-		"id": list.ID, "projectId": tool.ProjectID, "title": list.Title, "description": list.Description, "archived": list.Archived,
+		"id": list.ID, "areaId": tool.AreaID, "title": list.Title, "description": list.Description, "archived": list.Archived,
 		"openCount": open, "completedCount": done, "appUrl": s.todoListURL(tool, list),
 	}
 }
@@ -724,13 +724,13 @@ func (s *Server) todoListResource(tool *TodosTool, list *TodoList) map[string]an
 	}
 	comments := []any{}
 	for _, comment := range list.Comments {
-		comments = append(comments, s.commentResource(tool.ProjectID, s.todoListURL(tool, list), comment))
+		comments = append(comments, s.commentResource(tool.AreaID, s.todoListURL(tool, list), comment))
 	}
 	return map[string]any{
-		"id": list.ID, "projectId": tool.ProjectID, "toolId": tool.ID,
-		"project": s.projectReference(tool.ProjectID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
+		"id": list.ID, "areaId": tool.AreaID, "toolId": tool.ID,
+		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
 		"title": list.Title, "description": list.Description, "descriptionSource": list.Description,
-		"attachments": s.attachmentsIn(tool.ProjectID, list.Description),
+		"attachments": s.attachmentsIn(tool.AreaID, list.Description),
 		"archived":    list.Archived, "openCount": open, "completedCount": done,
 		"todos": s.openTodoLines(tool, list, ""), "groups": groups,
 		"commentCount": len(list.Comments), "comments": comments,
@@ -766,7 +766,7 @@ func (s *Server) todoLineResource(tool *TodosTool, todo *Todo) map[string]any {
 }
 
 func (s *Server) todosToolURL(tool *TodosTool) string {
-	return s.URL + "/projects/" + tool.ProjectID + "/todos/" + tool.ID
+	return s.URL + "/areas/" + tool.AreaID + "/todos/" + tool.ID
 }
 
 func (s *Server) todoListURL(tool *TodosTool, list *TodoList) string {

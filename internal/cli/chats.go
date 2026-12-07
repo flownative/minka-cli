@@ -16,7 +16,7 @@ import (
 const messageAuthorHint = "It does not exist, or somebody else wrote it: only the author can change or remove a message."
 
 func (a *app) newChatsCmd() *cobra.Command {
-	return group("chats", "List the chats of a project, show one and mark them read",
+	return group("chats", "List the chats of an area, show one and mark them read",
 		a.newChatsListCmd(),
 		a.newChatsShowCmd(),
 		a.newChatsMarkReadCmd(),
@@ -26,11 +26,11 @@ func (a *app) newChatsCmd() *cobra.Command {
 func (a *app) newChatsShowCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <chatId>",
-		Short: "Show a chat of a project with the project it stands in",
-		Long: `Shows a chat of a project by its ID alone: its name, the project it stands in
+		Short: "Show a chat of an area with the area it stands in",
+		Long: `Shows a chat of an area by its ID alone: its name, the area it stands in
 and its address on the web. Its messages are read with "messages list".
 
-A private conversation stands in no project and exits 2 here, although its ID
+A private conversation stands in no area and exits 2 here, although its ID
 reads and writes messages like the ID of a chat.`,
 		Args: requireArgs("chatId"),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -42,20 +42,20 @@ reads and writes messages like the ID of a chat.`,
 			if err != nil {
 				e := s.fail(err)
 				if e.Code == CodeNotFound {
-					e.Hint = "There is no such chat, it is in the trash, it belongs to a project you are not a member of, you are a client of the project and it is not shown to you, or it is a private conversation, which stands in no project: those are listed with minka conversations list."
+					e.Hint = "There is no such chat, it is in the trash, it belongs to an area you are not a member of, you are a client of the area and it is not shown to you, or it is a private conversation, which stands in no area: those are listed with minka conversations list."
 				}
 				return e
 			}
 
 			return a.ok(success{
 				data:    chat.Raw,
-				summary: fmt.Sprintf("Chat %s in %s", chat.Value.Name, chat.Value.Project.Name),
+				summary: fmt.Sprintf("Chat %s in %s", chat.Value.Name, chat.Value.Area.Name),
 				breadcrumbs: []Breadcrumb{
 					{Action: "messages", Cmd: "minka messages list " + chat.Value.ID, Description: "Read the latest messages of the chat"},
-					{Action: "chats", Cmd: "minka chats list " + chat.Value.ProjectID, Description: "List the chats of the project"},
+					{Action: "chats", Cmd: "minka chats list " + chat.Value.AreaID, Description: "List the chats of the area"},
 				},
 				text: func(w io.Writer) {
-					fmt.Fprintf(w, "%s\nProject: %s\nID:      %s\nURL:     %s\n", chat.Value.Name, chat.Value.Project.Name, chat.Value.ID, chat.Value.AppURL)
+					fmt.Fprintf(w, "%s\nArea:    %s\nID:      %s\nURL:     %s\n", chat.Value.Name, chat.Value.Area.Name, chat.Value.ID, chat.Value.AppURL)
 				},
 			})
 		},
@@ -64,12 +64,12 @@ reads and writes messages like the ID of a chat.`,
 
 func (a *app) newChatsListCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "list <projectId>",
-		Short: "List the chats of a project with what is unread in them",
-		Long: `Lists the chats of a project. unreadCount is what the person of the token has
+		Use:   "list <areaId>",
+		Short: "List the chats of an area with what is unread in them",
+		Long: `Lists the chats of an area. unreadCount is what the person of the token has
 not read. Their own messages never count, and neither do removed ones or lines
 an import brought.`,
-		Args: requireArgs("projectId"),
+		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
 			if err != nil {
@@ -440,7 +440,7 @@ back with --format html to keep them.`,
 // keepsTheAttachmentsOfAMessage holds a new text against the message it
 // replaces. No request reads a single message, so the transcript is read back
 // page by page until it turns up. Where the chat or the message is not there,
-// the message is somebody else's or stands in a chat of an archived project,
+// the message is somebody else's or stands in a chat of an archived area,
 // Minka refuses the edit whatever is sent, and its answer comes instead of the
 // guard's. Any other failure to read stops the edit: the guard cannot tell
 // what it would drop.
@@ -473,15 +473,15 @@ func (a *app) keepsTheAttachmentsOfAMessage(s *session, chatID, messageID, body 
 	if current.Author.ID != me {
 		return nil, nil
 	}
-	archived, err := s.client.Projects(a.ctx, true)
+	archived, err := s.client.Areas(a.ctx, true)
 	if err != nil {
 		return nil, s.fail(err)
 	}
-	for _, project := range archived.Value {
-		if project.Status != "archived" {
+	for _, area := range archived.Value {
+		if area.Status != "archived" {
 			continue
 		}
-		chats, err := s.client.Chats(a.ctx, project.ID)
+		chats, err := s.client.Chats(a.ctx, area.ID)
 		if err != nil {
 			return nil, s.fail(err)
 		}

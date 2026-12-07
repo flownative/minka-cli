@@ -67,12 +67,14 @@ the documentation says what holds; how it came about is in git.
   the refusals — before any work on `boards console`, on `boards coordinator
   notes`, on the note of `boards coordinator claim` or on the console lines
   of `notifications wait`.
-- [Projects](stable/projects.md): What a project carries, the edit that sends
+- [Areas](stable/areas.md): What an area carries, the edit that sends
   only what was given and needs no guard, the description that is plain text,
   the client who gets the same 404 as an outsider, the order of the refusals,
-  starting a project with its category, adding and taking out members, the
-  tools of every type with their positions, moves and trash — before any work
-  on `projects`, `people add`, `people remove` or `tools`.
+  starting an area with its category, adding and taking out members, the
+  tools of every type with their positions, moves and trash, the Minka that
+  still says project and what the CLI does for it — before any work
+  on `areas`, `people add`, `people remove` or `tools`, on the addresses,
+  fields and codes that name an area, or on `--area`.
 - [Columns](stable/columns.md): How a column is named, what it carries and
   its colour, the place and colour a new column gets, why a move reads the
   board first, what happens to the cards of a deleted column, who may write
@@ -92,7 +94,7 @@ the documentation says what holds; how it came about is in git.
   the order set by hand, the export of a book into files and what a run never
   touches — before any work on `docs`.
 - [Search](stable/search.md): What a search finds across Minka and what never,
-  the kinds and the project it is narrowed to, the search within a tool or a
+  the kinds and the area it is narrowed to, the search within a tool or a
   folder, what is checked before a request, its pages and the stop at offset
   500, what a hit names and leads to, what an older Minka answers — before any
   work on `search`.
@@ -161,7 +163,7 @@ the documentation says what holds; how it came about is in git.
 - [Reminders](stable/reminders.md): What a reminder of one's own is, the
   kind beside the ID and why it is checked here, the preset counted in
   Minka's zone and the moment sent as written, the list cut before what is out
-  of sight is left out, the outcome, why it is no write into a project, the
+  of sight is left out, the outcome, why it is no write into an area, the
   order of the refusals — before any work on `reminders`.
 - [Testing](stable/testing.md): Fake API, sabotage proofs, what a test pins
   down, what it may demand of time — read before your first test.

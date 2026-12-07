@@ -49,14 +49,14 @@ order mark editors put in front of a file is dropped from stdin before
 ## Only the team
 
 The whole back is the team's (E-189, E-275): a client of the
-project gets 404 for the notes, every address of the attachments and the
+area gets 404 for the notes, every address of the attachments and the
 bytes, also of a card whose front it sees. Every command of the back says so
 in the hint of its exit 2, because "not found" for a card one has just read is
 otherwise a riddle.
 
 ## What an attachment is
 
-An attachment is an upload of the card's project on the back, carried as its
+An attachment is an upload of the card's area on the back, carried as its
 newest version: `id`, `cardId`, `filename`, `version` (1 for the first),
 `contentType`, `byteSize`, `uploadedAt`, `uploadedBy`, `content` (the address
 of its bytes) and `appUrl` (its address on the card page). A file is one name
@@ -81,10 +81,10 @@ looked up in the list first, as a step is ([C-123](../decisions.md#c-123)).
 ## Putting a file on the back
 
 Minka takes it in two requests, as a Docs & Files upload
-([C-085](../decisions.md#c-085)): `POST projects/{projectId}/uploads` stores
+([C-085](../decisions.md#c-085)): `POST areas/{areaId}/uploads` stores
 the bytes, `POST cards/{cardId}/attachments` with `{"upload": "<id>"}` puts
 them on the back, 201 with the attachment. `cards notes attachments create`
-does both. Before the bytes travel it reads the card, for its project and
+does both. Before the bytes travel it reads the card, for its area and
 whether it lies in the archive, and then the back, which a client may not
 read, in the order Minka asks them: a back one may not see exits 2 whatever
 the card's state, and a card in the archive exits 9 with `cardArchived`.
@@ -101,14 +101,14 @@ command again stores the file anew.
 Minka checks in this order:
 
 1. The card: not there, in the trash, or the person no member or a client of
-   the project — 404.
+   the area — 404.
 2. The body: `upload` that is no string — 400 `malformedBody`; missing,
    `null` or no UUID — 422 `uploadMissing`.
 3. One write that takes the card and the upload together. Where it took
-   nothing, the card is asked first: an archived project 422
-   `projectArchived`, a card in the archive 422 `cardArchived`, a card whose
+   nothing, the card is asked first: an archived area 422
+   `areaArchived`, a card in the archive 422 `cardArchived`, a card whose
    column or board is out of use 422 `cardTakesNoChanges`. Only then the
-   upload: one of somebody else, of another project, swept, or held by
+   upload: one of somebody else, of another area, swept, or held by
    anything — a text, an upload or a version of Docs & Files, another back —
    is 422 `uploadNotAttachable`, one code for all of them.
 
@@ -148,12 +148,12 @@ fetched.
 `DELETE …/attachments/{fileId}` takes the file with every version, and Minka
 discards their uploads in the same change (204): nothing of it can be fetched
 afterwards. The file is looked up first, so one that is not there is 404 even
-on an archived card; then an archived project is 422 `projectArchived` and a
+on an archived card; then an archived area is 422 `areaArchived` and a
 card in the archive 422 `cardArchived`.
 
 ## What the fake does not mirror
 
 The fake keeps a file's versions and finds the bytes of the newest by ID; it
-does not carry the uploads of a back into another project with a moved card,
+does not carry the uploads of a back into another area with a moved card,
 has no column or board out of use and so never answers `cardTakesNoChanges`,
 re-encodes no picture, and serves no ranges.

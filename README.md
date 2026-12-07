@@ -1,6 +1,6 @@
 # minka
 
-The command line for [Minka](https://www.flownative.com): projects, boards,
+The command line for [Minka](https://www.flownative.com): areas, boards,
 cards, chats and private conversations, from a terminal or from an AI agent.
 
 - **Made for agents as much as for people.** Text on a terminal, JSON
@@ -56,17 +56,17 @@ in Minka, for an agent of yours; it is shown once.
 Then:
 
 ```bash
-minka projects list
+minka areas list
 minka cards mine
 ```
 
 ## Use
 
 ```bash
-minka projects list
-minka boards list <projectId>
+minka areas list
+minka boards list <areaId>
 minka boards show <boardId>
-minka cards mine                       # what you are assigned to, across projects
+minka cards mine                       # what you are assigned to, across areas
 minka cards show <cardId>
 minka cards create --board <boardId> --title "Fix the login" --description - < notes.md
 minka cards move <cardId> --column Doing
@@ -76,11 +76,11 @@ minka cards notes show <cardId>        # the working notes on the back of a card
 minka cards notes set <cardId> - --expect <updatedAt> < notes.md
 minka cards steps create <cardId> "Write the test"
 minka comments create <cardId> "Done in abc1234"
-minka chats list <projectId>
+minka chats list <areaId>
 minka messages list <chatId>
 minka messages create <chatId> - < message.md
-minka conversations with <person> --project <projectId>
-minka uploads create shot.png --project <projectId>
+minka conversations with <person> --area <areaId>
+minka uploads create shot.png --area <areaId>
 minka import basecamp --project <basecampId> --out <dir>   # a bundle for Minka's importer
 minka commands                         # every command with its flags
 ```
@@ -205,7 +205,7 @@ answers and accepts the token, and the installed skill, and says what to do
 about what it finds. It is a report and always exits 0; with `--json`,
 `data.healthy` tells whether a check failed.
 
-A 404 means the thing does not exist *or* belongs to a project you are not a
+A 404 means the thing does not exist *or* belongs to an area you are not a
 member of: Minka answers both the same way.
 
 ## Upgrading

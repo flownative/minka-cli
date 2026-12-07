@@ -8,19 +8,19 @@ const (
 	apiCodeNotifyIDsMissing               = "notifyIdsMissing"
 	apiCodeNotifyIDsWithoutChosenAudience = "notifyIdsWithoutChosenAudience"
 	apiCodePersonCannotSeeIt              = "personCannotSeeIt"
-	apiCodePersonNotAProjectMember        = "personNotAProjectMember"
+	apiCodePersonNotAnAreaMember          = "personNotAnAreaMember"
 )
 
 // audienceHelp says what --audience and --notify take, for whatever a new
 // document or post reaches.
-const audienceHelp = `--audience says whom it reaches: "everybody" in the project, "chosen" with
+const audienceHelp = `--audience says whom it reaches: "everybody" in the area, "chosen" with
 one --notify per person, or "nobody". It is required. --notify belongs to
 "chosen" alone: Minka refuses names under any other audience with
 notifyIdsWithoutChosenAudience and "chosen" without a name with
 notifyIdsMissing; this command sends what it is given and leaves the rule
 to Minka.
 ` + personHelp + ` A name or an e-mail address
-is looked up among the members of the project the tool stands in. A person
+is looked up among the members of the area the tool stands in. A person
 named more than once is told once.`
 
 // checkAudience holds the one word a new document or post cannot be written
@@ -45,8 +45,8 @@ func audienceHint(apiCode string) (string, bool) {
 		return "An audience of \"chosen\" tells the people it names, and this request named none. Give one --notify per person, or reach everybody or nobody with --audience.", true
 	case apiCodeNotifyIDsWithoutChosenAudience:
 		return "Only --audience chosen tells the people a request names. Leave the named people out, or say --audience chosen to tell them.", true
-	case apiCodePersonNotAProjectMember:
-		return "Somebody named with --notify is not a member of the project. minka people list <projectId> gives the members.", true
+	case apiCodePersonNotAnAreaMember:
+		return "Somebody named with --notify is not a member of the area. minka people list <areaId> gives the members.", true
 	}
 	return "", false
 }

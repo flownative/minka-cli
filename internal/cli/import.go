@@ -469,7 +469,7 @@ source keeps from them. Where the source says nothing, nothing is written and
 Minka leaves what it holds alone. A record that follows what it hangs on — a
 to-do, a group, a card, an answer, a comment — carries no word of its own, and
 where the source offers one it is counted (visibilityLeftToTheContainer). A
-client is no member of a project in Minka, so clientMemberships says how many
+client is no member of an area in Minka, so clientMemberships says how many
 memberships the import leaves out and no question is ever said to be asked of
 one. A folder, a document and an upload of Docs & Files carry the word at every
 depth, and not only at the top of their tool: Minka reads it below the top as

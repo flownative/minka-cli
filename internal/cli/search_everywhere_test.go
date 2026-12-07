@@ -12,22 +12,22 @@ import (
 )
 
 // A search without a tool or a folder goes out with its kinds, each once and
-// joined by commas, and its project, and asks for neither a tool nor a
+// joined by commas, and its area, and asks for neither a tool nor a
 // folder.
-func TestASearchAcrossMinkaSendsItsKindsAndProject(t *testing.T) {
+func TestASearchAcrossMinkaSendsItsKindsAndArea(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	f.CardInDoing.Title = "Zeppelin"
 
 	before := len(e.server.Requests())
-	env, r := e.runJSON("", "search", "zeppelin", "--kind", "board, posts", "--kind", "board", "--project", strings.ToUpper(f.Project.ID))
+	env, r := e.runJSON("", "search", "zeppelin", "--kind", "board, posts", "--kind", "board", "--area", strings.ToUpper(f.Area.ID))
 	expectCode(t, r, ExitOK)
 	queries := searchRequests(e, before)
 	if len(queries) != 1 {
 		t.Fatalf("%d requests", len(queries))
 	}
 	q := queries[0]
-	if q.Get("kinds") != "board,posts" || q.Get("projectId") != f.Project.ID || q.Has("toolId") || q.Has("folderId") {
+	if q.Get("kinds") != "board,posts" || q.Get("areaId") != f.Area.ID || q.Has("toolId") || q.Has("folderId") {
 		t.Fatalf("query %v", q)
 	}
 	if data := decodeSearch(t, env.Data); len(data.Hits) != 1 || data.Hits[0].ID != f.CardInDoing.ID {
@@ -38,22 +38,22 @@ func TestASearchAcrossMinkaSendsItsKindsAndProject(t *testing.T) {
 	}
 
 	// Files among the kinds go beside a tool, and the command that reads on
-	// keeps kinds and project.
+	// keeps kinds and area.
 	_, r = e.runJSON("", "search", "tent", "--tool", f.Files.ID, "--kind", "files")
 	expectCode(t, r, ExitOK)
-	query := searchCommand(api.SearchQuery{Term: "zeppelin", Kinds: []string{"board", "posts"}, ProjectID: f.Project.ID, Sort: "best"}, 25, "25")
-	if query != "minka search zeppelin --kind board,posts --project "+f.Project.ID+" --offset 25" {
+	query := searchCommand(api.SearchQuery{Term: "zeppelin", Kinds: []string{"board", "posts"}, AreaID: f.Area.ID, Sort: "best"}, 25, "25")
+	if query != "minka search zeppelin --kind board,posts --area "+f.Area.ID+" --offset 25" {
 		t.Errorf("command %q", query)
 	}
 }
 
-// A project that is not there or not to be read exits 2 with the way to one
+// An area that is not there or not to be read exits 2 with the way to one
 // that is.
-func TestASearchInAProjectThatIsNotThereIsNotFound(t *testing.T) {
+func TestASearchInAnAreaThatIsNotThereIsNotFound(t *testing.T) {
 	e := newTestEnv(t)
-	env, r := e.runJSON("", "search", "tent", "--project", e.fixture.OtherProject.ID)
+	env, r := e.runJSON("", "search", "tent", "--area", e.fixture.OtherArea.ID)
 	expectCode(t, r, ExitNotFound)
-	if !strings.Contains(env.Hint, "minka projects list") {
+	if !strings.Contains(env.Hint, "minka areas list") {
 		t.Errorf("hint %q", env.Hint)
 	}
 }
@@ -75,7 +75,7 @@ func TestASearchAcrossMinkaAsText(t *testing.T) {
 	expectCode(t, r, ExitOK)
 	for _, want := range []string{
 		"- " + f.CardInTriage.ID + "  card #TEST-7 Zeppelin card (in Test-Projekt)\n",
-		"- " + comment.ID + "  comment on card " + f.CardInDoing.Title + " (in Test-Projekt)\n  A zeppelin, really?\n  " + e.server.URL + "/projects/" + f.Project.ID + "/boards/" + f.Board.ID + "/cards/" + f.CardInDoing.ID + "#comment-" + comment.ID + "\n",
+		"- " + comment.ID + "  comment on card " + f.CardInDoing.Title + " (in Test-Projekt)\n  A zeppelin, really?\n  " + e.server.URL + "/areas/" + f.Area.ID + "/boards/" + f.Board.ID + "/cards/" + f.CardInDoing.ID + "#comment-" + comment.ID + "\n",
 		"- " + line.ID + "  chat line in " + f.Chat.Name + " (in Test-Projekt)\n  the zeppelin is late\n",
 		"- " + private.ID + "  message with Anke\n  zeppelin, privately\n",
 	} {

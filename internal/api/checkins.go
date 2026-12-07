@@ -9,11 +9,11 @@ import (
 	"strconv"
 )
 
-// The Check-ins tool of a project: questions asked of chosen people on a
+// The Check-ins tool of an area: questions asked of chosen people on a
 // schedule, the answers to them, and the reminders of the person of the token.
 // A question and an answer are addressed by their own identifier alone.
 
-// CheckinsTool is one Check-ins tool of a project.
+// CheckinsTool is one Check-ins tool of an area.
 type CheckinsTool struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
@@ -37,14 +37,14 @@ type CheckinSchedule struct {
 
 // CheckinQuestion is one question with its schedule and the people it asks.
 type CheckinQuestion struct {
-	ID        string                `json:"id"`
-	ProjectID string                `json:"projectId"`
-	ToolID    string                `json:"toolId"`
-	Project   ProjectReference      `json:"project"`
-	Tool      CheckinsToolReference `json:"tool"`
-	Title     string                `json:"title"`
-	Schedule  CheckinSchedule       `json:"schedule"`
-	Paused    bool                  `json:"paused"`
+	ID       string                `json:"id"`
+	AreaID   string                `json:"areaId"`
+	ToolID   string                `json:"toolId"`
+	Area     AreaReference         `json:"area"`
+	Tool     CheckinsToolReference `json:"tool"`
+	Title    string                `json:"title"`
+	Schedule CheckinSchedule       `json:"schedule"`
+	Paused   bool                  `json:"paused"`
 	// Asked are the people asked who are still members and may see the
 	// question, in the order of their names.
 	Asked  []PersonReference `json:"asked"`
@@ -75,10 +75,10 @@ type CheckinAnswerLine struct {
 // CheckinAnswer is one answer with everything said under it.
 type CheckinAnswer struct {
 	ID           string                   `json:"id"`
-	ProjectID    string                   `json:"projectId"`
+	AreaID       string                   `json:"areaId"`
 	ToolID       string                   `json:"toolId"`
 	QuestionID   string                   `json:"questionId"`
-	Project      ProjectReference         `json:"project"`
+	Area         AreaReference            `json:"area"`
 	Tool         CheckinsToolReference    `json:"tool"`
 	Question     CheckinQuestionReference `json:"question"`
 	GroupOn      string                   `json:"groupOn"`
@@ -97,7 +97,7 @@ type CheckinAnswer struct {
 // not answered for it yet.
 type CheckinReminder struct {
 	Question CheckinQuestionReference `json:"question"`
-	Project  ProjectReference         `json:"project"`
+	Area     AreaReference            `json:"area"`
 	Tool     CheckinsToolReference    `json:"tool"`
 	AskedFor string                   `json:"askedFor"` // the day asked for, YYYY-MM-DD
 	AskedAt  string                   `json:"askedAt"`
@@ -175,10 +175,10 @@ var ErrCheckinAnswersPageOutOfBounds = errors.New("a page of answers holds 1 to 
 // page after it.
 const CheckinRemindersMax = 100
 
-// CheckinsTools lists the Check-ins tools of a project that are in use, in the
-// order of the project page.
-func (c *Client) CheckinsTools(ctx context.Context, projectID string) (Result[[]CheckinsTool], error) {
-	return request[[]CheckinsTool](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/checkins", nil)
+// CheckinsTools lists the Check-ins tools of an area that are in use, in the
+// order of the area page.
+func (c *Client) CheckinsTools(ctx context.Context, areaID string) (Result[[]CheckinsTool], error) {
+	return request[[]CheckinsTool](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/checkins", nil)
 }
 
 // CheckinsTool reads a Check-ins tool by its identifier alone.
@@ -252,7 +252,7 @@ func (c *Client) UpdateCheckinAnswer(ctx context.Context, answerID, body string)
 }
 
 // MyCheckinReminders lists the reminders the person of the token has not
-// answered yet, across all projects, the one asked last first.
+// answered yet, across all areas, the one asked last first.
 func (c *Client) MyCheckinReminders(ctx context.Context) (Result[[]CheckinReminder], error) {
 	return request[[]CheckinReminder](ctx, c, http.MethodGet, "/me/checkin-reminders", nil)
 }

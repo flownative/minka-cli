@@ -11,7 +11,7 @@ series of it, and it is never deleted, only stopped. `todos repeat` makes one,
 ## What a read hands over
 
 `GET todo-series/{seriesId}` answers the series with where it stands
-(`projectId`, `toolId`, `listId`, `groupId` and `project`, `tool`, `list`,
+(`areaId`, `toolId`, `listId`, `groupId` and `area`, `tool`, `list`,
 `group` as references), `title` and `notes` the occurrences start from,
 `notesSource` (the notes as the editor opens them, with freshly signed handles
 to their files and people), `attachments` (the files of the notes, in the shape
@@ -104,13 +104,13 @@ named twice once.
 `--notes` is Markdown converted here, `-` reads stdin, `""` empties them, and
 `--notes-format html` draws the notice of [C-068](../decisions.md#c-068) where
 the text carries no served markup. Left out, the notes stay. Minka cleans them
-as on the web: a file or a person from outside the project and a handle that
+as on the web: a file or a person from outside the area and a handle that
 does not verify drop out without a word, the files left hang on the series, and
 nobody the notes mention is told. To keep the files, `notesSource` goes back,
 not `notes`. Notes that carry files, mentions or references are not replaced by
 ones that would drop them, unless `--drop-attachments` is given; the guard
 stands aside where Minka refuses any notes, for a series of a list in the
-archive and in an archived project ([C-082](../decisions.md#c-082)). The series
+archive and in an archived area ([C-082](../decisions.md#c-082)). The series
 does not say whether its list is archived, so the list is read where the guard
 is about to refuse. Notes the series holds already, as Minka stores them, are
 no change.
@@ -160,19 +160,19 @@ the controller reads them: `todoId`, `leadDays`, `schedule` on `repeat`; title,
 own (422), in the same order: a `todoId` that is no identifier
 (`todoToRepeatUnknown`), the title, the notes (`todoNotesTooLong`,
 `todoNotesNotReadable`), a person that is no identifier
-(`personNotAProjectMember`), the days and the ranges and names of the schedule,
+(`personNotAnAreaMember`), the days and the ranges and names of the schedule,
 the lead, and on an edit `nothingToChange`. Notes Minka cannot take are
 refused before the archive, so they meet no `todoListArchived`.
 Then, for `repeat`, the to-do (`todoToRepeatUnknown`, `todoRepeatsAlready`,
 `todoSeriesNeedsDueDay`); for `repeat` and an edit, the days in order and a
 schedule that cannot hold
 (`todoSeriesDatesOutOfOrder`, `todoSeriesScheduleInvalid`). Then
-`projectArchived`, then `todoListArchived`. After those, on an edit: a body
+`areaArchived`, then `todoListArchived`. After those, on an edit: a body
 that changes nothing is answered 200, and only then come `todoSeriesChanged`
-and the people (`personNotAProjectMember`); on `stop` and `show-now`
+and the people (`personNotAnAreaMember`); on `stop` and `show-now`
 `todoSeriesStopped`, on `resume` `todoSeriesNotStopped`, and on `show-now`
 then `todoSeriesFinished` or `todoSeriesOccurrenceAhead`. Reading stays open in
-an archived project and list.
+an archived area and list.
 
 ## Codes
 
@@ -180,9 +180,9 @@ an archived project and list.
 `todoSeriesScheduleInvalid`, `todoSeriesDatesNotADate`,
 `todoSeriesDatesOutOfOrder`, `todoSeriesLeadDaysInvalid`, `todoTitleMissing`,
 `todoTitleTooLong`, `todoTitleHasControlCharacters`, `todoNotesTooLong`,
-`todoNotesNotReadable`, `personNotAProjectMember`,
+`todoNotesNotReadable`, `personNotAnAreaMember`,
 `nothingToChange`, `todoSeriesStopped`, `todoSeriesNotStopped`,
-`todoSeriesOccurrenceAhead`, `todoSeriesFinished`, `projectArchived`,
+`todoSeriesOccurrenceAhead`, `todoSeriesFinished`, `areaArchived`,
 `todoListArchived` (422) and `todoSeriesChanged` (409), all exit 9, each with a
 hint that says what can be done. `nothingToChange` is caught by the CLI as a
 usage error before anything goes out.

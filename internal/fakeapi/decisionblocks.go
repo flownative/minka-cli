@@ -15,7 +15,7 @@ import (
 )
 
 // The decisions blocks of a document or a post: a stored query whose rows are
-// read with every answer, and which a write checks against the project.
+// read with every answer, and which a write checks against the area.
 const (
 	decisionsElement          = "minka-decisions"
 	maxDecisionBlocksPerText  = 20
@@ -148,7 +148,7 @@ func keptDecisionBlocks(text string) string {
 
 // decisionBlockRefusal is why a sent text's blocks cannot be stored, or
 // nothing. A block the stored text holds already passes unchecked.
-func (s *Server) decisionBlockRefusal(projectID, sent, stored string, person *Person) string {
+func (s *Server) decisionBlockRefusal(areaID, sent, stored string, person *Person) string {
 	elements := decisionsElements(sent)
 	if len(elements) == 0 {
 		return ""
@@ -175,7 +175,7 @@ func (s *Server) decisionBlockRefusal(projectID, sent, stored string, person *Pe
 		if query == nil || passed[query.key()] {
 			continue
 		}
-		if refusal := s.decisionQueryRefusal(projectID, *query, person); refusal != "" {
+		if refusal := s.decisionQueryRefusal(areaID, *query, person); refusal != "" {
 			return refusal
 		}
 		passed[query.key()] = true
@@ -183,50 +183,50 @@ func (s *Server) decisionBlockRefusal(projectID, sent, stored string, person *Pe
 	return ""
 }
 
-func (s *Server) decisionQueryRefusal(projectID string, query decisionBlockQuery, person *Person) string {
+func (s *Server) decisionQueryRefusal(areaID string, query decisionBlockQuery, person *Person) string {
 	tool := s.visibleDecisionsTool(query.tool, person)
-	if tool == nil || tool.ProjectID != projectID {
-		return `The "tool" of a decisions block has to be a Decisions tool of this project.`
+	if tool == nil || tool.AreaID != areaID {
+		return `The "tool" of a decisions block has to be a Decisions tool of this area.`
 	}
-	if query.label != "" && s.labelOfBlock(projectID, tool.ID, query.label) == nil {
-		return `The "label" of a decisions block has to be a label of this project or of its tool.`
+	if query.label != "" && s.labelOfBlock(areaID, tool.ID, query.label) == nil {
+		return `The "label" of a decisions block has to be a label of this area or of its tool.`
 	}
 	if query.status != "" && !slices.ContainsFunc(tool.Statuses, func(status *DecisionStatus) bool { return status.ID == query.status }) {
 		return `The "status" of a decisions block has to be a status of its tool.`
 	}
-	if query.decidedIn != "" && s.eventOfBlock(projectID, query.decidedIn, person) == nil {
-		return `The "decided-in" of a decisions block has to be an event of this project.`
+	if query.decidedIn != "" && s.eventOfBlock(areaID, query.decidedIn, person) == nil {
+		return `The "decided-in" of a decisions block has to be an event of this area.`
 	}
-	if query.appliesTo != "" && s.subjectTitleOfBlock(projectID, query.appliesTo, person) == "" {
-		return `The "applies-to" of a decisions block has to be an event or a card of this project.`
+	if query.appliesTo != "" && s.subjectTitleOfBlock(areaID, query.appliesTo, person) == "" {
+		return `The "applies-to" of a decisions block has to be an event or a card of this area.`
 	}
 	return ""
 }
 
-func (s *Server) labelOfBlock(projectID, toolID, labelID string) *Label {
+func (s *Server) labelOfBlock(areaID, toolID, labelID string) *Label {
 	for _, label := range s.Labels {
-		if label.ID == labelID && label.ProjectID == projectID && (label.ToolID == "" || label.ToolID == toolID) {
+		if label.ID == labelID && label.AreaID == areaID && (label.ToolID == "" || label.ToolID == toolID) {
 			return label
 		}
 	}
 	return nil
 }
 
-func (s *Server) eventOfBlock(projectID, eventID string, person *Person) *CalendarEvent {
+func (s *Server) eventOfBlock(areaID, eventID string, person *Person) *CalendarEvent {
 	tool, event := s.visibleEvent(eventID, person)
-	if event == nil || tool.ProjectID != projectID {
+	if event == nil || tool.AreaID != areaID {
 		return nil
 	}
 	return event
 }
 
 // subjectTitleOfBlock is the title of the event or card a block's decisions
-// apply to, empty for one that is no such thing of the project.
-func (s *Server) subjectTitleOfBlock(projectID, itemID string, person *Person) string {
-	if event := s.eventOfBlock(projectID, itemID, person); event != nil {
+// apply to, empty for one that is no such thing of the area.
+func (s *Server) subjectTitleOfBlock(areaID, itemID string, person *Person) string {
+	if event := s.eventOfBlock(areaID, itemID, person); event != nil {
 		return event.Title
 	}
-	if board, _, card := s.visibleCard(itemID, person); card != nil && board.ProjectID == projectID {
+	if board, _, card := s.visibleCard(itemID, person); card != nil && board.AreaID == areaID {
 		return card.Title
 	}
 	return ""
@@ -234,7 +234,7 @@ func (s *Server) subjectTitleOfBlock(projectID, itemID string, person *Person) s
 
 // decisionBlockResources are the blocks of a text as its reader sees them,
 // one per element in its order; position counts every element.
-func (s *Server) decisionBlockResources(projectID, text string, lock *DocumentLock, person *Person) []any {
+func (s *Server) decisionBlockResources(areaID, text string, lock *DocumentLock, person *Person) []any {
 	list := []any{}
 	for position, attributes := range decisionsElements(text) {
 		query := queryOf(attributes)
@@ -242,7 +242,7 @@ func (s *Server) decisionBlockResources(projectID, text string, lock *DocumentLo
 			continue
 		}
 		tool := s.visibleDecisionsTool(query.tool, person)
-		if tool != nil && tool.ProjectID != projectID {
+		if tool != nil && tool.AreaID != areaID {
 			tool = nil
 		}
 		var toolReference any
@@ -257,7 +257,7 @@ func (s *Server) decisionBlockResources(projectID, text string, lock *DocumentLo
 				}
 			}
 		}
-		summary := s.decisionBlockSummary(projectID, tool, *query, person)
+		summary := s.decisionBlockSummary(areaID, tool, *query, person)
 		list = append(list, map[string]any{
 			"position": position, "toolId": query.tool,
 			"labelId": nullable(query.label), "statusId": nullable(query.status),
@@ -444,7 +444,7 @@ func (s *Server) supersedingDecision(tool *DecisionsTool, decision *Decision, pe
 
 // decisionBlockSummary names the tool and every filter, in English, as the
 // editor's card shows them.
-func (s *Server) decisionBlockSummary(projectID string, tool *DecisionsTool, query decisionBlockQuery, person *Person) string {
+func (s *Server) decisionBlockSummary(areaID string, tool *DecisionsTool, query decisionBlockQuery, person *Person) string {
 	if tool == nil {
 		return decisionBlockSummaryTitle
 	}
@@ -457,17 +457,17 @@ func (s *Server) decisionBlockSummary(projectID string, tool *DecisionsTool, que
 	}
 	if query.decidedIn != "" {
 		title := ""
-		if event := s.eventOfBlock(projectID, query.decidedIn, person); event != nil {
+		if event := s.eventOfBlock(areaID, query.decidedIn, person); event != nil {
 			title = event.Title
 		}
 		parts = append(parts, "decided in "+orHidden(title))
 	}
 	if query.appliesTo != "" {
-		parts = append(parts, "applies to "+orHidden(s.subjectTitleOfBlock(projectID, query.appliesTo, person)))
+		parts = append(parts, "applies to "+orHidden(s.subjectTitleOfBlock(areaID, query.appliesTo, person)))
 	}
 	if query.label != "" {
 		name := ""
-		if label := s.labelOfBlock(projectID, "", query.label); label != nil {
+		if label := s.labelOfBlock(areaID, "", query.label); label != nil {
 			name = label.Name
 		}
 		parts = append(parts, "label "+orHidden(name))
@@ -511,7 +511,7 @@ func (s *Server) lock(tool *FilesTool, document *Document, personID string) {
 			continue
 		}
 		for _, decisionsTool := range s.DecisionsTools {
-			if decisionsTool.ID != query.tool || decisionsTool.ProjectID != tool.ProjectID {
+			if decisionsTool.ID != query.tool || decisionsTool.AreaID != tool.AreaID {
 				continue
 			}
 			var rows []FrozenDecision

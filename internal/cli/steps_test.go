@@ -55,7 +55,7 @@ func TestStepsEditSendsOnlyWhatIsGiven(t *testing.T) {
 }
 
 // People go as the whole set the step is to carry, looked up among the
-// members of the card's project, and taking everybody off has to go out as an
+// members of the card's area, and taking everybody off has to go out as an
 // empty list: null names no change at all.
 func TestStepsEditGivesTheWholeSetOfPeople(t *testing.T) {
 	e := newTestEnv(t)
@@ -111,7 +111,7 @@ func TestStepsEditPassesMinkasRefusalsOn(t *testing.T) {
 
 	env, r := e.runJSON("", "cards", "steps", "edit", card, "1", "--assignee", f.Stranger.ID, "--due", "2026-11-02")
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "personNotAProjectMember" || env.Hint != stepPeopleHint {
+	if env.Meta["apiCode"] != "personNotAnAreaMember" || env.Hint != stepPeopleHint {
 		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 	}
 	if f.CardInTriage.Steps[0].DueOn != nil {
@@ -174,7 +174,7 @@ func TestStepsEditChangesTheTextWithTheRest(t *testing.T) {
 
 	env, r = e.runJSON("", "cards", "steps", "edit", card, "1", "--title", "Somebody else's", "--assignee", f.Stranger.ID)
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != "personNotAProjectMember" || step.Title != "Call the caterer twice" {
+	if env.Meta["apiCode"] != "personNotAnAreaMember" || step.Title != "Call the caterer twice" {
 		t.Fatalf("apiCode %v, the step reads %q", env.Meta["apiCode"], step.Title)
 	}
 }

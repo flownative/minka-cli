@@ -11,8 +11,8 @@ and one optional due day. `todos …` reads and writes the to-dos, `todos subtas
 
 ## What a read hands over
 
-`GET todos/{todoId}` answers the to-do with where it stands (`projectId`,
-`toolId`, `listId`, `groupId` and `project`, `tool`, `list`, `group` as
+`GET todos/{todoId}` answers the to-do with where it stands (`areaId`,
+`toolId`, `listId`, `groupId` and `area`, `tool`, `list`, `group` as
 references; `group` and `groupId` are null for one standing in no group),
 `completed`, `completedAt` and `completedByName` (null while open), `notes` and
 `notesSource`, `attachments`, `startsOn`, `dueOn` (both `YYYY-MM-DD` or null),
@@ -21,7 +21,7 @@ references; `group` and `groupId` are null for one standing in no group),
 `dueOn`, `isOverdue`), `listArchived`, `commentCount`, `createdAt`, `creator`,
 `comments` and `appUrl`, and `series`: `{id, occursOn}` for an occurrence of a
 series, null otherwise ([Repeating to-dos](todo-series.md)). Somebody who left
-the project stays on a to-do and is named nowhere in it; the assignee of a
+the area stays on a to-do and is named nowhere in it; the assignee of a
 subtask who left reads as null. A to-do of an archived list is read like any
 other and says `listArchived: true`; one in the trash, in a group in the trash
 or in a list in the trash is at no address.
@@ -48,11 +48,11 @@ Minka ([C-076](../decisions.md#c-076)).
 ## One's own to-dos
 
 `GET me/todos` lists the **open** to-dos of the person of the token across all
-projects: those they are assigned to and those they hold an open subtask of.
+areas: those they are assigned to and those they hold an open subtask of.
 Done ones, those in the trash or in a group or list in the trash, those of a list
-in the archive, of a tool in the trash and of a project not in use are not among
-them. The order is the one of the page of one's tasks: project name, project,
-due day with those without one last, title, identifier. Each names `project`,
+in the archive, of a tool in the trash and of an area not in use are not among
+them. The order is the one of the page of one's tasks: area name, area,
+due day with those without one last, title, identifier. Each names `area`,
 `tool` and `list`, says `isAssigned` (false where only a subtask is the
 person's), all `assignees`, and in `subtasks` only the person's own open ones.
 
@@ -63,7 +63,7 @@ to 100 is a usage error here, and `api.Client.MyTodos` refuses it again. The
 size always goes out, and a full page says in the `notice` where the next one
 starts: `--after` the last to-do of it. `--after` has to be an ID; Minka compares
 it as that to-do stands now, done or not, and refuses one of none of the
-person's projects with `todosAfterUnknown` ([C-076](../decisions.md#c-076)).
+person's areas with `todosAfterUnknown` ([C-076](../decisions.md#c-076)).
 
 ## Writing a to-do
 
@@ -78,7 +78,7 @@ description of a list does: `--notes` is Markdown converted here, and
 `--notes-format html` draws the notice of [C-068](../decisions.md#c-068) where
 the text carries no served markup. Notes that carry files or mentions are not
 replaced by ones that do not, unless `--drop-attachments` is given — except for
-a to-do of a list in the archive and in an archived project, where Minka
+a to-do of a list in the archive and in an archived area, where Minka
 refuses any notes and its answer comes ([C-082](../decisions.md#c-082)).
 
 **The days.** A start is kept only on a day before the due day. One day alone
@@ -101,11 +101,11 @@ in the order named, and whoever is not named again is taken off. So `todos edit
 --assignee` names the whole set, `--no-assignees` and `--no-notify-when-done`
 send an empty list — never null, which Minka reads as no change — and there is
 no command that adds or takes off one person ([C-073](../decisions.md#c-073)). A
-person is an ID, `me`, an e-mail address or a name; the members of the project
+person is an ID, `me`, an e-mail address or a name; the members of the area
 are read only where a name, an address or `me` asks for them. A person named
 twice goes out twice, and Minka takes them once, in the place first named.
 Somebody who is no member refuses the whole write with
-`personNotAProjectMember`, and nothing is written.
+`personNotAnAreaMember`, and nothing is written.
 
 `POST todos/{todoId}/complete` and `…/reopen` answer the to-do, twice as well.
 Neither touches the subtasks: a to-do is done with open subtasks, and ticking off
@@ -131,7 +131,7 @@ A neighbour has to stand, out of the trash, in the list **and the group** the
 to-do goes to, and may not be the to-do itself. A list of another tool, a group
 of another list, a list or group that is not there and a neighbour of another
 place are all `todoPlaceUnknown`, and nothing moves. Taking a to-do into
-another tool or project is Minka's web alone.
+another tool or area is Minka's web alone.
 
 ## Subtasks
 
@@ -176,7 +176,7 @@ writing, changing, removing, reacting and taking a reaction off are all
 `todos comments edit` and `todolists comments edit` read the to-do or the list
 first, for the files and mentions a comment of one's own may carry, and the
 guard stands aside where Minka refuses any text: under an archived list and in
-an archived project ([C-082](../decisions.md#c-082)).
+an archived area ([C-082](../decisions.md#c-082)).
 
 Minka reads the body before it looks for the item on a write, a change and a
 reaction, so a body that is no JSON (400) or of another type (415) answers
@@ -184,7 +184,7 @@ before the 404 — unreachable from here. Then: the to-do or the list (404), a
 comment that is no identifier or not under this item (404), the text
 (`commentMissing`, `commentTooLong`, `commentHasControlCharacters`,
 `commentNotReadable`) or the reaction (`reactionMissing`, `reactionTooLong`,
-`reactionHasControlCharacters`), then `projectArchived`, `todoListArchived`,
+`reactionHasControlCharacters`), then `areaArchived`, `todoListArchived`,
 and last the 404 of a comment that is not one's own.
 
 ## The archive of the list, and the order of the refusals
@@ -201,15 +201,15 @@ passed:
    the subtask as well.
 2. What is wrong with the body. For a to-do: a field of the wrong type (400,
    unreachable from here), an identifier of a person or of a place that is
-   none (`personNotAProjectMember`, `todoPlaceUnknown`, which the CLI never
+   none (`personNotAnAreaMember`, `todoPlaceUnknown`, which the CLI never
    sends), then `nothingToChange`, the title, and the days, those of an
    **edit** read against the to-do found. For a subtask: `nothingToChange`,
    the line, then an identifier of a person that is none, then the day.
 3. For an edit of a subtask, the subtask: 404. Then the notes of a to-do.
-4. After the statement refused, why it did: `projectArchived`, then
+4. After the statement refused, why it did: `areaArchived`, then
    `todoListArchived` for the list of the to-do or the list it was to go to, then
    `todoPlaceUnknown` for a group, a list or a neighbour, and
-   `personNotAProjectMember` for a person who is no member.
+   `personNotAnAreaMember` for a person who is no member.
 
 Where the CLI reads before it writes, a list or a to-do that is not there is
 exit 2 as well, and no write is sent. It reads the list for `todos create`, and
@@ -225,11 +225,11 @@ without a start.
 | 422 `todoNotesTooLong`, `todoNotesNotReadable` | `todos create`, `todos edit` | 9 |
 | 422 `todoDatesNotADate`, `todoDatesOutOfOrder` | `todos create`, `todos edit` | 9 |
 | 422 `subtaskMissing`, `subtaskTooLong`, `subtaskHasControlCharacters`, `subtaskDueNotADate` | `todos subtasks create`, `todos subtasks edit` | 9 |
-| 422 `personNotAProjectMember` | `todos create`, `todos edit`, `todos subtasks create`, `todos subtasks edit` | 9 |
+| 422 `personNotAnAreaMember` | `todos create`, `todos edit`, `todos subtasks create`, `todos subtasks edit` | 9 |
 | 422 `todoPlaceUnknown` | `todos create --group`, `todos move`, `todos subtasks move` | 9 |
 | 422 `todoListArchived` | every write on a to-do of an archived list, comments included, `todos create` into one and `todos move` into one; every `todolists comments` write on an archived list | 9 |
 | 422 the comment and reaction codes | `todos comments …`, `todolists comments …`, as under a card | 9 |
-| 422 `projectArchived` | every write, before `todoListArchived`, `todoPlaceUnknown` and `personNotAProjectMember`; also a tick on a to-do that is done already and a subtask taken off that is not there | 9 |
+| 422 `areaArchived` | every write, before `todoListArchived`, `todoPlaceUnknown` and `personNotAnAreaMember`; also a tick on a to-do that is done already and a subtask taken off that is not there | 9 |
 | 422 `todosLimitNotANumber`, `completedTodosBeforeUnknown` | `todos completed` | 9 |
 | 422 `todosAfterUnknown` | `todos mine --after` | 9 |
 | 422 `nothingToChange` | unreachable: an edit without a change is a usage error here | — |

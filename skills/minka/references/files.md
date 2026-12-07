@@ -3,13 +3,13 @@
 ## Commands
 
 ```bash
-minka uploads create <file> (--project <projectId> | --conversation <conversationId>) [--name <name>] [--content-type <type>] --json
+minka uploads create <file> (--area <areaId> | --conversation <conversationId>) [--name <name>] [--content-type <type>] --json
 minka uploads download <blobId> [--variant original|display] [-o <path>|-o -] [--force] --json
 ```
 
 ## Uploads
 
-- `uploads create <file> --project <projectId>` puts a file into a project and
+- `uploads create <file> --area <areaId>` puts a file into an area and
   answers with `{id, filename, contentType, size, kind, appUrl,
   attachmentSource}`. `--conversation <conversationId>` puts it into a private
   conversation instead. Exactly one of the two is given.
@@ -20,14 +20,14 @@ minka uploads download <blobId> [--variant original|display] [-o <path>|-o -] [-
   or a `bodySource`, unchanged, and send that back as HTML:
 
 ```bash
-SOURCE=$(minka uploads create shot.png --project <projectId> --quiet | jq -r .attachmentSource)
+SOURCE=$(minka uploads create shot.png --area <areaId> --quiet | jq -r .attachmentSource)
 minka cards show <cardId> --quiet | jq -r .descriptionSource > text.html
 printf '\n%s' "$SOURCE" >> text.html
 minka cards edit <cardId> --description - --description-format html < text.html
 ```
 
-- The attachment belongs to the circle it went into: a file of a project hangs
-  in the texts of that project, a file of a conversation in the messages of
+- The attachment belongs to the circle it went into: a file of an area hangs
+  in the texts of that area, a file of a conversation in the messages of
   that conversation. Anywhere else the server drops it while saving, without an
   error, so read the text back if it matters.
 - A file is kept for good only once a text or an upload of a Docs & Files tool
@@ -80,7 +80,7 @@ minka cards edit <cardId> --description - --description-format html < text.html
   of a download that worked, and a `--variant` the file has not got exits 1
   before any byte travels, with `hint` naming the ones it does have. Fetching
   the original and reading `variants` off it is the way to find out.
-- A file of a project or a conversation you are not in exits 2, the same
+- A file of an area or a conversation you are not in exits 2, the same
   answer an identifier that names nothing gives: the two cannot be told apart.
 - What arrives has to weigh what the file says it weighs. Anything else exits
   7 and nothing is kept.

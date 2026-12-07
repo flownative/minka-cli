@@ -19,7 +19,7 @@ type commentedKind struct {
 	arg    string // the name of the argument that takes its ID, which is also the key of the item in the answer of a removal
 	kind   api.CommentedKind
 
-	// read finds what a changed comment is held against: the project of the
+	// read finds what a changed comment is held against: the area of the
 	// item, whether it takes any text at all, and its comments.
 	read func(a *app, s *session, id string) (commentedItem, error)
 	// refusal classifies a failed request about the item.
@@ -36,9 +36,9 @@ type commentedKind struct {
 }
 
 type commentedItem struct {
-	projectID string
-	closed    func() (bool, error)
-	comments  []api.Comment
+	areaID   string
+	closed   func() (bool, error)
+	comments []api.Comment
 	// refusal classifies a failed write with what the read learnt, such as
 	// the list a to-do stands in; nil leaves it to the kind.
 	refusal func(s *session, err error) *Error
@@ -225,9 +225,9 @@ Markdown cannot hold. To keep them, take the bodySource of the comment from
 that would drop them from a comment of yours is refused, and goes through
 with --drop-attachments only; the command reads the %s first to know, and
 where the comment carries files or mentions, the person of the token to know
-whose it is. Where it is about to refuse, it reads the archived projects as
-well: in an archived project Minka refuses any text, so the request goes out
-and projectArchived is the answer.`, k.whereToTakeTheBodySource(), k.noun),
+whose it is. Where it is about to refuse, it reads the archived areas as
+well: in an archived area Minka refuses any text, so the request goes out
+and areaArchived is the answer.`, k.whereToTakeTheBodySource(), k.noun),
 		Example: k.example(`edit 0199... 0199... "Looks right after all"`),
 		Args:    requireArgs(k.arg, "commentId", "text"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -254,7 +254,7 @@ and projectArchived is the answer.`, k.whereToTakeTheBodySource(), k.noun),
 			if err != nil {
 				return k.refusal(s, err, args[0])
 			}
-			dropped, err := a.keepsTheAttachmentsOfAComment(s, under.projectID, under.closed, under.comments, args[1], body, dropAttachments,
+			dropped, err := a.keepsTheAttachmentsOfAComment(s, under.areaID, under.closed, under.comments, args[1], body, dropAttachments,
 				"Change the bodySource of the comment from "+k.commentsSource()+" --json and send it back with --format html, or give --drop-attachments.")
 			if err != nil {
 				return err

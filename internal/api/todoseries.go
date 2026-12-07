@@ -15,17 +15,17 @@ import (
 // next one comes. The days are Minka's own reckoning, on the installation's
 // today.
 type TodoSeries struct {
-	ID        string              `json:"id"`
-	ProjectID string              `json:"projectId"`
-	ToolID    string              `json:"toolId"`
-	ListID    string              `json:"listId"`
-	GroupID   *string             `json:"groupId"` // nil where it makes its to-dos loose in the list
-	Project   ProjectReference    `json:"project"`
-	Tool      TodosToolReference  `json:"tool"`
-	List      TodoListReference   `json:"list"`
-	Group     *TodoGroupReference `json:"group"`
-	Title     string              `json:"title"`
-	Notes     string              `json:"notes"` // the stored HTML the occurrences start from
+	ID      string              `json:"id"`
+	AreaID  string              `json:"areaId"`
+	ToolID  string              `json:"toolId"`
+	ListID  string              `json:"listId"`
+	GroupID *string             `json:"groupId"` // nil where it makes its to-dos loose in the list
+	Area    AreaReference       `json:"area"`
+	Tool    TodosToolReference  `json:"tool"`
+	List    TodoListReference   `json:"list"`
+	Group   *TodoGroupReference `json:"group"`
+	Title   string              `json:"title"`
+	Notes   string              `json:"notes"` // the stored HTML the occurrences start from
 	// NotesSource is the notes as the editor opens them, with handles to the
 	// files and people in them that a write takes back.
 	NotesSource string             `json:"notesSource"`

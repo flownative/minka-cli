@@ -35,7 +35,7 @@ has read: the owner's, and one for all of the owner's agents together.`
 
 const consoleUnknownHint = "Its Minka is older than this minka expects and has no coordinator console yet. Until it is updated, talk to your person in a comment on a card or in a chat."
 
-const consoleNotFoundHint = "The board does not exist, lies in the trash, or belongs to a project you are not on the team of; a client of the project has no console."
+const consoleNotFoundHint = "The board does not exist, lies in the trash, or belongs to an area you are not on the team of; a client of the area has no console."
 
 func (a *app) newBoardsConsoleCmd() *cobra.Command {
 	cmd := group("console", "Read, write and mark read the line between a person and their agents coordinating a board",
@@ -309,8 +309,8 @@ board: without a live claim Minka refuses with exit 9 and meta.apiCode
 consoleClaimMissing. Where the Claude Code session that claimed the board
 writes an entry itself, the closing message of that turn is not mirrored into
 the console as well ("minka boards console mirror"): the turn has said there
-what it had to say. Nobody writes into the console of a board whose project
-is archived: that is exit 9 with meta.apiCode projectArchived. Never write a
+what it had to say. Nobody writes into the console of a board whose area
+is archived: that is exit 9 with meta.apiCode areaArchived. Never write a
 token, a password or any other credential into the console.
 
 ` + consoleHelp,

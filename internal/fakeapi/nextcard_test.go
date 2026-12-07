@@ -31,7 +31,7 @@ func nextCardID(t *testing.T, s *Server, f *Fixture) string {
 // bottom, the first card that is Bruno's and neither on hold nor completed;
 // a column of another role does not count, however far left it stands.
 func TestTheFakeNamesTheBottomCardOfTheLeftmostReadyColumnThatHasOne(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	ready, inProgress := "ready", "in_progress"
 	left := f.Doing
 	left.Role = &ready
@@ -78,7 +78,7 @@ func TestTheFakeNamesTheBottomCardOfTheLeftmostReadyColumnThatHasOne(t *testing.
 
 // The card comes back as the list of one's cards gives it.
 func TestTheFakeNamesTheNextCardAsTheListOfMyCardsGivesIt(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	ready := "ready"
 	f.Doing.Role = &ready
 	f.Doing.Cards[0].AssigneeIDs = []string{f.Bruno.ID}
@@ -95,7 +95,7 @@ func TestTheFakeNamesTheNextCardAsTheListOfMyCardsGivesIt(t *testing.T) {
 // board without a ready column is refused; a Minka without the address
 // answers with a page of its web.
 func TestTheFakeRefusesTheNextCardAsMinkaDoes(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 
 	if got := sendAs(t, s, f.Token, "GET", nextCardPath(f), "application/json", ""); got != "409 boardHasNoReadyColumn" {
 		t.Errorf("no ready column: %s", got)
@@ -118,31 +118,31 @@ func TestTheFakeRefusesTheNextCardAsMinkaDoes(t *testing.T) {
 	}
 }
 
-// An archived project still shows its board but releases nothing, as the list
+// An archived area still shows its board but releases nothing, as the list
 // of one's cards leaves it out; with no ready column it is still refused.
-func TestTheFakeReleasesNoCardInAnArchivedProject(t *testing.T) {
-	s, f := New(t)
+func TestTheFakeReleasesNoCardInAnArchivedArea(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	ready := "ready"
 	f.Doing.Role = &ready
 	f.Doing.Cards[0].AssigneeIDs = []string{f.Bruno.ID}
-	f.Project.Archived = true
+	f.Area.Archived = true
 
 	if board, _ := getBytes(t, s, f.Token, "/api/v1/boards/"+f.Board.ID); board == NotFoundBody {
-		t.Fatal("the board of an archived project is not shown")
+		t.Fatal("the board of an archived area is not shown")
 	}
 	if got := nextCardID(t, s, f); got != "null" {
-		t.Errorf("next %s in an archived project", got)
+		t.Errorf("next %s in an archived area", got)
 	}
 	f.Doing.Role = nil
 	if got := sendAs(t, s, f.Token, "GET", nextCardPath(f), "application/json", ""); got != "409 boardHasNoReadyColumn" {
-		t.Errorf("no ready column in an archived project: %s", got)
+		t.Errorf("no ready column in an archived area: %s", got)
 	}
 }
 
 // A board in the trash answers the next card as it answers itself: 404 with
 // the same body, and its cards are nobody's.
 func TestTheFakeAnswersABoardInTheTrashAsTheBoardDoes(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	ready := "ready"
 	f.Doing.Role = &ready
 	f.Doing.Cards[0].AssigneeIDs = []string{f.Bruno.ID}

@@ -94,7 +94,7 @@ func expectPicked(t *testing.T, name string, values map[string]any, want map[str
 }
 
 func TestATodoIsMadeToRepeatAndTheSeriesIsRead(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	todoID := addTodoDue(t, s, f, "Abrechnung Projekte", "2030-01-04")
 
 	created := callSeries(t, s, f.Token, http.MethodPost, "/todo-lists/"+f.TodoList.ID+"/series", map[string]any{
@@ -146,7 +146,7 @@ func TestATodoIsMadeToRepeatAndTheSeriesIsRead(t *testing.T) {
 }
 
 func TestWhatCannotRepeatIsRefusedWithItsCase(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	todoID := addTodoDue(t, s, f, "Abrechnung Projekte", "2030-01-04")
 	elsewhere := callSeries(t, s, f.Token, http.MethodPost, "/todo-lists/"+f.EmptyTodoList.ID+"/todos", map[string]any{"title": "Woanders", "dueOn": "2030-01-04"}).body["id"]
 	path := "/todo-lists/" + f.TodoList.ID + "/series"
@@ -182,7 +182,7 @@ func TestWhatCannotRepeatIsRefusedWithItsCase(t *testing.T) {
 }
 
 func TestAnEditKeepsTheDayDetailsWhileRhythmAndFirstDayStay(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	seriesID := repeat(t, s, f, addTodoDue(t, s, f, "Abrechnung Projekte", "2030-01-04"), map[string]any{"rhythm": "monthlyOnDay", "day": 20})["id"].(string)
 	path := "/todo-series/" + seriesID
 
@@ -198,7 +198,7 @@ func TestAnEditKeepsTheDayDetailsWhileRhythmAndFirstDayStay(t *testing.T) {
 
 	for body, want := range map[string]string{
 		`{}`: "422 nothingToChange",
-		`{"assigneeIds": ["` + f.Stranger.ID + `"]}`: "422 personNotAProjectMember",
+		`{"assigneeIds": ["` + f.Stranger.ID + `"]}`: "422 personNotAnAreaMember",
 		`{"title": " "}`: "422 todoTitleMissing",
 		`{"schedule": {"rhythm": "yearly", "month": 4, "day": 31}}`: "422 todoSeriesScheduleInvalid",
 		`{"schedule": {"rhythm": "weekly", "weekdays": []}}`:        "422 todoSeriesScheduleInvalid",
@@ -222,7 +222,7 @@ func TestAnEditKeepsTheDayDetailsWhileRhythmAndFirstDayStay(t *testing.T) {
 
 // The fake's today is Sunday, 13 September 2026.
 func TestASeriesIsShownNowStoppedAndResumed(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	seriesID := repeat(t, s, f, addTodoDue(t, s, f, "Kasse zählen", "2026-09-13"), map[string]any{"rhythm": "weekly"})["id"].(string)
 	path := "/todo-series/" + seriesID
 
@@ -265,7 +265,7 @@ func TestASeriesIsShownNowStoppedAndResumed(t *testing.T) {
 }
 
 func TestASeriesPastItsLastDayIsFinishedAndOneBehindOwesTheLatestDayOnly(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	finished := repeat(t, s, f, addTodoDue(t, s, f, "Kasse zählen", "2026-09-13"), map[string]any{"rhythm": "weekly", "endsOn": "2026-09-13"})
 	expectPicked(t, "finished", finished, map[string]any{"state": "finished", "nextOccursOn": nil, "nextShowsOn": nil, "canShowNow": false})
 	if got := callSeries(t, s, f.Token, http.MethodPost, "/todo-series/"+finished["id"].(string)+"/show-now", nil).got; got != "422 todoSeriesFinished" {
@@ -284,7 +284,7 @@ func TestASeriesPastItsLastDayIsFinishedAndOneBehindOwesTheLatestDayOnly(t *test
 }
 
 func TestTheFixtureSeriesShowsItsNextOneAfterToday(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	series := callSeries(t, s, f.Token, http.MethodGet, "/todo-series/"+f.Series.ID, nil)
 	expectPicked(t, "fixture", series.body, map[string]any{
 		"state": "running", "nextOccursOn": "2026-09-17", "nextShowsOn": "2026-09-15", "canShowNow": true, "groupId": f.StageGroup.ID,
@@ -298,7 +298,7 @@ func TestTheFixtureSeriesShowsItsNextOneAfterToday(t *testing.T) {
 }
 
 func TestNobodyWhoMayNotReadTheListFindsItsSeries(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.Tokens["minka_pat_client"] = f.Client.ID
 	f.TodoList.HiddenFromClients = true
 	series := "/todo-series/" + f.Series.ID
@@ -329,8 +329,8 @@ func TestNobodyWhoMayNotReadTheListFindsItsSeries(t *testing.T) {
 	}
 }
 
-func TestEveryWayOfWritingIntoAnArchivedProjectOrListIsRefusedFirst(t *testing.T) {
-	s, f := New(t)
+func TestEveryWayOfWritingIntoAnArchivedAreaOrListIsRefusedFirst(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	notYetRepeating := addTodoDue(t, s, f, "Kasse zählen", "2030-01-07")
 	series := "/todo-series/" + f.Series.ID
 	ways := []struct {
@@ -344,17 +344,17 @@ func TestEveryWayOfWritingIntoAnArchivedProjectOrListIsRefusedFirst(t *testing.T
 		{http.MethodPost, series + "/stop", nil},
 	}
 
-	f.Project.Archived = true
+	f.Area.Archived = true
 	for _, way := range ways {
-		if got := callSeries(t, s, f.Token, way.method, way.path, way.body).got; got != "422 projectArchived" {
-			t.Errorf("%s %s in an archived project: %s", way.method, way.path, got)
+		if got := callSeries(t, s, f.Token, way.method, way.path, way.body).got; got != "422 areaArchived" {
+			t.Errorf("%s %s in an archived area: %s", way.method, way.path, got)
 		}
 	}
 	if got := callSeries(t, s, f.Token, http.MethodGet, series, nil).got; got != "200" {
 		t.Errorf("reading stays open: %s", got)
 	}
 
-	f.Project.Archived, f.TodoList.Archived = false, true
+	f.Area.Archived, f.TodoList.Archived = false, true
 	for _, way := range ways {
 		if got := callSeries(t, s, f.Token, way.method, way.path, way.body).got; got != "422 todoListArchived" {
 			t.Errorf("%s %s in an archived list: %s", way.method, way.path, got)
@@ -368,7 +368,7 @@ func TestEveryWayOfWritingIntoAnArchivedProjectOrListIsRefusedFirst(t *testing.T
 }
 
 func TestAnEditOverAVersionNotReadIsRefusedWithTheSeriesAsItStands(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/todo-series/" + f.Series.ID
 	read := callSeries(t, s, f.Token, http.MethodGet, path, nil).body["updatedAt"].(string)
 
@@ -397,7 +397,7 @@ func TestAnEditOverAVersionNotReadIsRefusedWithTheSeriesAsItStands(t *testing.T)
 // and refused before anything is written, and all of them are not found at a
 // series that does not exist.
 func TestTheSeriesIsLookedForBeforeItsBodyIsChecked(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	series := "/todo-series/" + f.Series.ID
 	invented := "/todo-series/01990000-0000-4000-8000-000000000000"
 	refusals := map[string]string{
@@ -420,7 +420,7 @@ func TestTheSeriesIsLookedForBeforeItsBodyIsChecked(t *testing.T) {
 		`{"schedule": {"instance": 5}}`:                        "422 todoSeriesScheduleInvalid",
 		`{"schedule": {"endsOn": "2030-02-30"}}`:               "422 todoSeriesDatesNotADate",
 		`{"schedule": {"startsOn": ""}}`:                       "422 todoSeriesDatesNotADate",
-		`{"assigneeIds": ["somebody"]}`:                        "422 personNotAProjectMember",
+		`{"assigneeIds": ["somebody"]}`:                        "422 personNotAnAreaMember",
 		`{"notes": 5}`:                                         "400 malformedBody",
 		`{"notes": null}`:                                      "422 nothingToChange",
 		`{"title": "", "notes": 5}`:                            "400 malformedBody",
@@ -486,7 +486,7 @@ func TestTheSeriesIsLookedForBeforeItsBodyIsChecked(t *testing.T) {
 }
 
 func TestPeopleAreSetAsAWholeAndStayWhereTheBodyNamesNone(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/todo-series/" + f.Series.ID
 	twice := callSeries(t, s, f.Token, http.MethodPatch, path, map[string]any{"assigneeIds": []string{f.Anke.ID, f.Client.ID, f.Anke.ID}})
 	if twice.got != "200" || len(twice.body["assignees"].([]any)) != 2 {
@@ -494,7 +494,7 @@ func TestPeopleAreSetAsAWholeAndStayWhereTheBodyNamesNone(t *testing.T) {
 	}
 
 	f.TodoList.HiddenFromClients = true
-	if got := callSeries(t, s, f.Token, http.MethodPatch, path, map[string]any{"notifiedIds": []string{f.Client.ID}}).got; got != "422 personNotAProjectMember" {
+	if got := callSeries(t, s, f.Token, http.MethodPatch, path, map[string]any{"notifiedIds": []string{f.Client.ID}}).got; got != "422 personNotAnAreaMember" {
 		t.Errorf("a client the list is hidden from: %s", got)
 	}
 	kept := callSeries(t, s, f.Token, http.MethodPatch, path, map[string]any{"title": "Abrechnung"})
@@ -508,7 +508,7 @@ func TestPeopleAreSetAsAWholeAndStayWhereTheBodyNamesNone(t *testing.T) {
 }
 
 func TestASeriesWhoseGroupIsInTheTrashMakesItsToDosLoose(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.StageGroup.Trashed = true
 	series := callSeries(t, s, f.Token, http.MethodGet, "/todo-series/"+f.Series.ID, nil)
 	expectPicked(t, "loose", series.body, map[string]any{"groupId": nil, "group": nil})
@@ -520,7 +520,7 @@ func TestASeriesWhoseGroupIsInTheTrashMakesItsToDosLoose(t *testing.T) {
 }
 
 func TestAWriteStandsAMomentAfterTheOneBefore(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	s.now = f.Series.UpdatedAt.Add(-time.Hour)
 	before := f.Series.UpdatedAt
 	callSeries(t, s, f.Token, http.MethodPatch, "/todo-series/"+f.Series.ID, map[string]any{"leadDays": 1})
@@ -532,7 +532,7 @@ func TestAWriteStandsAMomentAfterTheOneBefore(t *testing.T) {
 // An edit that changes nothing writes nothing: the answer is the series as it
 // stands, updatedAt stays, and a version not read is then no conflict.
 func TestAnEditThatChangesNothingWritesNothing(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/todo-series/" + f.Series.ID
 	read := callSeries(t, s, f.Token, http.MethodGet, path, nil)
 	sameAgain := map[string]any{
@@ -575,7 +575,7 @@ func TestAnEditThatChangesNothingWritesNothing(t *testing.T) {
 // the list is no difference, stays where the people are left out or nothing
 // changes, and goes with a write that names the people and changes anything.
 func TestAPersonHiddenFromTheListStaysUntilAWriteNamesThePeople(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/todo-series/" + f.Series.ID
 	f.Series.AssigneeIDs = []string{f.Bruno.ID, f.Client.ID}
 	f.TodoList.HiddenFromClients = true
@@ -595,9 +595,9 @@ func TestAPersonHiddenFromTheListStaysUntilAWriteNamesThePeople(t *testing.T) {
 // before every other value, and before the archive: a body without them
 // leaves them, "" empties them, and the files in them hang on the series.
 func TestTheNotesOfASeriesAreWrittenAndKeepTheirFiles(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/todo-series/" + f.Series.ID
-	file := &Upload{ID: newID(), Circle: f.Project.ID, Filename: "plan.pdf", ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
+	file := &Upload{ID: newID(), Circle: f.Area.ID, Filename: "plan.pdf", ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
 	foreign := &Upload{ID: newID(), Circle: "conversation:" + newID(), Filename: "other.pdf", ContentType: "application/pdf", Content: []byte("%PDF"), UploaderID: f.Bruno.ID}
 	s.Uploads = append(s.Uploads, file, foreign)
 	notes := `<p>Bring <action-text-attachment sgid="` + file.Handle() + `"></action-text-attachment><action-text-attachment sgid="` + foreign.Handle() + `"></action-text-attachment></p>`
@@ -642,7 +642,7 @@ func TestTheNotesOfASeriesAreWrittenAndKeepTheirFiles(t *testing.T) {
 }
 
 func TestNotesASeriesCannotTakeAreRefusedInMinkasOrder(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	path := "/todo-series/" + f.Series.ID
 	tooLong := "<p>" + strings.Repeat("x", 100001) + "</p>"
 	for _, c := range []struct {

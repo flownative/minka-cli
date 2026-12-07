@@ -29,7 +29,7 @@ func withTokens(s *Server, f *Fixture) {
 }
 
 func TestADocumentGoesIntoTheTrashAndComesBack(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	document := "/api/v1/documents/" + f.Document.ID
 
@@ -48,7 +48,7 @@ func TestADocumentGoesIntoTheTrashAndComesBack(t *testing.T) {
 // A folder takes what stands in it into the trash, and only the folder brings
 // it back: the upload is in the trash through it, not by itself.
 func TestAFolderGoesIntoTheTrashWithItsUploadAndComesBackWithIt(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	folder := "/api/v1/files-folders/" + f.Folder.ID
 	upload := "/api/v1/files-uploads/" + f.FilesUpload.ID
 
@@ -77,7 +77,7 @@ func TestAFolderGoesIntoTheTrashWithItsUploadAndComesBackWithIt(t *testing.T) {
 // An entry that went into the trash by itself before its folder did comes
 // back only after the folder, and the trash says what is in its way.
 func TestAnEntryWhoseFolderIsInTheTrashIsBlockedByIt(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	upload := "/api/v1/files-uploads/" + f.FilesUpload.ID
 	orderSteps(t, s, []orderStep{
 		{"the upload", f.Token, http.MethodDelete, upload, "", "204"},
@@ -100,7 +100,7 @@ func TestAnEntryWhoseFolderIsInTheTrashIsBlockedByIt(t *testing.T) {
 }
 
 func TestEntriesGoIntoTheArchiveAndComeBack(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	document := "/api/v1/documents/" + f.DocumentInFolder.ID
 	upload := "/api/v1/files-uploads/" + f.FilesUpload.ID
 	folder := "/api/v1/files-folders/" + f.Folder.ID
@@ -131,7 +131,7 @@ func TestEntriesGoIntoTheArchiveAndComeBack(t *testing.T) {
 // The archive of a tool lists what went into it itself, at any depth, the one
 // archived last first, and says which of them a folder above holds back.
 func TestTheArchiveOfAToolListsItsEntriesLastArchivedFirst(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	f.Document.Archived = true
 	archivedBelow := &Document{ID: newID(), Title: "Below", FolderID: f.ArchivedFolder.ID, Archived: true, CreatorID: f.Bruno.ID}
 	f.Files.Documents = append(f.Files.Documents, archivedBelow)
@@ -141,7 +141,7 @@ func TestTheArchiveOfAToolListsItsEntriesLastArchivedFirst(t *testing.T) {
 	var order []string
 	for _, entry := range got {
 		order = append(order, entry["kind"].(string)+" "+entry["title"].(string))
-		if entry["projectId"] != f.Project.ID || entry["appUrl"] == "" {
+		if entry["areaId"] != f.Area.ID || entry["appUrl"] == "" {
 			t.Fatalf("entry %v", entry)
 		}
 		if (entry["id"] == archivedBelow.ID) != (entry["archivedWithAFolderAbove"] == true) {
@@ -172,7 +172,7 @@ func TestTheArchiveOfAToolListsItsEntriesLastArchivedFirst(t *testing.T) {
 }
 
 func TestFoldersAreMadeRenamedAndMovedAndEntriesMoveBetweenThem(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	tool := "/api/v1/files-tools/" + f.Files.ID + "/folders"
 
 	got, made := answerTo(t, s, f.Token, http.MethodPost, tool, `{"title":" Offers ","folderId":"`+f.Folder.ID+`"}`)
@@ -208,14 +208,14 @@ func TestFoldersAreMadeRenamedAndMovedAndEntriesMoveBetweenThem(t *testing.T) {
 	}
 }
 
-// In an archived project every write is refused as such, a move to where
+// In an archived area every write is refused as such, a move to where
 // the entry stands writes nothing and is answered as done.
-func TestAnArchivedProjectTakesNoneOfIt(t *testing.T) {
-	s, f := New(t)
+func TestAnArchivedAreaTakesNoneOfIt(t *testing.T) {
+	s, f := newSpeakingArea(t)
 	versionID := f.Document.versions()[0].ID
 	trashed := &Document{ID: newID(), Title: "Old", CreatorID: f.Bruno.ID, EntryState: EntryState{Trashed: true}}
 	f.Files.Documents = append(f.Files.Documents, trashed)
-	f.Project.Archived = true
+	f.Area.Archived = true
 	document := "/api/v1/documents/" + f.Document.ID
 	upload := "/api/v1/files-uploads/" + f.FilesUpload.ID
 	folder := "/api/v1/files-folders/" + f.Folder.ID
@@ -237,14 +237,14 @@ func TestAnArchivedProjectTakesNoneOfIt(t *testing.T) {
 		{http.MethodPost, folder + "/archive", ""},
 		{http.MethodPost, "/api/v1/files-folders/" + f.ArchivedFolder.ID + "/moves", `{"folderId":null}`},
 	} {
-		steps = append(steps, orderStep{one[1], f.Token, one[0], one[1], one[2], "422 projectArchived"})
+		steps = append(steps, orderStep{one[1], f.Token, one[0], one[1], one[2], "422 areaArchived"})
 	}
 	steps = append(steps,
-		orderStep{"a move to where it stands", f.Token, http.MethodPost, upload + "/moves", `{"folderId":"` + f.Folder.ID + `"}`, "422 projectArchived"},
-		orderStep{"a move into an archived folder", f.Token, http.MethodPost, upload + "/moves", `{"folderId":"` + f.ArchivedFolder.ID + `"}`, "422 projectArchived"},
-		orderStep{"a folder into itself", f.Token, http.MethodPost, folder + "/moves", `{"folderId":"` + f.Folder.ID + `"}`, "422 projectArchived"},
-		orderStep{"a folder made in an archived folder", f.Token, http.MethodPost, "/api/v1/files-tools/" + f.Files.ID + "/folders", `{"title":"New","folderId":"` + f.ArchivedFolder.ID + `"}`, "422 projectArchived"},
-		orderStep{"a document written in an archived folder", f.Token, http.MethodPost, "/api/v1/files-tools/" + f.Files.ID + "/documents", `{"title":"New","audience":"nobody","folderId":"` + f.ArchivedFolder.ID + `"}`, "422 projectArchived"},
+		orderStep{"a move to where it stands", f.Token, http.MethodPost, upload + "/moves", `{"folderId":"` + f.Folder.ID + `"}`, "422 areaArchived"},
+		orderStep{"a move into an archived folder", f.Token, http.MethodPost, upload + "/moves", `{"folderId":"` + f.ArchivedFolder.ID + `"}`, "422 areaArchived"},
+		orderStep{"a folder into itself", f.Token, http.MethodPost, folder + "/moves", `{"folderId":"` + f.Folder.ID + `"}`, "422 areaArchived"},
+		orderStep{"a folder made in an archived folder", f.Token, http.MethodPost, "/api/v1/files-tools/" + f.Files.ID + "/folders", `{"title":"New","folderId":"` + f.ArchivedFolder.ID + `"}`, "422 areaArchived"},
+		orderStep{"a document written in an archived folder", f.Token, http.MethodPost, "/api/v1/files-tools/" + f.Files.ID + "/documents", `{"title":"New","audience":"nobody","folderId":"` + f.ArchivedFolder.ID + `"}`, "422 areaArchived"},
 		orderStep{"a move without its field", f.Token, http.MethodPost, upload + "/moves", `{}`, "422 folderIdMissing"},
 		orderStep{"a move into no folder", f.Token, http.MethodPost, upload + "/moves", `{"folderId":"` + f.OtherFiles.ID + `"}`, "422 folderUnknown"},
 		orderStep{"a title the web refuses", f.Token, http.MethodPatch, folder, `{"title":""}`, "422 folderTitleMissing"},
@@ -256,7 +256,7 @@ func TestAnArchivedProjectTakesNoneOfIt(t *testing.T) {
 // A client puts away only what they made, brings nothing back and restores no
 // version; making a folder and putting it away again is theirs to do.
 func TestAClientPutsAwayOnlyTheirOwnAndBringsNothingBack(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	versionID := f.Document.versions()[0].ID
 	upload := "/api/v1/files-uploads/" + f.FilesUpload.ID
@@ -303,7 +303,7 @@ func TestAClientPutsAwayOnlyTheirOwnAndBringsNothingBack(t *testing.T) {
 }
 
 func TestOnlyTheTeamShowsANewFolderToClientsAndOnlyAtTheTop(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	tool := "/api/v1/files-tools/" + f.Files.ID + "/folders"
 	for _, c := range []struct {
 		body  string
@@ -320,7 +320,7 @@ func TestOnlyTheTeamShowsANewFolderToClientsAndOnlyAtTheTop(t *testing.T) {
 }
 
 func TestAnEarlierVersionOfADocumentBecomesTheCurrentOne(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	document := "/api/v1/documents/" + f.Document.ID
 	first := f.Document.versions()[0].ID
@@ -352,7 +352,7 @@ func TestAnEarlierVersionOfADocumentBecomesTheCurrentOne(t *testing.T) {
 // A draft is at none of these addresses, and its author alone finds it in
 // the trash, where it cannot be brought back.
 func TestADraftIsAtNoneOfTheseAddresses(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	withTokens(s, f)
 	draft := "/api/v1/documents/" + f.DraftDocument.ID
 	orderSteps(t, s, []orderStep{
@@ -373,7 +373,7 @@ func TestADraftIsAtNoneOfTheseAddresses(t *testing.T) {
 }
 
 func TestAnOutsiderIsToldNothing(t *testing.T) {
-	s, f := New(t)
+	s, f := newSpeakingArea(t)
 	var steps []orderStep
 	for _, one := range [][3]string{
 		{http.MethodGet, "/api/v1/files-tools/" + f.Files.ID + "/archive", ""},
@@ -394,7 +394,7 @@ func TestAnOutsiderIsToldNothing(t *testing.T) {
 
 func trashOf(t *testing.T, s *Server, f *Fixture, token string) []map[string]any {
 	t.Helper()
-	code, rows := answerList(t, s, token, "/api/v1/projects/"+f.Project.ID+"/trash")
+	code, rows := answerList(t, s, token, "/api/v1/areas/"+f.Area.ID+"/trash")
 	if code != "200" {
 		t.Fatalf("the trash: %s", code)
 	}

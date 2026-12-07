@@ -1,14 +1,14 @@
 # Calendars and events
 
-A calendar of a project holds **events**: one-off, all-day or repeating.
-`events tools` lists the calendars of a project, `events list` and `events
+A calendar of an area holds **events**: one-off, all-day or repeating.
+`events tools` lists the calendars of an area, `events list` and `events
 show` read, `events create`, `edit` and `delete` write
 ([C-098](../decisions.md#c-098)), and `events comments` reads and writes the
 comments under an event ([C-095](../decisions.md#c-095)); `events meeting`
 reads and keeps the agenda of an event, for which see
 [Meetings](meetings.md). Beside its events a
-calendar shows what of its project is due, unless its team chose otherwise
-with `events settings`, and `events mine` reads My calendar, across projects
+calendar shows what of its area is due, unless its team chose otherwise
+with `events settings`, and `events mine` reads My calendar, across areas
 ([C-106](../decisions.md#c-106)). `events tool <toolId>` reads one calendar by
 its ID alone: the fields of every tool read so ([C-120](../decisions.md#c-120))
 and `content`, what it shows beside its events.
@@ -33,14 +33,14 @@ hiding it, renaming or removing a calendar, and changing or leaving out a
 
 ## What a read hands over
 
-`GET projects/{projectId}/calendars` lists the calendars in use as `id`,
+`GET areas/{areaId}/calendars` lists the calendars in use as `id`,
 `title` and `appUrl`; one no longer in use is not listed and is still read and
 written at its own address. `GET calendars/{toolId}` answers a calendar with
-its `projectId`, `project` and `content`, which `events create` reads to look
+its `areaId`, `area` and `content`, which `events create` reads to look
 up a person given by name.
 
-`GET events/{eventId}` answers the event: `id`, `projectId`, `toolId`,
-`project`, `tool`, `title`, `allDay`, the time, `schedule`, `timeZone`,
+`GET events/{eventId}` answers the event: `id`, `areaId`, `toolId`,
+`area`, `tool`, `title`, `allDay`, the time, `schedule`, `timeZone`,
 `description`, `descriptionSource`, `attachments`, `joinUrl`, `highlighted`,
 `participants` (in the order they were put on, those of one write among
 themselves in no promised order), `commentCount`, `createdAt`,
@@ -89,7 +89,7 @@ themselves are Minka's to judge (`eventsSpanNotADay`, `eventsSpanOutOfOrder`,
   so one that started the evening before reaches in.
 - **Order:** by the first occurrence in the span, an all-day one counted from
   midnight UTC of its first day, and then by when the event was added.
-- A line carries neither `description` nor `project`, `tool`, `createdAt` and
+- A line carries neither `description` nor `area`, `tool`, `createdAt` and
   `creator`.
 
 **The CLI works out no occurrence and no day.** What it shows is what Minka
@@ -100,18 +100,18 @@ machine.
 
 `content` is `eventsAndDatedItems`, which a calendar has until somebody
 chooses, or `eventsOnly`. With the first, `datedItems` holds the open to-dos
-and cards **of the calendar's project** due in the span, whoever they belong
+and cards **of the calendar's area** due in the span, whoever they belong
 to; with the second it is `[]`. Each item is `id`, `kind` (`todo` or `card`),
-`projectId`, `toolId` (the To-dos tool or the board), `cardId` (`null`),
+`areaId`, `toolId` (the To-dos tool or the board), `cardId` (`null`),
 `title`, `dueOn`, `placeTitle` (the list of a to-do, the board of a card) and
-`appUrl`; it carries no `project`.
+`appUrl`; it carries no `area`.
 
 - **Left out:** a done to-do; a card that stands in Done or was completed in
   another column; what is in the trash or in the archive; a to-do in a list
   that is archived or in the trash, or in a group in the trash; a card in a
   column in the trash; what a client is not shown, and everything in a tool
   hidden from them or in the trash. A step never stands in a calendar's span.
-- An **archived project** still carries its dated items: the span is read
+- An **archived area** still carries its dated items: the span is read
   there as before.
 - **Order:** by `dueOn`, then by `title` with only A to Z lowercased and
   compared byte by byte, then by `id`: `10` before `9`, `apple` before
@@ -131,7 +131,7 @@ longer in use takes it. The order of the refusals: the 404 of a calendar not
 there or not visible, before the body; then the media type and the JSON, and
 `content` no string (400); `{}` or `content: null` is `nothingToChange`, which
 the CLI cannot send; another value `calendarContentUnknown`; then
-`projectArchived`, for a client of the project too; and only then the 404 of a
+`areaArchived`, for a client of the area too; and only then the 404 of a
 client, the same body as for a calendar not there. A Minka without the address
 answers with a page of its web: exit 2, and the message says that the host
 cannot choose, not that the calendar is missing.
@@ -144,16 +144,16 @@ calendar, and what a calendar chose to show does not touch it. The span is
 read, bounded and refused exactly as that of a calendar, in the reader's days,
 and the CLI refuses a call without both days as a usage error.
 
-- It reaches every project the reader is a **member of and that is active**;
-  an archived project, and one they left, stand nowhere in it.
+- It reaches every area the reader is a **member of and that is active**;
+  an archived area, and one they left, stand nowhere in it.
 - **`events`** are those the reader **takes part in**, wherever they were
   added, under the same rules of visibility and occurrence as a calendar's
-  span, each line with `toolId` and `project` (`id`, `name`) besides. A
+  span, each line with `toolId` and `area` (`id`, `name`) besides. A
   calendar no longer in use still counts. Order: by the first occurrence in
   the span, then by when the event was added, across calendars.
 - **`datedItems`** are the open to-dos, cards and steps **assigned to the
   reader** and due in the span, each shaped as in a calendar's span with
-  `project` (`id`, `name`) besides. A step has `kind` `step`, `toolId` its
+  `area` (`id`, `name`) besides. A step has `kind` `step`, `toolId` its
   board, `cardId` its card, `placeTitle` the title of its card and `appUrl` the
   page of its card. A to-do of which only a subtask is the reader's stays out,
   and a subtask is never an entry. A card is left out where a calendar's span
@@ -187,14 +187,14 @@ address starting with `http://` or `https://`, at most 2000 characters;
 `--highlighted=false` takes it off.
 
 **People.** `--participant` takes an ID, `me`, an e-mail address or a name,
-looked up among the members of the project, which `create` reads the calendar
+looked up among the members of the area, which `create` reads the calendar
 and `edit` the event for, and only where a name or an address is given. On an
 edit it is the **whole set**: whoever takes part and is not named again is
 taken off, those named again keep their place and newcomers follow, among
 themselves in no order Minka promises; `--no-participants` sends `[]`. Only
-a member of the project the event is shown to can take part: what the team
+a member of the area the event is shown to can take part: what the team
 adds is shown to no client, so a client named is `personCannotSeeIt`, and
-somebody outside the project `personNotAProjectMember`.
+somebody outside the area `personNotAnAreaMember`.
 
 **No guard.** A change takes no `expectedUpdatedAt` and the event carries no
 `updatedAt`: the last write wins. A change that asks for what stands already
@@ -258,13 +258,13 @@ the **type of every field** (400): `title`, `description`, `joinUrl`,
 `schedule` and its fields. On an edit then `nothingToChange`, which the CLI
 catches as a usage error before anything goes out. Then each value (422):
 the title, the time, the link, a participant that is no identifier
-(`personNotAProjectMember`), the fields of the schedule, the zone, `--ends-on`
+(`personNotAnAreaMember`), the fields of the schedule, the zone, `--ends-on`
 against the first day, the schedule itself, the schedule against the first
 day — or, on an edit without one, `eventRepetitionKeepsItsFirstDay` — and the
-description. Then `projectArchived`, also for a change that would change
+description. Then `areaArchived`, also for a change that would change
 nothing, and only then the people, one at a time in the order given
-(`personNotAProjectMember`, `personCannotSeeIt`). Reading stays open in an
-archived project.
+(`personNotAnAreaMember`, `personCannotSeeIt`). Reading stays open in an
+archived area.
 
 ## Comments
 
@@ -279,10 +279,10 @@ occurrence has no identifier of its own, and none of its own comments.
 **`events show` carries no comments**, only `commentCount`. `events comments
 list` reads them, and `events comments edit` reads the event and its comments
 first, for the files and mentions a comment of one's own may carry; the guard
-stands aside in an archived project ([C-082](../decisions.md#c-082)).
+stands aside in an archived area ([C-082](../decisions.md#c-082)).
 
 The event is looked up as for any other request: an event in the trash, one of
-a project the person is no member of, and for a client one not shown to
+an area the person is no member of, and for a client one not shown to
 clients or in a calendar hidden from them answer 404 at all six addresses. A
 calendar no longer in use takes comments. Minka reads the
 body before it looks for the event on a write, a change and a reaction, so a
@@ -291,8 +291,8 @@ unreachable from here. Then: the event (404), a comment that is no identifier
 or not under this event (404), the text (`commentMissing`, `commentTooLong`,
 `commentHasControlCharacters`, `commentNotReadable`) or the reaction
 (`reactionMissing`, `reactionTooLong`, `reactionHasControlCharacters`), then
-`projectArchived`, and last the 404 of a comment that is not one's own. In an
-archived project every write is `projectArchived`, somebody else's comment
+`areaArchived`, and last the 404 of a comment that is not one's own. In an
+archived area every write is `areaArchived`, somebody else's comment
 included; reading stays open.
 
 ## Codes
@@ -305,7 +305,7 @@ included; reading stays open.
 `eventRepetitionScheduleInvalid`, `eventRepetitionDatesNotADate`,
 `eventRepetitionDatesOutOfOrder`, `eventRepetitionTimeZoneUnknown`,
 `eventRepetitionDoesNotFit`, `eventRepetitionKeepsItsFirstDay`,
-`calendarContentUnknown`, `personNotAProjectMember`, `personCannotSeeIt`,
-`projectArchived` and `nothingToChange` (422), and under the comments those of
+`calendarContentUnknown`, `personNotAnAreaMember`, `personCannotSeeIt`,
+`areaArchived` and `nothingToChange` (422), and under the comments those of
 a comment and a reaction, all exit 9, each with a hint that says what can be
 done.

@@ -7,11 +7,11 @@ import (
 	"strconv"
 )
 
-// The Posts tool of a project: posts that went out, the kinds they are filed
+// The Posts tool of an area: posts that went out, the kinds they are filed
 // under, their archive and the comments under them. A draft is at no address,
 // its author included.
 
-// PostsTool is one Posts tool of a project.
+// PostsTool is one Posts tool of an area.
 type PostsTool struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
@@ -24,8 +24,8 @@ type PostsToolReference struct {
 	Title string `json:"title"`
 }
 
-// PostCategory is one kind of post a project offers. Every Posts tool of the
-// project shares the list. An emoji is part of the name; the `emoji` Minka
+// PostCategory is one kind of post an area offers. Every Posts tool of the
+// area shares the list. An emoji is part of the name; the `emoji` Minka
 // still sends beside it is always empty and is not read.
 type PostCategory struct {
 	ID   string `json:"id"`
@@ -66,9 +66,9 @@ type ArchivedPost struct {
 // Post is one post that went out, with everything said under it.
 type Post struct {
 	ID         string             `json:"id"`
-	ProjectID  string             `json:"projectId"`
+	AreaID     string             `json:"areaId"`
 	ToolID     string             `json:"toolId"`
-	Project    ProjectReference   `json:"project"`
+	Area       AreaReference      `json:"area"`
 	Tool       PostsToolReference `json:"tool"`
 	Title      string             `json:"title"`
 	Body       string             `json:"body"`       // the stored HTML
@@ -122,10 +122,10 @@ func postsToolPath(toolID string) string {
 	return "/posts-tools/" + url.PathEscape(toolID)
 }
 
-// PostsTools lists the Posts tools of a project that are in use, in the order
-// of the project page.
-func (c *Client) PostsTools(ctx context.Context, projectID string) (Result[[]PostsTool], error) {
-	return request[[]PostsTool](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/posts", nil)
+// PostsTools lists the Posts tools of an area that are in use, in the order
+// of the area page.
+func (c *Client) PostsTools(ctx context.Context, areaID string) (Result[[]PostsTool], error) {
+	return request[[]PostsTool](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/posts", nil)
 }
 
 // PostsTool reads a Posts tool by its identifier alone.
@@ -133,10 +133,10 @@ func (c *Client) PostsTool(ctx context.Context, toolID string) (Result[Tool], er
 	return request[Tool](ctx, c, http.MethodGet, postsToolPath(toolID), nil)
 }
 
-// PostCategories lists the kinds of post of a project, in the order its
+// PostCategories lists the kinds of post of an area, in the order its
 // members put them.
-func (c *Client) PostCategories(ctx context.Context, projectID string) (Result[[]PostCategory], error) {
-	return request[[]PostCategory](ctx, c, http.MethodGet, "/projects/"+url.PathEscape(projectID)+"/post-categories", nil)
+func (c *Client) PostCategories(ctx context.Context, areaID string) (Result[[]PostCategory], error) {
+	return request[[]PostCategory](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/post-categories", nil)
 }
 
 // Posts reads one page of the posts of a tool. A page after the first starts

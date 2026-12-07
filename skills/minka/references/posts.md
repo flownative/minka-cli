@@ -7,9 +7,9 @@ it may be filed under, and comments. `posts …` reads and writes them;
 ## Commands
 
 ```bash
-minka posts tools <projectId> --json
+minka posts tools <areaId> --json
 minka posts tool <toolId> --json
-minka posts categories <projectId> --json
+minka posts categories <areaId> --json
 minka posts list <toolId> [--limit <n>] [--before <next>] --json
 minka posts list <toolId> --archived --json
 minka posts show <postId> --json
@@ -30,10 +30,10 @@ minka posts comments unreact <postId> <commentId> 👍 --json
 
 ## Reading
 
-- `posts tools <projectId>` lists the Posts tools in use, `posts tool
+- `posts tools <areaId>` lists the Posts tools in use, `posts tool
   <toolId>` one tool by its ID alone; `posts categories
-  <projectId>` the kinds a post can be filed under, which every tool of the
-  project shares. An emoji is part of a kind's name ("📢 Announcement"), and a
+  <areaId>` the kinds a post can be filed under, which every tool of the
+  area shares. An emoji is part of a kind's name ("📢 Announcement"), and a
   post's `category` is that name; the `emoji` beside it is deprecated and
   always empty — do not read it.
 - `posts list <toolId>` lists the posts that went out: **pinned ones first**,
@@ -61,13 +61,13 @@ minka posts comments unreact <postId> <commentId> 👍 --json
   with one `--notify <person>` per person, or `nobody`; the hint of
   `notifyIdsMissing` and `notifyIdsWithoutChosenAudience` says which flag to
   change. A person named more than once is told once.
-- **A post written here is shown to no client of the project.** Naming a client,
+- **A post written here is shown to no client of the area.** Naming a client,
   or an agent working for one, is always exit 9 `personCannotSeeIt`: nothing
   was written, the same request is refused again, and the only way on is to
   name somebody else. `everybody` refuses nobody; it puts the clients on the
   post's list, but they are not notified and cannot open it.
 - `posts edit <postId>` changes the title, the body, the kind or several;
-  what is not given stays, and the change tells nobody. Anybody in the project
+  what is not given stays, and the change tells nobody. Anybody in the area
   may change any post. `--title ""` is exit 9 `postTitleMissing` and `--body ""`
   exit 9 `postBodyMissing`: neither can be emptied. `--no-category` takes the
   kind off. A post with files or mentions is not replaced by a body without
@@ -79,7 +79,7 @@ minka posts comments unreact <postId> <commentId> 👍 --json
   `posts unarchive`. A pinned post keeps its pin there and is on top again when
   it comes back. Archiving a post in the trash is exit 9 `postInTrash`.
 - `posts delete` puts a post into the trash, from the list or from the archive;
-  anybody in the project may. It comes back on the web only.
+  anybody in the area may. It comes back on the web only.
 - `posts comments create|edit|delete|react|unreact <postId> …` work as under a
   card. Only the author changes or removes a comment; somebody else's is exit 2.
 
@@ -87,23 +87,23 @@ minka posts comments unreact <postId> <commentId> 👍 --json
 
 For a new post: exit 2 for a tool that is not there **before** anything else,
 then the title, the body, the audience and the people it names, then
-`projectArchived`, then `postCategoryUnknown`, then the people one at a time
-(`personNotAProjectMember`, `personCannotSeeIt`). For an edit: exit 2, then the
-title and the body, then `projectArchived`, `postArchived` and
+`areaArchived`, then `postCategoryUnknown`, then the people one at a time
+(`personNotAnAreaMember`, `personCannotSeeIt`). For an edit: exit 2, then the
+title and the body, then `areaArchived`, `postArchived` and
 `postCategoryUnknown`. For pin, unpin, a comment and archiving:
-`projectArchived` before `postArchived` — except that archiving a post in the
+`areaArchived` before `postArchived` — except that archiving a post in the
 trash says `postInTrash` first. `posts edit --body` and `posts comments edit`
 read the post first; `posts comments edit` reads you (`me`) as well where the
-comment carries files or mentions, and both read the archived projects where
+comment carries files or mentions, and both read the archived areas where
 their guard over files is about to refuse. That guard never comes before
-`projectArchived` or `postArchived`.
+`areaArchived` or `postArchived`.
 
 ## Codes of this part
 
 `postTitleMissing`, `postTitleTooLong`, `postTitleHasControlCharacters`,
 `postBodyMissing`, `postBodyTooLong`, `postBodyNotReadable`,
 `postCategoryUnknown`, `decisionBlockInvalid`, `notifyIdsMissing`, `notifyIdsWithoutChosenAudience`,
-`personNotAProjectMember`, `personCannotSeeIt` (a person to replace, not input
+`personNotAnAreaMember`, `personCannotSeeIt` (a person to replace, not input
 to fix), `postArchived`, `postNotArchived`, `postInTrash`,
-`postsLimitNotANumber`, `postsBeforeUnknown`, `projectArchived` and the comment
+`postsLimitNotANumber`, `postsBeforeUnknown`, `areaArchived` and the comment
 and reaction codes a card knows, all exit 9.

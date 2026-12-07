@@ -196,7 +196,7 @@ with an ellipsis and stand whole in the description.
 data is the new card. A step that is a card already is exit 9 (validation)
 with stepIsACard, and one that is a to-do with stepIsATodo: a to-do does not
 become a card. Words Minka refuses as the title of a card, and people who
-may not be on a card of the project, refuse it with exit 9 as a new card would
+may not be on a card of the area, refuse it with exit 9 as a new card would
 be refused, and nothing is written. A Minka that knows no card steps yet is
 exit 2 (not_found).
 

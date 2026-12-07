@@ -66,7 +66,7 @@ gives is `shortUrl`, or `appUrl` for a decision without one
 
 ## Reading
 
-`GET projects/{projectId}/decisions` lists the tools in use, `GET
+`GET areas/{areaId}/decisions` lists the tools in use, `GET
 decisions-tools/{toolId}` one by its ID alone (C-120), `GET
 decisions-tools/{toolId}/statuses` its statuses in their order. A status
 carries `id`, `name`, `customName` and `role`; a status the team added has no
@@ -83,7 +83,7 @@ Every status is listed unless `--status` names one; `--holds` is `--status
 holds`. A status is named by its ID or by its role, in any case; it goes
 out in lowercase, the form Minka keeps both in and compares them in
 ([C-165](../decisions.md#c-165)). `--label` takes an ID or the name of a label
-of the project, looked up before the list is read
+of the area, looked up before the list is read
 ([C-171](../decisions.md#c-171)); `--applies-to-card` and `--applies-to-event`
 narrow to one subject, `--set-by-agent` (`?setBy=agent`) to the decisions
 whose status an agent set. That includes an earlier decision an agent
@@ -140,9 +140,9 @@ the event does not repeat. What the decision applies to is named by
 `--applies-to-event` ([C-166](../decisions.md#c-166)). `--visible-to-clients`
 goes with a new decision only.
 
-`--label`, repeatable, takes an ID or the name of a label of the project.
-Every one is looked up among the project's labels before anything is
-written: one the project lacks is exit 2, two of one scope exit 9 with
+`--label`, repeatable, takes an ID or the name of a label of the area.
+Every one is looked up among the area's labels before anything is
+written: one the area lacks is exit 2, two of one scope exit 9 with
 `meta.apiCode` `labelsShareAScope`, as Minka refuses them, and a label named
 twice goes once ([C-178](../decisions.md#c-178)). Since Minka
 takes no labels with one new decision, a single decision is written first and
@@ -196,9 +196,9 @@ their fields go all or none with `--title` or `--titles-from`.
 Minka takes `everybody` where `audience` is absent, `chosen` with the people
 of `notifyIds`, who then follow the decision, or `nobody`. A person of
 `--notify` is an ID, `me`, an e-mail address or a name, looked up among the
-members of the project, sent as IDs. Which people go with which audience is
+members of the area, sent as IDs. Which people go with which audience is
 Minka's rule and left to it: `decisionAudienceUnknown`, `notifyIdsMissing`,
-`notifyIdsWithoutChosenAudience`, `personNotAProjectMember` (also for a value
+`notifyIdsWithoutChosenAudience`, `personNotAnAreaMember` (also for a value
 that is no ID), `personCannotSeeIt` (a client chosen who is not shown the
 decision) and 400 `malformedBody` (`notifyIds` no list of strings) each get a
 hint. The CLI checks only the word of `--audience`, exit 1
@@ -233,7 +233,7 @@ another status draws a `notice` saying so ([C-169](../decisions.md#c-169)).
 
 `decisions delete` puts a decision into the trash, 204; a client only one of
 their own. `decisions label` and `unlabel` work as for a card, with the labels
-of the decision's tool and project (see [Labels](labels.md)).
+of the decision's tool and area (see [Labels](labels.md)).
 
 `decisions history add <decisionId> <address>` and `consequences add` append
 an entry: an address of this Minka, a `#` card name, or for the history a
@@ -251,23 +251,23 @@ the body, the day, the status, who decided, the event and the votes, then the
 earlier decision named twice or malformed, the shape of `appliesTo`,
 `validUntil` and `reviewOn`, then the audience (its word, the shape of
 `notifyIds`, a value that is no ID, then the people missing or without
-`chosen`), then the archived project, then a subject and an earlier decision
+`chosen`), then the archived area, then a subject and an earlier decision
 that are unknown, then the people chosen. Several at once: 415 and 400, the
 tool (404), `titles` (400 no list of strings, `decisionsMissing`,
 `decisionsTooMany`, then `decisionLinesRefused` with every refused sentence),
 the day, the status, who decided, the event, the shape of `appliesTo`, the
 audience, then `labelIds` (400, a client 404, `labelUnknown`), then the
-archived project, an unknown subject, `labelsShareAScope` and the people
+archived area, an unknown subject, `labelsShareAScope` and the people
 chosen. A change follows the same order
 after the decision (404), except that it meets the people chosen right after
-the archived project, before an unknown earlier decision, which it meets
+the archived area, before an unknown earlier decision, which it meets
 before an unknown subject. A change of a decision of the archive is 422
-`decisionArchived` once the project is known to take writes, before the
+`decisionArchived` once the area is known to take writes, before the
 people chosen; exit 9, with a hint that it is read and comes out of the
 archive on the web only. The
 people chosen are met in the order given, the writer and anybody met before
 passed over, and only where the decision is announced; the first who cannot
 be told decides: `personCannotSeeIt` for a client the decision is not shown
-to, `personNotAProjectMember` for anybody else. An entry, a
-label and a move of an entry meet the archived project, then
+to, `personNotAnAreaMember` for anybody else. An entry, a
+label and a move of an entry meet the archived area, then
 `decisionArchived`.

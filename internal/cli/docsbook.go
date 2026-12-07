@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const bookNotFoundHint = "The folder stands in no book, there is no such folder, it or a folder above it is in the trash, it belongs to a project you are not a member of, or you are a client of the project and it is not shown to you. A folder becomes a book with: minka docs folders edit <folderId> --book"
+const bookNotFoundHint = "The folder stands in no book, there is no such folder, it or a folder above it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. A folder becomes a book with: minka docs folders edit <folderId> --book"
 
 func (a *app) newDocsBookCmd() *cobra.Command {
 	return &cobra.Command{
@@ -77,7 +77,7 @@ Each place has an order of its own: a folder does not take the order of the
 one above it. Marking a folder as a book arranges it and every folder in it by
 hand.
 
-Only the team chooses the order: a client of the project exits 2 (not_found).
+Only the team chooses the order: a client of the area exits 2 (not_found).
 An archived folder keeps its order until it is back (folderArchived).`,
 		Example: `  minka docs order 0199... manual --json
   minka docs order 0199... automatic --folder 0199... --json`,
@@ -106,7 +106,7 @@ An archived folder keeps its order until it is back (folderArchived).`,
 				case e.APICode == apiCodeOrderUnknown:
 					e.Hint = "This CLI sends only automatic or manual, so the Minka it talks to reads the request otherwise."
 				case e.Code == CodeNotFound:
-					e.Hint = filesToolNotFoundHint + " Only the team chooses the order: a client of the project meets the same."
+					e.Hint = filesToolNotFoundHint + " Only the team chooses the order: a client of the area meets the same."
 				}
 				return e
 			}

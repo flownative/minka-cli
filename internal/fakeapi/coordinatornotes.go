@@ -36,7 +36,7 @@ func (s *Server) consoleOfTheNotes(w http.ResponseWriter, r *http.Request, perso
 }
 
 // coordinatorNotes answers the notes in force. Whoever reads the console
-// reads them, an agent without a claim and in an archived project as well.
+// reads them, an agent without a claim and in an archived area as well.
 func (s *Server) coordinatorNotes(w http.ResponseWriter, r *http.Request, person *Person) {
 	_, console := s.consoleOfTheNotes(w, r, person)
 	if console == nil {
@@ -65,7 +65,7 @@ func (s *Server) coordinatorNotesHistory(w http.ResponseWriter, r *http.Request,
 // control characters, invisible ones, the length); the expectation, which has
 // to be named, null included; an empty text, which needs "allowEmpty", read
 // only for an empty text; the session, read last. Then the write itself: an
-// archived project, or a session that does not hold the board, before the
+// archived area, or a session that does not hold the board, before the
 // text in force, which writes nothing and is no conflict whatever was
 // expected, before a version newer than the one expected.
 func (s *Server) writeCoordinatorNotes(w http.ResponseWriter, r *http.Request, person *Person) {
@@ -137,7 +137,7 @@ func (s *Server) writeCoordinatorNotes(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 
-	if s.refusedAsArchived(w, s.projectOf(board)) {
+	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return
 	}
 	if held := s.coordinatorOf(board, person); held == nil || held.Session != deref(session) {

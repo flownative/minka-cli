@@ -16,8 +16,8 @@ func TestTheTemplatesInUseAreListedWithTheirLibrary(t *testing.T) {
 	env, r := e.runJSON("", "todolists", "templates")
 	expectCode(t, r, ExitOK)
 	library := decode(t, env.Data)
-	if library["projectId"] != f.TemplateLibrary.ID || library["toolId"] != f.Templates.ID {
-		t.Fatalf("the library is named as project %v, tool %v", library["projectId"], library["toolId"])
+	if library["areaId"] != f.TemplateLibrary.ID || library["toolId"] != f.Templates.ID {
+		t.Fatalf("the library is named as area %v, tool %v", library["areaId"], library["toolId"])
 	}
 	if ids := idsOf(t, library, "templates"); !slices.Equal(ids, []string{f.Template.ID, f.EmptyTemplate.ID}) {
 		t.Fatalf("the templates are %v: an archived or a trashed one is among them, or the order is lost", ids)
@@ -33,23 +33,23 @@ func TestTheTemplatesInUseAreListedWithTheirLibrary(t *testing.T) {
 
 	r = e.run("", "todolists", "templates", "--styled")
 	expectCode(t, r, ExitOK)
-	if !strings.Contains(r.stdout, "Library: project "+f.TemplateLibrary.ID+", tool "+f.Templates.ID) || !strings.Contains(r.stdout, "Monthly closing (mm-yyyy)") {
+	if !strings.Contains(r.stdout, "Library: area "+f.TemplateLibrary.ID+", tool "+f.Templates.ID) || !strings.Contains(r.stdout, "Monthly closing (mm-yyyy)") {
 		t.Fatalf("text:\n%s", r.stdout)
 	}
 
-	// The library is no project anybody works in.
-	env, r = e.runJSON("", "projects", "list")
+	// The library is no area anybody works in.
+	env, r = e.runJSON("", "areas", "list")
 	expectCode(t, r, ExitOK)
 	if slices.Contains(idsIn(listOfObjects(t, env.Data)), f.TemplateLibrary.ID) {
-		t.Fatal("the template library is listed among the projects")
+		t.Fatal("the template library is listed among the areas")
 	}
 
-	// Nor in the list of a Minka from before projects could be archived.
-	e.server.IgnoresProjectStatus = true
-	env, r = e.runJSON("", "projects", "list")
+	// Nor in the list of a Minka from before areas could be archived.
+	e.server.IgnoresAreaStatus = true
+	env, r = e.runJSON("", "areas", "list")
 	expectCode(t, r, ExitOK)
 	if ids := idsIn(listOfObjects(t, env.Data)); len(ids) == 0 || slices.Contains(ids, f.TemplateLibrary.ID) {
-		t.Fatalf("a Minka without project status lists %v", ids)
+		t.Fatalf("a Minka without area status lists %v", ids)
 	}
 }
 
@@ -71,7 +71,7 @@ func TestSomebodyInNoLibraryIsToldSo(t *testing.T) {
 	}
 }
 
-func TestAListIsStartedFromATemplateWithThePeopleOfTheProject(t *testing.T) {
+func TestAListIsStartedFromATemplateWithThePeopleOfTheArea(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
@@ -103,7 +103,7 @@ func TestAListIsStartedFromATemplateWithThePeopleOfTheProject(t *testing.T) {
 
 	made := f.Todos.Lists[0]
 	if !made.HiddenFromClients {
-		t.Fatal("the clients of the project are shown the new list")
+		t.Fatal("the clients of the area are shown the new list")
 	}
 	if len(made.Groups) != 1 || made.Groups[0].Title != "Bank" || made.Groups[0].Color != "blue" {
 		t.Fatalf("groups %+v: want the blue one alone", made.Groups)
@@ -175,9 +175,9 @@ func TestAListThatCannotBeMadeFromATemplateSaysWhy(t *testing.T) {
 		{name: "a template in the trash", args: func(f *fakeapi.Fixture) []string {
 			return []string{"--tool", f.Todos.ID, "--template", f.TrashedTemplate.ID}
 		}, exit: ExitValidation, apiCode: apiCodeTemplateUnknown, hint: "in the trash"},
-		{name: "a list of a project", args: func(f *fakeapi.Fixture) []string {
+		{name: "a list of an area", args: func(f *fakeapi.Fixture) []string {
 			return []string{"--tool", f.Todos.ID, "--template", f.EmptyTodoList.ID}
-		}, exit: ExitValidation, apiCode: apiCodeTemplateUnknown, hint: "a list of a project"},
+		}, exit: ExitValidation, apiCode: apiCodeTemplateUnknown, hint: "a list of an area"},
 		{name: "an archived template", args: func(f *fakeapi.Fixture) []string {
 			return []string{"--tool", f.Todos.ID, "--template", f.ArchivedTemplate.ID}
 		}, exit: ExitValidation, apiCode: apiCodeTemplateArchived, hint: "minka todolists unarchive "},
@@ -193,12 +193,12 @@ func TestAListThatCannotBeMadeFromATemplateSaysWhy(t *testing.T) {
 		{name: "a tool no longer in use", args: func(f *fakeapi.Fixture) []string {
 			return []string{"--tool", f.TodosOutOfUse.ID, "--template", f.Template.ID}
 		}, exit: ExitNotFound, apiCode: "notFound", hint: "no longer in use"},
-		{name: "an archived template in an archived project", prepare: func(e *testEnv) { e.fixture.Project.Archived = true }, args: func(f *fakeapi.Fixture) []string {
+		{name: "an archived template in an archived area", prepare: func(e *testEnv) { e.fixture.Area.Archived = true }, args: func(f *fakeapi.Fixture) []string {
 			return []string{"--tool", f.Todos.ID, "--template", f.ArchivedTemplate.ID}
 		}, exit: ExitValidation, apiCode: apiCodeTemplateArchived},
-		{name: "an archived template in an archived project, titled", prepare: func(e *testEnv) { e.fixture.Project.Archived = true }, args: func(f *fakeapi.Fixture) []string {
+		{name: "an archived template in an archived area, titled", prepare: func(e *testEnv) { e.fixture.Area.Archived = true }, args: func(f *fakeapi.Fixture) []string {
 			return []string{"--tool", f.Todos.ID, "--template", f.ArchivedTemplate.ID, "--title", "Titled"}
-		}, exit: ExitValidation, apiCode: apiCodeProjectArchived},
+		}, exit: ExitValidation, apiCode: apiCodeAreaArchived},
 		{name: "an archived template, titled", args: func(f *fakeapi.Fixture) []string {
 			return []string{"--tool", f.Todos.ID, "--template", f.ArchivedTemplate.ID, "--title", "Titled"}
 		}, exit: ExitValidation, apiCode: apiCodeTemplateArchived},
