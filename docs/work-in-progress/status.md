@@ -866,11 +866,13 @@ upload → attachment in the text → display → the bytes back, as well as pri
 conversations in both directions. What is checked against the fake only is
 listed below.
 
-Coordination of the API: the Minka session `minka-ca`. It reports changes,
-which are checked against the Minka code; deviations go back to it. Minka
-v0.41.0 runs on `minka.flownative.com`, the instance this CLI talks to, since
-2026-09-30; v0.37.0 ran on both instances on 2026-09-28, and which version
-`dev.minka.flownative.com` runs now has not been asked again.
+Coordination: the cards of the CLI sit on the board "Minka Core" with the
+label "CLI", and the board's coordinator has them built in a worktree of this
+repository; no session of its own coordinates the CLI. A brief names the API
+contract from Minka's code, and deviations go back as a comment on the card.
+Minka v0.41.0 runs on `minka.flownative.com`, the instance this CLI talks
+to, since 2026-09-30; v0.37.0 ran on both instances on 2026-09-28, and which
+version `dev.minka.flownative.com` runs now has not been asked again.
 
 Versions are released by publishing a release in GitHub and installed through
 the Homebrew tap; `setup`, `doctor` and the skill inside the binary cover the
@@ -2503,7 +2505,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   project but a Docs & Files tool. `personCannotSeeIt` needs a project that
   works with a client and a folder its clients are shown, which is the one of
   the three a live check has to be set up for.
-- React to messages from `minka-ca`: check against the code, fake first,
-  then the CLI, test and sabotage proof, check live, documentation in the
-  same commit.
+- Build the cards with the label "CLI" on "Minka Core": check the contract
+  against the code, fake first, then the CLI, test and sabotage proof, check
+  live, documentation in the same commit.
 - Prepare the internal alpha: change the token, proofread the skill.
