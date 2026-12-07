@@ -22,8 +22,15 @@ Checked against the fake in its three spellings, and against Minka's
 `FormerProjectApiMiddleware`. Seen live without a token: production
 (`minka.flownative.com`) answers `GET /api/v1/areas` with the 404 page of
 its web and `GET /api/v1/projects` with Minka's 401, so it says "project"
-alone; `minka.localbeach.net` answers both with Minka's 401. The live check
-of the commands themselves is owed, see below.
+alone; `minka.localbeach.net` answers both with Minka's 401. Seen live with
+the commands, reading only: against production the fallback finds
+`/projects…`, `areas list`, `projects list`, `boards list <areaId>` and
+`people list <areaId>` answer, a board and a card carry `areaId` beside the
+`projectId` Minka sent, and a search with `--area` is narrowed to that one
+area where the same search without it spans several; against the local
+instance of Minka's `main` the same commands answer under `/areas…` with
+both names in `data`, `--project` stands in for `--area`, and the two with
+different areas exit 1. What stays checked against the fake only is below.
 
 **For the release notes of the release that carries this.** An area is what
 was a project, and the CLI says so everywhere. What a script has to change:
@@ -949,14 +956,12 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 - Everything the CLI does for a Minka that says "project" (C-223…C-227): the
   fallback of the addresses, the read that settles the spelling before a
   file, the two names of the query, the fields put in and the codes, in each
-  of the three spellings of the fake. The live check is owed: no command of
-  a build with this has run against a real Minka. A branch build does not
-  reach production through the firewall of the machine, and the local
-  instance of Minka's `main` answers API requests with an empty body, which
-  is Minka's to fix. To run: `areas list`, `projects list`, `boards list
-  <areaId>`, `search <term> --area <areaId>` and `uploads create <file>
-  --area <areaId>` (the last on the local instance alone, where writing is
-  allowed), with `areaId` in `--json`.
+  of the three spellings of the fake. Live, only reads have run, against a
+  Minka that says "project" alone and one that answers both. **Not seen
+  live**: a write under the fallback, the read that settles the spelling
+  before a file (`uploads create <file> --area <areaId>`), one of the twelve
+  codes arriving in its former spelling, and a Minka that says "area" alone,
+  which does not exist yet.
 - The mirror of a closing message (MNK-15A): the note of an agent's claim
   with the digest of its token, its replacement and removal, the setting, the
   silence and the exit 0 on every refusal, on a fault of minka and on a
@@ -1009,7 +1014,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   account on "API-3 Abnahme": `show`, `history` and `set` answer
   `consoleNotOpened` with the hint of the console, a claim answers `"notes":
   null`, and `show` and `set` against the nil UUID answer Minka's `notFound`.
-  As an agent of Robert's on "Test-Board" of the local project "Minka":
+  As an agent of Robert's on "Test-Board" of the local area "Minka":
   before the first claim `show` and `set` answer `consoleNotOpened`; after
   it `show` gives the empty notes, a first write with `--expect none` and
   the session of the claim's note is taken, `none` over notes that stand is
