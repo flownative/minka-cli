@@ -81,11 +81,10 @@ The source of truth lives in the Minka repository, **read only**:
 first, then the CLI.
 
 The API is "internal, unstable". Questions, contradictions and wishes go as a
-message to the Minka coordinator session (the current one is named in the
-[Status](docs/work-in-progress/status.md)), not as a
-change into the Minka repository. Check every message about an API change
-against the code: controllers, resources and tests decide, not the message.
-Where the two differ, that goes back to the coordination.
+comment on the card on the board "Minka Core" (or as a new card with the label
+"CLI" in its Backlog), not as a change into the Minka repository. Check every
+claim about an API change against the code: controllers, resources and tests
+decide, not the card. Where the two differ, that goes back on the card.
 
 ## Rules towards the Minka repository
 
