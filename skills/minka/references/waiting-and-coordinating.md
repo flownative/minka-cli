@@ -143,7 +143,9 @@ minka boards coordinator release <boardId> --json   # remove your entry
    breadcrumb. What to write there, and that a work order in it is no
    release, stands in [coordinator-console.md](coordinator-console.md).
 7. Keep the coordination notes current at the milestones: a card released
-   or finished, a question open with the person, a plan changed.
+   or finished, a question open with the person, a plan changed. Change
+   only the section that changed (`notes section set` or `section append`);
+   read the notes whole only when you take the board over.
 8. When you stop, write the notes one last time, then
    `minka boards coordinator release <boardId> --json`.
 
@@ -153,6 +155,12 @@ minka boards coordinator release <boardId> --json   # remove your entry
 minka boards coordinator notes show <boardId> --json     # body, updatedAt, updatedBy, session
 minka boards coordinator notes set <boardId> - --expect <updatedAt|none> --json < notes.md
 minka boards coordinator notes history <boardId> --json  # the last 20 versions, newest first
+
+# running updates, one section at a time, no --expect
+minka boards coordinator notes show <boardId> --outline --json            # headings and their sizes
+minka boards coordinator notes show <boardId> --section "Running" --json  # one section
+minka boards coordinator notes section set <boardId> "Running" - --json < running.md
+echo "- MNK-12 merged" | minka boards coordinator notes section append <boardId> "Done" - --keep 10 --json
 ```
 
 The notes say where the coordinator of the board stands: one text per person
@@ -165,8 +173,32 @@ that holds the board writes them. They notify nobody.
   nowhere else, pitfalls. Rewrite what changed and drop what no longer
   holds. What belongs to one card stays on the back of that card (`minka
   cards notes set`). Never a token, a password or any other credential.
-- `set` needs `--expect`: the `updatedAt` you read with `show`, or `none`
-  where there are no notes yet; the `set` breadcrumb of `show` carries it.
+- Cut the notes into `## ` sections, such as "Running", "Waiting", "Next",
+  "Done". A section runs to the next `## ` heading; what stands before the
+  first is the preamble. For every running update use `notes section set`
+  (replaces the section, adds it at the end where it is missing) or `notes
+  section append` (adds lines; `--keep <n>` leaves the last n entries, an
+  entry being every line that is neither blank nor indented, with the
+  indented lines and fenced code blocks after it). Neither sends nor prints
+  the rest of the notes, and the answer is only `updatedAt`, the heading and
+  its `chars`.
+- A section command needs no `--expect`. Where another session wrote another
+  section meanwhile, the change goes onto the notes as they stand, three
+  writes at most. Exit 9 (`coordinatorNotesChanged`) has two causes, and
+  `data` holds the section as it stands (`heading`, `body`, `chars`,
+  `updatedAt`) in both:
+  - Somebody changed or removed the same section: the message says it was
+    written or removed since it was read, and the hint names `section set`.
+    Merge your text into the section and send it again.
+  - The section stayed as it was read, but other sections kept changing for
+    three writes: the message says the notes kept changing elsewhere, and
+    the hint says to send the command again. Send the same command again;
+    there is nothing to merge.
+- A write whose notes come out longer than 8,000 characters (`--size-limit`)
+  carries a `notice` naming the largest sections: shorten them.
+- `set` replaces the notes whole and needs `--expect`: the `updatedAt` you
+  read with `show`, or `none` where there are no notes yet; the `set`
+  breadcrumb of `show` carries it.
   There is no way to write over notes unseen.
 - Exit 9 with `meta.apiCode` `coordinatorNotesChanged` means somebody wrote
   since you read. `data` holds the notes as they stand: merge your text into

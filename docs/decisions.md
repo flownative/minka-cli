@@ -3319,3 +3319,47 @@ The group has the alias `projects`; `--project` is a hidden flag beside
 --project` is Basecamp's and no alias. **Why:** scripts and skills written
 for the former names keep working until their authors have changed them.
 Ends with the alias. **Implemented as:** `cli.areaFlag`, `cli.app.newAreasCmd`.
+
+<a id="c-228"></a>
+## C-228 — The coordination notes are cut into sections by the CLI
+
+*Applies to: `boards coordinator notes show --section|--outline`, `boards coordinator notes section …`*
+
+A `## ` line outside a fenced code block starts a section, which runs to the
+next one; the rest of the notes is passed on byte for byte. Minka knows no
+sections. **Why:** a coordinator sends and reads only what changed, without
+waiting for an API that patches.
+**Implemented as:** `notesections.Parse`, `cli.app.showNotesPart`.
+
+<a id="c-229"></a>
+## C-229 — A section write retries over other sections and stops at its own
+
+*Applies to: `boards coordinator notes section set|append`*
+
+No `--expect`: read, patch, write with the `updatedAt` read; on a 409 the
+patch goes onto the notes handed over where its section is as it was read,
+three writes at most, and otherwise exit 9 with the section as it stands.
+`--keep n` keeps the last n entries; every line neither blank nor indented
+and outside a fenced block starts one. **Why:** sessions writing different
+sections never lose each other's text, and nobody's section is written over
+unseen.
+**Implemented as:** `cli.app.writeNotesSection`, `notesections.Entries`.
+
+<a id="c-230"></a>
+## C-230 — A write of the coordination notes answers no text
+
+*Applies to: `boards coordinator notes set`, `boards coordinator notes section …`*
+
+`data` is `{updatedAt, chars}`, a section write adds `section`; departs from
+C-002. **Why:** the writer has the text, and echoing 20,000 characters into
+an agent's context after every write was the largest running cost.
+**Implemented as:** `cli.notesWritten`.
+
+<a id="c-231"></a>
+## C-231 — Notes longer than a limit carry a notice naming their largest sections
+
+*Applies to: `boards coordinator notes set`, `boards coordinator notes section …`*
+
+`--size-limit` (default 8,000 characters, 0 for none) is a flag, no setting
+of the configuration file. **Why:** notes that keep growing cost every reader;
+the notice says where to cut. **Implemented as:** `cli.notesSizeNotices`.

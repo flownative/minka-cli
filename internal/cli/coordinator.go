@@ -32,7 +32,9 @@ The entry expires 4 hours after its last sign of life: a claim, or a wait of
 account takes it over with a claim of its own. A forgotten entry blocks nobody.
 
 "minka boards coordinator notes" keeps where the coordinator stands, for the
-session that takes the board over.`
+session that takes the board over. Read them whole when you take the board
+over; keep them current one "## " section at a time with "minka boards
+coordinator notes section set" or "section append".`
 	return cmd
 }
 
