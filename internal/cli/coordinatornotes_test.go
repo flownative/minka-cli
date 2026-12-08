@@ -44,6 +44,15 @@ func (e *testEnv) inSession(session, stdin string, args ...string) (envelope, re
 	return e.runJSON(stdin, args...)
 }
 
+func writtenOf(t *testing.T, env envelope) notesWritten {
+	t.Helper()
+	var written notesWritten
+	if err := json.Unmarshal(env.Data, &written); err != nil {
+		t.Fatalf("data is no answer of a write: %v: %s", err, env.Data)
+	}
+	return written
+}
+
 func notesOf(t *testing.T, env envelope) api.CoordinatorNotes {
 	t.Helper()
 	var notes api.CoordinatorNotes
@@ -72,6 +81,11 @@ func TestTheNotesAreReadAndWrittenAgainstTheVersionThatWasRead(t *testing.T) {
 
 	const text = "## Running\r\n\n- **MNK-12** waits for Bruno  \n"
 	env, r = e.runJSON(text, "boards", "coordinator", "notes", "set", board, "-", "--expect", "none", "--session", "minka-13k")
+	expectCode(t, r, ExitOK)
+	if got := writtenOf(t, env); got.UpdatedAt == nil || got.Chars != 43 || got.Section != "" || strings.Contains(string(env.Data), "body") {
+		t.Fatalf("a write answers more or less than its time and size: %s", env.Data)
+	}
+	env, r = e.runJSON("", "boards", "coordinator", "notes", "show", board)
 	expectCode(t, r, ExitOK)
 	written := notesOf(t, env)
 	if written.Body != "## Running\n\n- **MNK-12** waits for Bruno  \n" || written.UpdatedAt == nil || written.Session == nil || *written.Session != "minka-13k" ||
@@ -183,7 +197,7 @@ func TestEmptyNotesAreNotSentUnlessAskedFor(t *testing.T) {
 	if sent := e.notesWrites()[1]; sent["allowEmpty"] != true || sent["body"] != "" {
 		t.Errorf("the empty write went out as %v", sent)
 	}
-	if notes := notesOf(t, env); notes.Body != "" || notes.UpdatedAt == nil {
+	if written := writtenOf(t, env); written.Chars != 0 || written.UpdatedAt == nil {
 		t.Errorf("the emptied notes: %s", env.Data)
 	}
 }
@@ -234,8 +248,8 @@ func TestTheSessionOfAWriteIsTheOneOfThisSessionsClaim(t *testing.T) {
 	if sent := e.notesWrites(); len(sent) != 1 || sent[0]["session"] != "minka-coordinator" {
 		t.Fatalf("the write went out as %v", sent)
 	}
-	if notes := notesOf(t, env); notes.Session == nil || *notes.Session != "minka-coordinator" {
-		t.Errorf("the notes name %s", env.Data)
+	if version := e.versionsOfTheNotes()[0]; version.Session != "minka-coordinator" || writtenOf(t, env).UpdatedAt == nil {
+		t.Errorf("the notes name %q: %s", version.Session, env.Data)
 	}
 
 	// --session wins over the note.

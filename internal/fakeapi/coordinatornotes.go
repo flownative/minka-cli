@@ -73,6 +73,9 @@ func (s *Server) writeCoordinatorNotes(w http.ResponseWriter, r *http.Request, p
 	if console == nil {
 		return
 	}
+	if s.BeforeWritingCoordinatorNotes != nil {
+		s.BeforeWritingCoordinatorNotes(console)
+	}
 	if kindOf(person) != "agent" {
 		writeJSON(w, http.StatusForbidden, errorBody("coordinatorNotesNotAllowed", "Only the agent coordinating the board writes the coordination notes; its person reads them."))
 		return

@@ -693,6 +693,12 @@ type Server struct {
 	// the agenda between the read of the meeting and the move.
 	BeforeMovingAgendaItem func(*Meeting)
 
+	// BeforeWritingCoordinatorNotes is called with the console of every
+	// write of the coordination notes before anything of it is looked at. It
+	// lets a test write the notes between the read and the write, as another
+	// session would.
+	BeforeWritingCoordinatorNotes func(*Console)
+
 	// NewerMeetingFields are fields a newer Minka might add to a meeting,
 	// which every answer with a meeting then carries beside its own.
 	NewerMeetingFields map[string]any

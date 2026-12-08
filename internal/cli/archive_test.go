@@ -284,6 +284,7 @@ var notAWriteIntoAnArea = []string{
 	"boards coordinator release", "boards coordinator show", "boards conventions show", "cards next",
 	"boards console show", "boards console mark-read", "boards console mirror",
 	"boards coordinator notes show", "boards coordinator notes set", "boards coordinator notes history",
+	"boards coordinator notes section set", "boards coordinator notes section append",
 }
 
 // A command that is new has to be put into one of the two lists, so that a way

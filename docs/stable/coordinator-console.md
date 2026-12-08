@@ -358,7 +358,15 @@ prints the `body` alone on standard output and, on standard error, who wrote
 it, when and from which session, with the `--expect` that writes over it, as
 `cards notes show` does; before the first version that is `--expect none`.
 The breadcrumb `set` names `minka boards coordinator notes set <boardId> -
---expect <updatedAt|none>`, and `history` the versions.
+--expect <updatedAt|none>`, and `history` the versions; `section` and
+`outline` name the way for running updates (below).
+
+`--section <heading>` answers `{heading, body, chars, updatedAt}` of one
+section, its body alone on standard output in the text view; a heading that
+is not there is exit 2 with a hint that names `--outline`. `--outline`
+answers `{updatedAt, chars, preambleChars, sections: [{heading, chars}]}`,
+no text. The two exclude each other (exit 1). Neither is Minka's answer: it
+is cut from the notes by the CLI (C-228).
 
 ### `boards coordinator notes set`
 
@@ -393,6 +401,10 @@ name there, send it, and pass Minka's guard. A note is written only for the
 claim of an agent inside a Claude Code session, so anybody else names the
 session by hand.
 
+A write answers `{updatedAt, chars}`, never the text the writer sent
+(C-230); where the notes are longer than `--size-limit` (8,000 characters,
+0 for no limit), a `notice` names their three largest sections (C-231).
+
 A 409 is exit 9 with `meta.apiCode` `coordinatorNotesChanged`, as a conflict
 over the notes of a card is: `data` of the error is the notes as they stand,
 the hint names the command with their `updatedAt` as `--expect`, and the text
@@ -405,6 +417,41 @@ write`. `coordinatorNotesEmpty` names `--allow-empty`; the three refusals of
 the text get a sentence each. `areaArchived` is exit 9 with the hint of
 every write into an archived area. A write that wrote no version because
 the board has no notes and the text is empty says so in its summary.
+
+### `boards coordinator notes section set|append`
+
+The notes are cut into sections by the CLI alone (C-228): a line starting
+with `## ` outside a fenced code block starts one, which runs to the next or
+the end; what stands before the first is the preamble. Headings are
+compared trimmed, the first of two alike counts. A section's body is the
+text below its heading line, blank lines around it trimmed; `chars` counts
+its characters as Minka counts the notes.
+
+`section set <boardId> <heading> <text|-> [--session] [--allow-empty]
+[--size-limit]` replaces the body of the section, or adds the section at the
+end, after a blank line. `section append … [--keep <n>]` adds the text after
+the body, creating the section where it is missing; `--keep` then leaves the
+last n entries, where every line that is neither blank nor indented starts
+an entry and the indented and blank lines after it and a fenced code block
+belong to it; the cut entries go with their blank lines, the blank lines
+between the entries kept stay (C-229).
+Untouched sections and the preamble go out byte for byte as read. A first
+line of the text that repeats the heading is dropped; any other `## ` line,
+an empty text for `append`, and for `set` one without `--allow-empty`, are
+exit 1 before any request. The session is found as for `notes set`.
+
+There is no `--expect` (C-229). The command reads the notes, patches them and
+writes with their `updatedAt`. On `coordinatorNotesChanged` it takes the
+notes the 409 hands over and compares the section with the one it read:
+alike (both missing, or the same body), it patches them again and writes,
+three writes at most; changed, it ends with exit 9 and `data`
+`{heading, body, chars, updatedAt}` of the section as it stands, its body
+alone on standard output in the text view, and a hint that names `section
+set`. After the third write over other sections it ends with the same exit
+9 and `data`, its message saying that the notes kept changing elsewhere and
+its hint to send the command again. The answer is `{updatedAt, section,
+chars}` and the summary says whether the section was replaced, extended or
+added.
 
 ### `boards coordinator notes history`
 
