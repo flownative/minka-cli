@@ -56,6 +56,7 @@ cmd/minka/            main: calls cli.Run and exits with its exit code
 internal/api/         HTTP client and the types of the resources
 internal/config/      hosts and tokens in one file with 0600
 internal/markdown/    Markdown → HTML, only elements the server keeps
+internal/notesections/ the "## " sections of a Markdown text, read and patched
 internal/richtext/    HTML of a text → Markdown for reading, heading anchors
 internal/export/      a book or a folder of Docs & Files as files in a directory
 internal/cli/         commands, output, exit codes
