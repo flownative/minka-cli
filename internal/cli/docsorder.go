@@ -24,8 +24,10 @@ const (
 	apiCodeEntryPlaceUnknown          = "entryPlaceUnknown"
 	apiCodeOrderUnknown               = "orderUnknown"
 	apiCodeToolUnknown                = "toolUnknown"
-	apiCodeNeighboursAcrossTools      = "neighboursAcrossTools"
-	apiCodeEntrySharesFiles           = "entrySharesFiles"
+	apiCodeNeighborsAcrossTools       = "neighborsAcrossTools"
+	// The British spelling of Minka before E-606.
+	apiCodeNeighboursAcrossTools = "neighboursAcrossTools"
+	apiCodeEntrySharesFiles      = "entrySharesFiles"
 )
 
 // The two ways a place of a tool orders its entries.
@@ -767,7 +769,7 @@ func entryOrderRefusal[T any](s *session, err error, k filesEntryKind[T], id, ac
 		e.Hint = fmt.Sprintf("--folder names no folder of the %s's tool: a folder in the trash, or one you are not shown, is none. List the folders with minka docs list <toolId>. A folder of another tool takes it with --tool <toolId>.", k.noun)
 	case e.APICode == apiCodeToolUnknown:
 		e.Hint = "--tool names no Docs & Files tool of an area you are on the team of: an entry moves only between tools whose areas both have you on the team, and never into the template library. List the tools of an area with: minka docs tools <areaId>"
-	case e.APICode == apiCodeNeighboursAcrossTools:
+	case e.APICode == apiCodeNeighborsAcrossTools, e.APICode == apiCodeNeighboursAcrossTools:
 		e.Hint = "An entry that moves into another tool goes on top of its kind there, or to the end of a place arranged by hand. This CLI sends no neighbour with --tool, so the Minka it talks to reads the request otherwise."
 	case e.APICode == apiCodeEntrySharesFiles:
 		e.Hint = fmt.Sprintf("A file of the %s, or of something below it, is also held by something that stays in its area, so it moves within its area only: name a tool of the same area with --tool, or move it within its tool. Minka does not say which file it shares.", k.noun)

@@ -36,8 +36,8 @@ func TestAMoveIntoAnotherToolIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 			s.FilesTools = append(s.FilesTools, &FilesTool{ID: "0199bbbb-0000-7000-8000-000000000001", AreaID: f.TemplateLibrary.ID, Title: "Library files"})
 		}, "", "document", `{"toolId":"0199bbbb-0000-7000-8000-000000000001","folderId":null}`, "422 toolUnknown"},
 		{"an unknown tool before neighbours", nil, "", "document", `{"toolId":"nothing","folderId":null,"nextEntryId":null}`, "422 toolUnknown"},
-		{"a neighbour named as null", nil, "", "document", `{"toolId":"OTHER","folderId":null,"previousEntryId":null}`, "422 neighboursAcrossTools"},
-		{"a neighbour before the folder", nil, "", "document", `{"toolId":"OTHER","nextEntryId":"FOLDER"}`, "422 neighboursAcrossTools"},
+		{"a neighbour named as null", nil, "", "document", `{"toolId":"OTHER","folderId":null,"previousEntryId":null}`, "422 neighborsAcrossTools"},
+		{"a neighbour before the folder", nil, "", "document", `{"toolId":"OTHER","nextEntryId":"FOLDER"}`, "422 neighborsAcrossTools"},
 		{"no folderId", nil, "", "document", `{"toolId":"OTHER"}`, "422 folderIdMissing"},
 		{"a folderId that is no string", nil, "", "document", `{"toolId":"OTHER","folderId":5}`, "400 malformedBody"},
 		{"a folder of the entry's own tool", nil, "", "document", `{"toolId":"OTHER","folderId":"FOLDER"}`, "422 folderUnknown"},

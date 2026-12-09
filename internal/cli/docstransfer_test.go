@@ -199,11 +199,13 @@ func TestARefusedMoveIntoAnotherToolSaysWhatToDo(t *testing.T) {
 }
 
 // The CLI never sends a neighbour with --tool; should a Minka answer so all the
-// same, the hint says where an entry goes there.
-func TestNeighboursAcrossToolsIsNamed(t *testing.T) {
-	refusal := entryOrderRefusal(&session{host: "minka.example"}, &api.Error{Method: http.MethodPost, StatusCode: 422, Code: apiCodeNeighboursAcrossTools, Message: "An entry moving into another tool goes on top of its kind there."}, documentKind, unknownID, "move")
-	if refusal.ExitCode() != ExitValidation || !strings.Contains(refusal.Hint, "on top of its kind") {
-		t.Fatalf("refusal %+v", refusal)
+// same, in either spelling, the hint says where an entry goes there.
+func TestNeighborsAcrossToolsIsNamed(t *testing.T) {
+	for _, code := range []string{apiCodeNeighborsAcrossTools, apiCodeNeighboursAcrossTools} {
+		refusal := entryOrderRefusal(&session{host: "minka.example"}, &api.Error{Method: http.MethodPost, StatusCode: 422, Code: code, Message: "An entry moving into another tool goes on top of its kind there."}, documentKind, unknownID, "move")
+		if refusal.ExitCode() != ExitValidation || !strings.Contains(refusal.Hint, "on top of its kind") {
+			t.Errorf("%s: refusal %+v", code, refusal)
+		}
 	}
 }
 

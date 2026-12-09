@@ -74,7 +74,8 @@ shows none.
 - **`move`** places a working column behind `--after`, in front of `--before`,
   or with `--first` at the front of the working columns; exactly one of the
   three. Minka refuses a neighbour on another board with
-  `neighbourColumnOnAnotherBoard`, but passes over Triage, Not now, Done, the
+  `neighborColumnOnAnotherBoard` (before E-606 `neighbourColumnOnAnotherBoard`,
+  which the CLI reads the same), but passes over Triage, Not now, Done, the
   column itself and a column out of sight, and places the column as though
   `--first` had been given, with the same 200. The CLI therefore reads the
   board and refuses any neighbour that is no other working column of it as a
@@ -114,7 +115,7 @@ Per route, in order:
 |---|---|
 | `POST /boards/{boardId}/columns` | board (404) · client (404) · body (415, 400) · `title` a string (400) · title (`columnTitleTooLong`, `columnTitleHasControlCharacters`, `columnTitleMissing`) · write |
 | `PATCH /columns/{columnId}` | column (404) · client (404) · body · `title` and `color` strings or null (400) · `nothingToChange` when neither is named · title · `columnColorUnknown` · colour written · title written |
-| `POST /columns/{columnId}/moves` | column (404) · client (404) · body · neighbours strings (400) · a neighbour that is no identifier (404) · `neighbourColumnOnAnotherBoard`, the previous neighbour first · write |
+| `POST /columns/{columnId}/moves` | column (404) · client (404) · body · neighbours strings (400) · a neighbour that is no identifier (404) · `neighborColumnOnAnotherBoard`, the previous neighbour first · write |
 | `DELETE /columns/{columnId}` | column (404) · client (404) · write |
 | `PUT /columns/{columnId}/on-hold` | column (404) · client (404) · body · `onHoldEnabled` · write |
 

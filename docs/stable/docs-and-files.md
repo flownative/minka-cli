@@ -463,7 +463,7 @@ often they are named.
 | 422 `toolUnknown` | `move --tool` naming a tool of an area you are not on the team of, of the template library, of another organization or not in use | 9 |
 | 422 `folderUnknown` | `move --tool --folder` naming a folder the tool `--tool` names has not got | 9 |
 | 422 `entrySharesFiles` | `move --tool` into another area of an entry with a file also held by something that stays | 9 |
-| 422 `neighboursAcrossTools` | unreachable: `--after` and `--before` do not go with `--tool` | — |
+| 422 `neighborsAcrossTools` (before E-606 `neighboursAcrossTools`) | unreachable: `--after` and `--before` do not go with `--tool` | — |
 | 404 | `move --tool` into another tool for a client of the entry's area | 2 |
 | 200 outside the tool `--tool` names | `move --tool` against a Minka that reads no `toolId` and moved the entry within its own tool | 7 |
 | 422 `folderTitleMissing`, `folderTitleTooLong`, `folderTitleHasControlCharacters` | `docs folders create`, `docs folders edit` | 9 |
@@ -571,7 +571,7 @@ itself, for the team), and reads the body where it takes one. Then:
   entry's area (404); a `toolId` that is no ID, a tool the person does not
   reach as one of the team, of the template library, of another organization
   or not in use (`toolUnknown`); `previousEntryId` or `nextEntryId`, even null
-  (`neighboursAcrossTools`); then the field (`folderIdMissing`, 400), a folder
+  (`neighborsAcrossTools`); then the field (`folderIdMissing`, 400), a folder
   the target tool has not got (`folderUnknown`), an archived target folder
   (the target's `areaArchived`, else `folderArchived`); then
   `areaArchived` of the entry's area and of the target's; and last what
