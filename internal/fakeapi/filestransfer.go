@@ -24,7 +24,7 @@ func (s *Server) transferFilesEntry(w http.ResponseWriter, entry filesEntry, fie
 	_, previousGiven := fields["previousEntryId"]
 	_, nextGiven := fields["nextEntryId"]
 	if previousGiven || nextGiven {
-		unprocessable(w, "neighboursAcrossTools", `An entry moving into another tool goes on top of its kind there; "previousEntryId" and "nextEntryId" only place it within its own tool.`)
+		unprocessable(w, "neighborsAcrossTools", `An entry moving into another tool goes on top of its kind there; "previousEntryId" and "nextEntryId" only place it within its own tool.`)
 		return
 	}
 	if _, given := fields["folderId"]; !given {

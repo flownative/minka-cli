@@ -193,7 +193,7 @@ func (s *Server) moveColumn(w http.ResponseWriter, r *http.Request, person *Pers
 			continue
 		}
 		if neighboursBoard, _ := s.visibleColumn(strings.ToLower(*id), person); neighboursBoard != nil && neighboursBoard != board {
-			unprocessable(w, "neighbourColumnOnAnotherBoard", "A column moves only between columns of its own board.")
+			unprocessable(w, "neighborColumnOnAnotherBoard", "A column moves only between columns of its own board.")
 			return
 		}
 	}

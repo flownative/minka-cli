@@ -369,11 +369,13 @@ func TestColumnsMoveRefusesANeighbourMinkaWouldPassOver(t *testing.T) {
 }
 
 // The board read refuses a neighbour of another board before Minka could;
-// Minka's own refusal still gets a hint of its own.
+// Minka's own refusal still gets a hint of its own, in either spelling.
 func TestColumnsMoveNamesTheWayOnFromANeighbourOnAnotherBoard(t *testing.T) {
-	refusal := columnRefusal(&session{host: "minka.example"}, &api.Error{Method: "POST", StatusCode: 422, Code: apiCodeNeighbourColumnOnAnotherBoard, Message: "A column moves only between columns of its own board."})
-	if refusal.Code != CodeValidation || !strings.Contains(refusal.Hint, "its own board") || !strings.Contains(refusal.Hint, "--first") {
-		t.Errorf("refusal %+v", refusal)
+	for _, code := range []string{apiCodeNeighborColumnOnAnotherBoard, apiCodeNeighbourColumnOnAnotherBoard} {
+		refusal := columnRefusal(&session{host: "minka.example"}, &api.Error{Method: "POST", StatusCode: 422, Code: code, Message: "A column moves only between columns of its own board."})
+		if refusal.Code != CodeValidation || !strings.Contains(refusal.Hint, "its own board") || !strings.Contains(refusal.Hint, "--first") {
+			t.Errorf("%s: refusal %+v", code, refusal)
+		}
 	}
 }
 

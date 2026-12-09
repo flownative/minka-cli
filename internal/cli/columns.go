@@ -51,13 +51,15 @@ const columnWritersHelp = `Only the team of an area changes its columns: a clien
 exit 2 (not_found) like somebody outside it.`
 
 const (
-	apiCodeColumnTitleMissing            = "columnTitleMissing"
-	apiCodeColumnTitleTooLong            = "columnTitleTooLong"
-	apiCodeColumnTitleHasControlChars    = "columnTitleHasControlCharacters"
-	apiCodeColumnColorUnknown            = "columnColorUnknown"
-	apiCodeSystemColumnHasNoColor        = "systemColumnHasNoColor"
-	apiCodeSystemColumnCannotMove        = "systemColumnCannotMove"
-	apiCodeSystemColumnCannotBeRemoved   = "systemColumnCannotBeRemoved"
+	apiCodeColumnTitleMissing           = "columnTitleMissing"
+	apiCodeColumnTitleTooLong           = "columnTitleTooLong"
+	apiCodeColumnTitleHasControlChars   = "columnTitleHasControlCharacters"
+	apiCodeColumnColorUnknown           = "columnColorUnknown"
+	apiCodeSystemColumnHasNoColor       = "systemColumnHasNoColor"
+	apiCodeSystemColumnCannotMove       = "systemColumnCannotMove"
+	apiCodeSystemColumnCannotBeRemoved  = "systemColumnCannotBeRemoved"
+	apiCodeNeighborColumnOnAnotherBoard = "neighborColumnOnAnotherBoard"
+	// The British spelling of Minka before E-606.
 	apiCodeNeighbourColumnOnAnotherBoard = "neighbourColumnOnAnotherBoard"
 	apiCodeNothingToChange               = "nothingToChange"
 	apiCodeColumnRoleUnknown             = "columnRoleUnknown"
@@ -94,7 +96,7 @@ func columnRefusal(s *session, err error) *Error {
 		e.Hint = columnSystemColumnsKeepTheirPlaces
 	case apiCodeSystemColumnCannotBeRemoved:
 		e.Hint = columnSystemColumnsBelongToTheBoard
-	case apiCodeNeighbourColumnOnAnotherBoard:
+	case apiCodeNeighborColumnOnAnotherBoard, apiCodeNeighbourColumnOnAnotherBoard:
 		e.Hint = "A column moves only among the working columns of its own board, which \"minka boards show <boardId>\" lists; or give --first."
 	default:
 		if e.Code == CodeNotFound {

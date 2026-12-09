@@ -72,7 +72,7 @@ var notificationKinds = []string{
 	"card.assigned", "card.completed", "card.dueDateSet", "card.dueDateCleared", "card.moved", "card.due",
 	"step.assigned", "steps.due", "todo.assigned", "todo.completed", "todo.added", "todos.due",
 	"comment.written", "post.added", "checkinAnswer.added", "checkinQuestion.asked",
-	"calendarEvent.participantAdded", "calendarEvent.moved", "calendarEvent.dayMoved", "calendarEvent.dayCancelled",
+	"calendarEvent.participantAdded", "calendarEvent.moved", "calendarEvent.dayMoved", "calendarEvent.dayCanceled",
 	"calendarEvent.startsSoon", "reminder.due", "person.mentioned", "person.mentionedPrivately",
 	"board.conventionsChanged", "meeting.closed", "console.message", "console.waiting",
 }
@@ -85,7 +85,7 @@ const reactionKind = "reaction.added"
 // rings loudly.
 var timeSensitiveKinds = []string{
 	"person.mentioned", "person.mentionedPrivately", "card.assigned", "step.assigned", "todo.assigned",
-	"calendarEvent.participantAdded", "calendarEvent.moved", "calendarEvent.dayMoved", "calendarEvent.dayCancelled",
+	"calendarEvent.participantAdded", "calendarEvent.moved", "calendarEvent.dayMoved", "calendarEvent.dayCanceled",
 	"calendarEvent.startsSoon", "todos.due", "card.due", "steps.due", "checkinQuestion.asked", "reminder.due",
 }
 

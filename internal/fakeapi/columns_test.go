@@ -181,7 +181,7 @@ func TestTheFakeMovesAColumnByItsWorkingNeighbours(t *testing.T) {
 	s.Boards = append(s.Boards, second)
 	for _, neighbour := range second.Columns {
 		for _, body := range []string{`{"previousColumnId":"` + neighbour.ID + `"}`, `{"previousColumnId":"` + shipped.ID + `","nextColumnId":"` + strings.ToUpper(neighbour.ID) + `"}`} {
-			if got := move(review, body); got != "422 neighbourColumnOnAnotherBoard" || !slices.Equal(order(), []string{"Review", "Doing", "Shipped"}) {
+			if got := move(review, body); got != "422 neighborColumnOnAnotherBoard" || !slices.Equal(order(), []string{"Review", "Doing", "Shipped"}) {
 				t.Errorf("%s on another board: %s, %v", body, got, order())
 			}
 		}
@@ -202,11 +202,11 @@ func TestTheFakeMovesAColumnByItsWorkingNeighbours(t *testing.T) {
 
 	// The neighbour on another board is told before the archive and before
 	// what a system column refuses.
-	if got := move(f.NotNow, `{"nextColumnId":"`+second.Columns[1].ID+`"}`); got != "422 neighbourColumnOnAnotherBoard" {
+	if got := move(f.NotNow, `{"nextColumnId":"`+second.Columns[1].ID+`"}`); got != "422 neighborColumnOnAnotherBoard" {
 		t.Errorf("moving Not now next to another board: %s", got)
 	}
 	f.Area.Archived = true
-	if got := move(review, `{"nextColumnId":"`+second.Columns[1].ID+`"}`); got != "422 neighbourColumnOnAnotherBoard" {
+	if got := move(review, `{"nextColumnId":"`+second.Columns[1].ID+`"}`); got != "422 neighborColumnOnAnotherBoard" {
 		t.Errorf("a neighbour on another board, in an archived area: %s", got)
 	}
 	if got := move(shipped, `{}`); got != "422 areaArchived" {
