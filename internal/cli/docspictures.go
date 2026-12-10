@@ -156,7 +156,7 @@ page without having saved (beingEdited); nothing is written then.`,
 			if cmd.Flags().Changed("density") && density != 1 && density != 2 {
 				return usageErrorf(cmd, "--density is 1 or 2, not %d", density)
 			}
-			file, err := openFileToStore(path, "", "")
+			file, err := openFileToStore(path, "", "", fileLimit)
 			if err != nil {
 				return err
 			}

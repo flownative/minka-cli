@@ -126,6 +126,21 @@ func TestAPictureIsRefusedForWhatMinkaRefuses(t *testing.T) {
 		t.Errorf("meta %v, hint %q", env.Meta, env.Hint)
 	}
 
+	// Beyond what Minka takes for any file the picture does not travel, and
+	// the refusal names the limit of a picture, not that of a file.
+	sent := len(e.server.Requests())
+	if err := os.Truncate(large, maxUploadBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	env, r = e.runJSON("", "areas", "pictures", "set", area.ID, "banner", large)
+	expectCode(t, r, ExitUsage)
+	if !strings.Contains(env.Error, "a picture of at most 10 MB") || strings.Contains(env.Error, maxUploadSize) {
+		t.Errorf("a picture over every limit: %q", env.Error)
+	}
+	if now := len(e.server.Requests()); now != sent {
+		t.Errorf("%d requests for a picture that cannot be sent", now-sent)
+	}
+
 	// Minka answers the former code, and it is told in the spelling of areas.
 	area.Archived = true
 	env, r = e.runJSON("", "areas", "pictures", "remove", area.ID, "logo")

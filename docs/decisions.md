@@ -2793,16 +2793,20 @@ the step added would not be the one asked for.
 <a id="c-183"></a>
 ## C-183 — The day of a meeting goes into the query, whenever it is given
 
+*Superseded by [C-238](#c-238).*
+
 *Applies to: `events meeting …`*
 
 `--day` is held to a day that exists before any request, sent as the query
 `day` on every request and never in a body, also for an event that does not
 repeat. **Why:** Minka may read a body's `day` as the same argument, and only
 Minka knows whether an event repeats, so the CLI does not decide to drop it.
-**Implemented as:** `api.meetingPath`, `cli.checkMeetingDay`, see [Meetings](stable/meetings.md#the-day-of-a-series).
+**Implemented as:** `api.meetingPath`, `cli.checkMeetingDay`.
 
 <a id="c-184"></a>
 ## C-184 — An agenda item is named by its ID, its number or its decision
+
+*Superseded by [C-238](#c-238).*
 
 *Applies to: `events meeting agenda move`, `agenda remove`, `outcome`*
 
@@ -2812,10 +2816,12 @@ or the ID or short identifier of its decision. An item on no place is exit 2
 goes to Minka, and so does a neighbour on no item, which Minka answers with
 `agendaPlaceUnknown`. **Why:** people point at an agenda by place or by
 decision, and the item's own ID stands nowhere but in the answer.
-**Implemented as:** `cli.resolveAgendaItem` over `cli.findLine`, see [Meetings](stable/meetings.md#naming-an-item).
+**Implemented as:** `cli.resolveAgendaItem` over `cli.findLine`.
 
 <a id="c-185"></a>
 ## C-185 — An outcome sends exactly the vote fields given
+
+*Superseded by [C-238](#c-238).*
 
 *Applies to: `events meeting outcome`*
 
@@ -2824,17 +2830,19 @@ Only the vote flags given go out, nothing read is carried over, and
 send their field as null. **Why:** Minka keeps a field left out
 and clears one sent as null, so a value read and sent back would overwrite
 what somebody recorded in between.
-**Implemented as:** `cli.newMeetingOutcomeCmd`, see [Meetings](stable/meetings.md#the-outcome).
+**Implemented as:** `cli.newMeetingOutcomeCmd`.
 
 <a id="c-186"></a>
 ## C-186 — Closing a meeting needs `--audience`
+
+*Superseded by [C-238](#c-238).*
 
 *Applies to: `events meeting close`*
 
 Without `--audience` the command is exit 1 and sends nothing, although Minka
 reads a missing audience as everybody. **Why:** closing cannot be undone and
 tells people, and nobody is told by a flag left out, as for a decision.
-**Implemented as:** `cli.newMeetingCloseCmd`, with `cli.audienceInput` of the decisions, see [Meetings](stable/meetings.md#closing).
+**Implemented as:** `cli.newMeetingCloseCmd`, with `cli.audienceInput` of the decisions.
 
 <a id="c-187"></a>
 ## C-187 — A tool's type goes as typed, and Minka owns the set
@@ -3463,3 +3471,16 @@ a block is no longer read. **Why:** Minka dropped them (minka E-627 on
 #MNK-18Y), and a flag for a field Minka ignores would write nothing.
 **Implemented as:** `cli.decisionFlags`, `fakeapi`, see
 [Decisions](stable/decisions.md).
+
+<a id="c-238"></a>
+## C-238 — Meetings are gone from the CLI
+
+*Applies to: `events`, decisions*
+
+`events meeting` with its agenda, outcome and close commands, its client
+routes, the fake's meetings and their documentation are removed; the `day`
+of an occurrence stays, and the vote counts a meeting wrote are still read.
+**Why:** Minka removed the meetings API (minka E-535 on #MNK-198), so every
+such command would meet an address that no longer exists.
+**Implemented as:** `cli.newEventsCmd`, `fakeapi.Server`, see
+[Calendars and events](stable/calendar.md).

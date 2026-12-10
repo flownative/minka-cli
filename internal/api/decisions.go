@@ -112,7 +112,7 @@ type Decision struct {
 	DecidedIn *DecisionEvent `json:"decidedIn"`
 	Votes     *string        `json:"votes"` // the note beside the counts
 	// The votes counted, each nil where nobody counted and from a Minka that
-	// counts none. The outcome of a meeting writes them.
+	// counts none. Only a meeting of an earlier Minka wrote them.
 	VotesFor     *int           `json:"votesFor"`
 	VotesAgainst *int           `json:"votesAgainst"`
 	Abstentions  *int           `json:"abstentions"`

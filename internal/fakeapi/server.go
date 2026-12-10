@@ -623,11 +623,6 @@ type Server struct {
 	// has no address.
 	KnowsNoCardSteps bool
 
-	// KnowsNoMeetings makes the server answer like a Minka from before an
-	// event had a meeting: the meeting has no address, and an occurrence of
-	// a span names no day.
-	KnowsNoMeetings bool
-
 	// KnowsNoConsole makes the server answer like a Minka from before the
 	// coordinator console: its three addresses are unknown, and a claim opens
 	// none.
@@ -703,11 +698,6 @@ type Server struct {
 	// the read of the card and the move, as somebody else on the web would.
 	BeforeMovingStep func(*Card)
 
-	// BeforeMovingAgendaItem is called with the meeting of every move of an
-	// agenda item before its neighbours are looked at. It lets a test change
-	// the agenda between the read of the meeting and the move.
-	BeforeMovingAgendaItem func(*Meeting)
-
 	// BeforeWritingCoordinatorNotes is called with the console of every
 	// write of the coordination notes before anything of it is looked at. It
 	// lets a test write the notes between the read and the write, as another
@@ -718,10 +708,6 @@ type Server struct {
 	// every write of its notes, as BeforeWritingCoordinatorNotes is for a
 	// board.
 	BeforeWritingNotesOfACoordinator func(*SessionCoordinator)
-
-	// NewerMeetingFields are fields a newer Minka might add to a meeting,
-	// which every answer with a meeting then carries beside its own.
-	NewerMeetingFields map[string]any
 
 	// StoreURL stands for a file store that serves the bytes itself. Where it
 	// is set, a picture is answered with a redirect there, the way an

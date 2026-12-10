@@ -132,7 +132,7 @@ func openPicture(dir, destination string) (localPicture, error) {
 			Hint:    "A relative path starts from --pictures-dir, or from the working directory without it.",
 		}
 	}
-	file, err := openFileToStore(path, "", "")
+	file, err := openFileToStore(path, "", "", fileLimit)
 	if err != nil {
 		return localPicture{}, err
 	}

@@ -163,7 +163,7 @@ uploadNotAttachable.
 			var file *fileToStore
 			if storing {
 				var err error
-				if file, err = openFileToStore(args[1], name, contentType); err != nil {
+				if file, err = openFileToStore(args[1], name, contentType, fileLimit); err != nil {
 					return err
 				}
 				defer file.close()
