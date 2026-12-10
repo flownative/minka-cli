@@ -280,7 +280,7 @@ var notAWriteIntoAnArea = []string{
 	"checkins tools", "checkins tool", "checkins list", "checkins show", "checkins reminders",
 	"checkins answers list", "checkins answers show",
 	"posts tools", "posts tool", "posts categories", "posts list", "posts show", "posts comments list",
-	"decisions tools", "decisions tool", "decisions statuses", "decisions list", "decisions show",
+	"decisions tools", "decisions tool", "decisions statuses", "decisions list", "decisions show", "decisions search",
 	"decisions versions list", "decisions versions show", "decisions comments list",
 	"events tools", "events tool", "events list", "events mine", "events show", "events comments list", "events meeting show",
 	"reminders list", "reminders set", "reminders delete",

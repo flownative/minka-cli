@@ -110,6 +110,7 @@ func (a *app) newDecisionsCmd() *cobra.Command {
 		a.newDecisionsStatusesCmd(),
 		a.newDecisionsListCmd(),
 		a.newDecisionsShowCmd(),
+		a.newDecisionsSearchCmd(),
 		a.newDecisionsCreateCmd(),
 		a.newDecisionsEditCmd(),
 		a.newDecisionsStatusCmd(),
@@ -318,9 +319,11 @@ what it applies to is over, is not among them.`,
 }
 
 func (a *app) newDecisionsShowCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "show <decisionId>",
-		Short: "Show a decision with its body, history, consequences and comments",
+	var brief, body bool
+
+	cmd := &cobra.Command{
+		Use:   "show <decisionId> [<decisionId>...]",
+		Short: "Show decisions with their body, history, consequences and comments, or in brief",
 		Long: `Shows a decision: its sentence, reason and status, who decided, when and in
 which event, the votes (votesFor, votesAgainst and abstentions as a meeting
 counted them, and the note votes), what it applies to, the days Minka acts on, the earlier
@@ -333,26 +336,53 @@ The text leads with the short identifier where the decision has one, says who
 set its status and when, an agent or Minka marked as such, and gives the
 decision's short address, or its page where it has none.
 
+Several decisions are shown one after the other, read all before any is
+shown; their data is then a list in the order named.
+
 A decision in the archive is shown as well and says so: it is read, and not
 changed. A client of the area meets only a decision shown to clients, and
 never a draft.
 
-` + decisionNameHelp,
+` + decisionBriefHelp + `
+
+` + decisionNameHelp + ` A short identifier needs no
+tool: its number may be written with leading zeros, such as E-003.`,
 		Example: `  minka decisions show ENT-14
+  minka decisions show ENT-14 E-003 --brief
+  minka decisions show ENT-14 --brief --body
   minka decisions show 0199... --json`,
-		Args: requireArgs("decisionId"),
-		RunE: func(_ *cobra.Command, args []string) error {
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return usageErrorf(cmd, "missing decisionId")
+			}
+			for i := range args {
+				if err := requireID(cmd, "decisionId", &args[i]); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if body && !brief {
+				return usageErrorf(cmd, "--body goes with --brief; without it the body is shown anyway")
+			}
+			if brief {
+				a.textUnlessAsked()
+			}
 			s, err := a.session()
 			if err != nil {
 				return err
 			}
-			decision, err := s.readDecision(a.ctx, args[0])
+			decisions, err := s.readDecisions(a, args)
 			if err != nil {
 				return err
 			}
-			return a.ok(decisionSuccess(decision, decisionSummary(decision.Value), nil, func(w io.Writer) { renderDecision(w, decision.Value) }))
+			return a.showDecisions(decisions, brief, body)
 		},
 	}
+	cmd.Flags().BoolVar(&brief, "brief", false, "Show only identifier, status, sentence, reason, who decided and successors")
+	cmd.Flags().BoolVar(&body, "body", false, "With --brief, add the body as Markdown")
+	return cmd
 }
 
 // decisionFlags are the fields of a decision as the commands that write one

@@ -8,7 +8,8 @@ comments and a short identifier such as ENT-14.
 `decisions tools`, `tool`, `statuses`, `list`, `show` and `versions …` read;
 `decisions create`, `edit`, `status`, `supersede`, `revoke`, `delete`,
 `label`, `unlabel`, `history add`, `consequences add` and `entries …` write;
-`decisions comments …` reads and writes the comments under one.
+`decisions comments …` reads and writes the comments under one;
+`decisions search` searches one tool.
 
 Everything here was read in Minka's code — `DecisionsApiController`, its resources, the decision handlers
 (`AddDecisionsHandler` and `DecisionLines` for several at once),
@@ -65,6 +66,20 @@ gives is `shortUrl`, or `appUrl` for a decision without one
 ([C-174](../decisions.md#c-174)).
 
 ## Reading
+
+`decisions show` takes several decisions, read all before any is shown, and
+its data is then a list. `--brief` gives each as `ENT-14 [In force] The
+sentence`, then `Reason:`, `Decided by:` with names alone and `Superseded
+by:`/`Revoked by:` with identifiers, `--body` adds the body as Markdown; no
+address, no ID of a person, no comment. `decisions search <toolId> <term>`
+asks `GET search` with `kinds=decisions` and the tool's `areaId`, since Minka
+takes a `toolId` there for a Docs & Files tool alone; it keeps the hits of the
+tool, a decision and its comments once, and reads each with `GET
+decisions/{id}` for its status, which a hit lacks, up to `--limit`, at most
+100. A search that stops at the deepest page Minka serves says so rather than
+naming more decisions. Both write their lines also
+where standard output is no terminal, failures on standard error; `--json`
+and `--quiet` give the data (C-235).
 
 `GET areas/{areaId}/decisions` lists the tools in use, `GET
 decisions-tools/{toolId}` one by its ID alone (C-120), `GET

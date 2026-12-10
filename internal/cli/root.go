@@ -140,9 +140,10 @@ type app struct {
 	updateSettled bool
 	updateState   cliupdate.State
 
-	// bytesAreTheOutput is set by a command that writes a file to standard
-	// output. Everything it has to say then goes to standard error, a failure
-	// included: half a file followed by an envelope is neither.
+	// bytesAreTheOutput is set by a command that writes a file, or a text
+	// meant to be read as it is, to standard output. Everything it has to say
+	// then goes to standard error, a failure included: half a file followed by
+	// an envelope is neither.
 	bytesAreTheOutput bool
 }
 
