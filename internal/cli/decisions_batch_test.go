@@ -103,7 +103,7 @@ func TestAFlagSeveralDecisionsDoNotShareIsRefusedBeforeAnythingIsSent(t *testing
 
 	for _, flag := range [][]string{
 		{"--reason", "Why"}, {"--body", "More"}, {"--body-format", "html"}, {"--votes", "5 : 1"}, {"--supersedes", f.Decision.ID},
-		{"--revokes", f.Decision.ID}, {"--valid-until", "2027-01-01"}, {"--review-on", "2027-01-01"},
+		{"--revokes", f.Decision.ID}, {"--review-on", "2027-01-01"},
 	} {
 		env, r := e.runJSON("", append([]string{"decisions", "create", "--tool", f.Decisions.ID, "--title", "One", "--title", "Two"}, flag...)...)
 		expectCode(t, r, ExitUsage)

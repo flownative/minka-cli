@@ -147,15 +147,15 @@ the view stays the editable text of C-008 ([C-134](../decisions.md#c-134)):
 ## Decisions blocks
 
 A decisions block is a stored query on the decisions of one Decisions tool
-(Minka's E-422, E-473): `<minka-decisions tool label status decided-in
-applies-to>`, identifiers only, the tool required and every filter optional.
+(Minka's E-422, E-473): `<minka-decisions tool label status decided-in>`,
+identifiers only, the tool required and every filter optional.
 Minka lists the rows afresh on every reading and never stores them.
 
 **The marker** ([C-197](../decisions.md#c-197)). In Markdown a block is an HTML
 comment on a line of its own:
 
 ```
-<!-- minka:decisions tool="<id>" label="<id>" status="<id>" decided-in="<id>" applies-to="<id>" -->
+<!-- minka:decisions tool="<id>" label="<id>" status="<id>" decided-in="<id>" -->
 ```
 
 It becomes the element with the same attributes, in this order; read back, the
@@ -166,18 +166,18 @@ unknown or doubled attribute, no tool, a value not in double quotes or no
 identifier is refused before anything is sent, exit 1 with the form and where
 the IDs come from ([C-198](../decisions.md#c-198)). A marker inside a paragraph
 is no block and stays visible text, as any other HTML there. Whether the IDs
-name a tool, label, status, event or card of the area is Minka's to say:
+name a tool, label, status or event of the area is Minka's to say:
 `decisionBlockInvalid`, exit 9, its message naming the attribute.
 
 **What Minka checks** (E-473). In a document and a post only: at most 20
 blocks; no tool, a value that is no identifier, a tool that is no Decisions
 tool of the area, a label of neither the area nor that tool, a status not
-of that tool, a `decided-in` that is no event of the area, an `applies-to`
-that is neither an event nor a card of it. A block the stored text holds
-already, with the same five values, passes unchecked, so editing around a
+of that tool, a `decided-in` that is no event of the area. A block the stored
+text holds already, with the same four values, passes unchecked, so editing around a
 block whose label is gone still works. The check comes after the length of the
 text; a locked document answers `documentLocked` before it. Anything inside
-the element and any other attribute is dropped. A post whose body is a block
+the element and any other attribute is dropped, a stored `applies-to` among
+them (Minka's E-627). A post whose body is a block
 alone says nothing (`postBodyMissing`). Every other rich text stores the
 element unchecked and has no rows over the API.
 

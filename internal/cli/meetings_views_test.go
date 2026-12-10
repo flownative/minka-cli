@@ -238,7 +238,7 @@ func TestAnOutcomeIsTakenInAnyCase(t *testing.T) {
 
 // A decision shows the votes a meeting counted beside the note, in the form
 // the outcome of the meeting shows them, and so does a version of it. A
-// status is named by the role deferred as by any other.
+// status is named by its role in any case.
 func TestADecisionShowsTheVotesCounted(t *testing.T) {
 	e := newTestEnv(t)
 	first, _ := withAnAgenda(e)
@@ -266,13 +266,13 @@ func TestADecisionShowsTheVotesCounted(t *testing.T) {
 		t.Errorf("a decision nobody voted on names votes:\n%s", r.stdout)
 	}
 
-	env = runOK(t, e, "decisions", "status", f.DraftDecision.ID, "Deferred")
-	if role := decode(t, env.Data)["status"].(map[string]any)["role"]; role != "deferred" {
-		t.Errorf("the status named deferred is %v", role)
+	env = runOK(t, e, "decisions", "status", f.DraftDecision.ID, "Rejected")
+	if role := decode(t, env.Data)["status"].(map[string]any)["role"]; role != "rejected" {
+		t.Errorf("the status named rejected is %v", role)
 	}
 	env, r = e.runJSON("", "decisions", "status", f.DraftDecision.ID, "postponed")
 	expectCode(t, r, ExitValidation)
-	if !strings.Contains(env.Hint, "proposed, deferred, holds") {
+	if !strings.Contains(env.Hint, "proposed, holds") {
 		t.Errorf("the hint does not name the role: %q", env.Hint)
 	}
 }

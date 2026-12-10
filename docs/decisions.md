@@ -2597,6 +2597,8 @@ as:** `cli.statusValue`, see [Decisions](stable/decisions.md#reading).
 <a id="c-166"></a>
 ## C-166 — What a decision applies to has a flag per kind
 
+*Superseded by [C-237](#c-237).*
+
 *Applies to: `decisions list`, `create`, `edit`, `supersede`, `revoke`*
 
 `--applies-to-card` (an ID or a short identifier, looked up) and
@@ -2961,7 +2963,7 @@ account may report another's cards, and the mod knows nothing of profiles.
 
 *Applies to: every text sent as Markdown, every text shown as Markdown*
 
-`<!-- minka:decisions tool="…" label="…" status="…" decided-in="…" applies-to="…" -->`
+`<!-- minka:decisions tool="…" label="…" status="…" decided-in="…" -->`
 on a line of its own becomes `<minka-decisions>`; read back, the element is
 that marker with its attributes in this order, so a block read, edited and
 sent back stays the same element. **Why:** an HTML comment is hidden by every
@@ -3448,3 +3450,16 @@ coordinator under its name, keeps the turn's text out of its console. **Why:**
 the console is the coordinator's (minka E-623), and a write per board put the
 same status into it once per board. **Implemented as:** `cli.byCoordinator`,
 `cli.app.mirrorInto`, `cli.app.noteTheWriteOf`, `claimnote.TurnEnded`.
+
+<a id="c-237"></a>
+## C-237 — Decisions offer only what Minka still keeps
+
+*Applies to: `decisions`, decisions blocks*
+
+The history, the consequences and their entries, what a decision applies to,
+the day it holds until, `statusSetBy.minka` and the roles deferred and done
+are gone from commands, flags, output and the fake; a stored `applies-to` of
+a block is no longer read. **Why:** Minka dropped them (minka E-627 on
+#MNK-18Y), and a flag for a field Minka ignores would write nothing.
+**Implemented as:** `cli.decisionFlags`, `fakeapi`, see
+[Decisions](stable/decisions.md).

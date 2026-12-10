@@ -72,10 +72,10 @@ documentLocked. docs unlock unlocks it, and docs lock locks it again.`
 // decisionBlocksHelp says how a document or a post holds a decisions block.
 const decisionBlocksHelp = `A decisions block lists the decisions of a Decisions tool, read afresh on
 every reading. It is a line of its own:
-  <!-- minka:decisions tool="<id>" label="<id>" status="<id>" decided-in="<id>" applies-to="<id>" -->
+  <!-- minka:decisions tool="<id>" label="<id>" status="<id>" decided-in="<id>" -->
 "tool" is required, every filter optional. The IDs come from minka decisions
 tools <areaId>, minka decisions statuses <toolId>, minka labels list
---area <areaId>, minka events list and minka cards show. A malformed
+--area <areaId> and minka events list. A malformed
 marker is refused before anything is sent (exit 1); one naming what the
 area has not got is refused by Minka (exit 9, meta.apiCode
 decisionBlockInvalid), and nothing is written. A block the text holds

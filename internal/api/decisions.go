@@ -53,38 +53,11 @@ type DecisionLink struct {
 }
 
 // DecisionStatusSetBy is who set the status a decision stands in, and when.
-// With Minka true, Minka moved it, and Person is whom its line names; Agent
-// is an agent that set it by hand. Person is nil once purged.
+// Agent is an agent that set it by hand. Person is nil once purged.
 type DecisionStatusSetBy struct {
 	Person *PersonReference `json:"person"`
 	Agent  bool             `json:"agent"`
-	Minka  bool             `json:"minka"`
 	At     string           `json:"at"`
-}
-
-// DecisionSubject is the event or card a decision applies to.
-type DecisionSubject struct {
-	Kind    string `json:"kind"` // "event" or "card"
-	ID      string `json:"id"`
-	AreaID  string `json:"areaId"`
-	ToolID  string `json:"toolId"`
-	Title   string `json:"title"`
-	InTrash bool   `json:"inTrash"`
-	AppURL  string `json:"appUrl"`
-}
-
-// DecisionEntry is one entry of the history or the consequences of a
-// decision: a record of the instance, a comment on one, or a link.
-type DecisionEntry struct {
-	ID        string  `json:"id"`
-	Kind      string  `json:"kind"`  // a kind of record such as "card" or "todo", "comment", or "link"
-	Title     string  `json:"title"` // the target's title now, or a link's description
-	TargetID  *string `json:"targetId"`
-	CommentID *string `json:"commentId"`
-	AreaID    *string `json:"areaId"`
-	AppURL    string  `json:"appUrl"`
-	Done      *bool   `json:"done"`    // a consequence done; nil in the history
-	ShortID   *string `json:"shortId"` // of a card or decision named, where it has one
 }
 
 // DecisionLine is one decision as the list of its tool names it.
@@ -101,7 +74,6 @@ type DecisionLine struct {
 	Creator      PersonReference `json:"creator"`
 	AppURL       string          `json:"appUrl"`
 	DecidedBy    []Decider       `json:"decidedBy"`
-	ValidUntil   *string         `json:"validUntil"`
 	ReviewOn     *string         `json:"reviewOn"`
 	// StatusSetBy is nil where nobody is known to have set the status.
 	StatusSetBy *DecisionStatusSetBy `json:"statusSetBy"`
@@ -141,18 +113,14 @@ type Decision struct {
 	Votes     *string        `json:"votes"` // the note beside the counts
 	// The votes counted, each nil where nobody counted and from a Minka that
 	// counts none. The outcome of a meeting writes them.
-	VotesFor     *int             `json:"votesFor"`
-	VotesAgainst *int             `json:"votesAgainst"`
-	Abstentions  *int             `json:"abstentions"`
-	Supersedes   *DecisionLink    `json:"supersedes"`
-	Revokes      *DecisionLink    `json:"revokes"`
-	SupersededBy []DecisionLink   `json:"supersededBy"`
-	RevokedBy    []DecisionLink   `json:"revokedBy"`
-	History      []DecisionEntry  `json:"history"`
-	Consequences []DecisionEntry  `json:"consequences"`
-	AppliesTo    *DecisionSubject `json:"appliesTo"`
-	ValidUntil   *string          `json:"validUntil"`
-	ReviewOn     *string          `json:"reviewOn"`
+	VotesFor     *int           `json:"votesFor"`
+	VotesAgainst *int           `json:"votesAgainst"`
+	Abstentions  *int           `json:"abstentions"`
+	Supersedes   *DecisionLink  `json:"supersedes"`
+	Revokes      *DecisionLink  `json:"revokes"`
+	SupersededBy []DecisionLink `json:"supersededBy"`
+	RevokedBy    []DecisionLink `json:"revokedBy"`
+	ReviewOn     *string        `json:"reviewOn"`
 	// StatusSetBy is nil where nobody is known to have set the status.
 	StatusSetBy *DecisionStatusSetBy `json:"statusSetBy"`
 	ShortID     *string              `json:"shortId"`  // such as "ENT-14", nil before its tool numbered it
@@ -200,9 +168,8 @@ type DecisionVersion struct {
 
 // DecisionsQuery narrows the list of a tool; what is empty narrows nothing.
 type DecisionsQuery struct {
-	Status    string // an ID or a role
-	LabelID   string
-	AppliesTo string // the ID of an event or a card
+	Status  string // an ID or a role
+	LabelID string
 	// SetByAnAgent narrows to the decisions whose status an agent set by
 	// hand.
 	SetByAnAgent bool
@@ -218,13 +185,6 @@ type DecisionInput map[string]any
 type DeciderInput struct {
 	PersonID string `json:"personId,omitempty"`
 	Name     string `json:"name,omitempty"`
-}
-
-// MoveDecisionEntryInput names where an entry goes within its part: behind
-// PreviousEntryID, or in front of NextEntryID; with neither, to the top.
-type MoveDecisionEntryInput struct {
-	PreviousEntryID string `json:"previousEntryId,omitempty"`
-	NextEntryID     string `json:"nextEntryId,omitempty"`
 }
 
 func decisionPath(decisionID string) string {
@@ -261,9 +221,6 @@ func (c *Client) Decisions(ctx context.Context, toolID string, query DecisionsQu
 	}
 	if query.LabelID != "" {
 		values.Set("label", query.LabelID)
-	}
-	if query.AppliesTo != "" {
-		values.Set("appliesTo", query.AppliesTo)
 	}
 	if query.SetByAnAgent {
 		values.Set("setBy", "agent")
@@ -319,31 +276,4 @@ func (c *Client) DecisionVersions(ctx context.Context, decisionID string) (Resul
 
 func (c *Client) DecisionVersionOf(ctx context.Context, decisionID, versionID string) (Result[DecisionVersion], error) {
 	return request[DecisionVersion](ctx, c, http.MethodGet, decisionPath(decisionID)+"/versions/"+url.PathEscape(versionID), nil)
-}
-
-// AddDecisionEntry appends what an address names to the history or, with
-// consequence, to the consequences. The answer is the entry, also where one
-// named it there already.
-func (c *Client) AddDecisionEntry(ctx context.Context, decisionID string, consequence bool, address, description string) (Result[DecisionEntry], error) {
-	part := "/history"
-	if consequence {
-		part = "/consequences"
-	}
-	body := map[string]string{"address": address}
-	if description != "" {
-		body["description"] = description
-	}
-	return request[DecisionEntry](ctx, c, http.MethodPost, decisionPath(decisionID)+part, body)
-}
-
-// MoveDecisionEntry puts an entry elsewhere within its part and answers with
-// the decision.
-func (c *Client) MoveDecisionEntry(ctx context.Context, decisionID, entryID string, input MoveDecisionEntryInput) (Result[Decision], error) {
-	return request[Decision](ctx, c, http.MethodPost, decisionPath(decisionID)+"/entries/"+url.PathEscape(entryID)+"/moves", input)
-}
-
-// DeleteDecisionEntry takes an entry off a decision; what it names stays.
-func (c *Client) DeleteDecisionEntry(ctx context.Context, decisionID, entryID string) error {
-	_, err := request[struct{}](ctx, c, http.MethodDelete, decisionPath(decisionID)+"/entries/"+url.PathEscape(entryID), nil)
-	return err
 }

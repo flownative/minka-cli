@@ -20,21 +20,17 @@ import (
 
 // What Minka answers a decision it will not take.
 const (
-	apiCodeDecisionStatusUnknown    = "decisionStatusUnknown"
-	apiCodeDecisionEarlierTwice     = "decisionEarlierTwice"
-	apiCodeDecisionEarlierUnknown   = "decisionEarlierUnknown"
-	apiCodeDecisionEventUnknown     = "decisionEventUnknown"
-	apiCodeDecisionAppliesToUnknown = "decisionAppliesToUnknown"
-	apiCodeDecisionLabelUnknown     = "decisionLabelUnknown"
-	apiCodeDecisionArchived         = "decisionArchived"
-	apiCodeDecisionTitleMissing     = "decisionTitleMissing"
-	apiCodeEntryTargetUnknown       = "entryTargetUnknown"
-	apiCodeEntryAddressMalformed    = "entryAddressMalformed"
-	apiCodeLinkDescriptionMissing   = "linkDescriptionMissing"
-	apiCodeDecisionAudienceUnknown  = "decisionAudienceUnknown"
-	apiCodeDecisionLinesRefused     = "decisionLinesRefused"
-	apiCodeDecisionsMissing         = "decisionsMissing"
-	apiCodeDecisionsTooMany         = "decisionsTooMany"
+	apiCodeDecisionStatusUnknown   = "decisionStatusUnknown"
+	apiCodeDecisionEarlierTwice    = "decisionEarlierTwice"
+	apiCodeDecisionEarlierUnknown  = "decisionEarlierUnknown"
+	apiCodeDecisionEventUnknown    = "decisionEventUnknown"
+	apiCodeDecisionLabelUnknown    = "decisionLabelUnknown"
+	apiCodeDecisionArchived        = "decisionArchived"
+	apiCodeDecisionTitleMissing    = "decisionTitleMissing"
+	apiCodeDecisionAudienceUnknown = "decisionAudienceUnknown"
+	apiCodeDecisionLinesRefused    = "decisionLinesRefused"
+	apiCodeDecisionsMissing        = "decisionsMissing"
+	apiCodeDecisionsTooMany        = "decisionsTooMany"
 )
 
 // decisionNames are the arguments and flags that name a decision, by its ID
@@ -42,16 +38,16 @@ const (
 var decisionNames = []string{"decisionId", "--supersedes", "--revokes"}
 
 // decisionRoles are the roles a status goes by, as Minka spells them.
-var decisionRoles = []string{"draft", "proposed", "deferred", "holds", "done", "superseded", "revoked", "rejected"}
+var decisionRoles = []string{"draft", "proposed", "holds", "superseded", "revoked", "rejected"}
 
 const decisionNotFoundHint = "There is no such decision, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you: a client never meets a draft."
 
 const decisionsToolNotFoundHint = "There is no such Decisions tool, it is in the trash, it belongs to an area you are not a member of, or you are a client of the area and it is not shown to you. The tools of an area: minka decisions tools <areaId>"
 
 const decisionStatusHelp = `A status is named by its ID or by its role, in any case: draft, proposed,
-deferred, holds, done, superseded, revoked or rejected. A status the team added has no
-role and is named by its ID; "decisions statuses <toolId>" lists them all. A
-client of the area is never offered draft.`
+holds, superseded, revoked or rejected. A status the team added has no role
+and is named by its ID; "decisions statuses <toolId>" lists them all. A client
+of the area is never offered draft.`
 
 const decisionBodyHelp = `The body is what more is written down beside the sentence and the reason:
 Markdown by default, sent as HTML the way a description is, - to read it from
@@ -61,9 +57,8 @@ const decisionFieldsHelp = `--title is the sentence that holds, one line of at m
 
 --reason is why, one sentence of at most 500.
 
---decided-on is the day it was decided, --valid-until the day Minka sets a
-decision in force to done, and --review-on the day Minka reminds those who
-follow it to look at it again, each YYYY-MM-DD.
+--decided-on is the day it was decided and --review-on the day Minka reminds
+those who follow it to look at it again, each YYYY-MM-DD.
 
 --decided-by names one of who decided and can be given more than once, in the
 order they are to stand: an ID or "me" names a member of the area, and
@@ -71,10 +66,6 @@ anything else is a name given freely, such as "Board", which is linked to
 nobody. --event is the ID of an event of the area's calendars the decision
 was taken in; without --decided-on the decision takes its day, unless it
 repeats. --votes is one line such as "5 : 1".
-
---applies-to-card or --applies-to-event names the one card or event the
-decision applies to: once the event is over or the card done, Minka sets a
-decision in force to done. A card is its ID or its short identifier.
 
 ` + decisionAudienceHelp
 
@@ -104,7 +95,7 @@ force. Nothing moves it back: taking the new one out of force, or naming
 another, leaves the earlier one where it is.`
 
 func (a *app) newDecisionsCmd() *cobra.Command {
-	return group("decisions", "Read and write the decisions of a Decisions tool: what holds, why, and what follows",
+	return group("decisions", "Read and write the decisions of a Decisions tool: what holds and why",
 		a.newDecisionsToolsCmd(),
 		a.newDecisionsToolCmd(),
 		a.newDecisionsStatusesCmd(),
@@ -120,9 +111,6 @@ func (a *app) newDecisionsCmd() *cobra.Command {
 		a.newItemLabelCmd(a.decisionLabelsTarget(), "decisionId", true),
 		a.newItemLabelCmd(a.decisionLabelsTarget(), "decisionId", false),
 		a.newDecisionsVersionsCmd(),
-		a.newDecisionsEntryAddCmd("history"),
-		a.newDecisionsEntryAddCmd("consequences"),
-		a.newDecisionsEntriesCmd(),
 		a.newItemCommentsCmd(decisionComments),
 	)
 }
@@ -214,7 +202,7 @@ role. The list itself is written on the web.
 }
 
 func (a *app) newDecisionsListCmd() *cobra.Command {
-	var status, label, card, eventID string
+	var status, label string
 	var holds, setByAgent bool
 
 	cmd := &cobra.Command{
@@ -225,7 +213,7 @@ first, one without a day by the day it was written. Nothing is paged.
 
 Each line of the text gives the short identifier where the decision has one,
 the ID, the sentence, the status and the reason, so that what holds is looked
-up at a glance, and says where an agent or Minka set the status. The JSON
+up at a glance, and says where an agent set the status. The JSON
 output hands over every field.
 
 Every status is listed unless --status names one. The flag --holds is short
@@ -234,39 +222,24 @@ for "--status holds", the decisions in force. ` + decisionStatusHelp + `
 --label narrows to the decisions that carry a label, by its ID or its name; a
 name is looked up among the labels of the area.
 
---applies-to-card and --applies-to-event narrow to the decisions that apply
-to that card or event.
-
 --set-by-agent narrows to the decisions whose status an agent set. That
 includes an earlier decision an agent superseded or revoked: putting the later
 one into force moves the earlier one, and Minka counts that move as the
-agent's. A status Minka moved by itself, on the day a decision ends or when
-what it applies to is over, is not among them.`,
+agent's.`,
 		Example: `  minka decisions list 0199... --holds
   minka decisions list 0199... --status proposed --json
-  minka decisions list 0199... --label Board --applies-to-card MNK-1A`,
+  minka decisions list 0199... --label Board`,
 		Args: requireArgs("toolId"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if holds && cmd.Flags().Changed("status") {
 				return usageErrorf(cmd, "--holds and --status exclude each other")
-			}
-			if card != "" && eventID != "" {
-				return usageErrorf(cmd, "a decision applies to one card or one event: give --applies-to-card or --applies-to-event")
-			}
-			if err := checkCardFlag(cmd, "--applies-to-card", &card); err != nil {
-				return err
-			}
-			if eventID != "" {
-				if err := requireID(cmd, "--applies-to-event", &eventID); err != nil {
-					return err
-				}
 			}
 			if label != "" {
 				if err := checkLabelValues(cmd, []string{label}); err != nil {
 					return err
 				}
 			}
-			query := api.DecisionsQuery{Status: statusValue(status), AppliesTo: eventID, SetByAnAgent: setByAgent}
+			query := api.DecisionsQuery{Status: statusValue(status), SetByAnAgent: setByAgent}
 			if holds {
 				query.Status = "holds"
 			}
@@ -274,12 +247,6 @@ what it applies to is over, is not among them.`,
 			s, err := a.session()
 			if err != nil {
 				return err
-			}
-			if card != "" {
-				if err := s.resolveCard(a.ctx, &card); err != nil {
-					return err
-				}
-				query.AppliesTo = card
 			}
 			if label != "" {
 				if query.LabelID, err = a.labelOfADecisionsTool(s, args[0], label); err != nil {
@@ -301,7 +268,7 @@ what it applies to is over, is not among them.`,
 				data:    decisions.Raw,
 				summary: summary,
 				breadcrumbs: []Breadcrumb{
-					{Action: "show", Cmd: "minka decisions show <decisionId>", Description: "Read a decision with its body, history and comments"},
+					{Action: "show", Cmd: "minka decisions show <decisionId>", Description: "Read a decision with its body and comments"},
 					{Action: "create", Cmd: "minka decisions create --tool " + args[0] + " --title <sentence> --reason <why>", Description: "Write a decision down here"},
 				},
 				text: func(w io.Writer) { renderDecisionLines(w, decisions.Value) },
@@ -312,8 +279,6 @@ what it applies to is over, is not among them.`,
 	flags.StringVar(&status, "status", "", "Status to list: its ID, its role, or all")
 	flags.BoolVar(&holds, "holds", false, "List only the decisions in force")
 	flags.StringVar(&label, "label", "", "Label the decisions carry: its ID or its name")
-	flags.StringVar(&card, "applies-to-card", "", "Card the decisions apply to: its ID or short identifier")
-	flags.StringVar(&eventID, "applies-to-event", "", "ID of the event the decisions apply to")
 	flags.BoolVar(&setByAgent, "set-by-agent", false, "List only the decisions whose status an agent set by hand")
 	return cmd
 }
@@ -323,17 +288,17 @@ func (a *app) newDecisionsShowCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "show <decisionId> [<decisionId>...]",
-		Short: "Show decisions with their body, history, consequences and comments, or in brief",
+		Short: "Show decisions with their body and comments, or in brief",
 		Long: `Shows a decision: its sentence, reason and status, who decided, when and in
 which event, the votes (votesFor, votesAgainst and abstentions as a meeting
-counted them, and the note votes), what it applies to, the days Minka acts on, the earlier
-decision it supersedes or revokes and the later ones that took its place, its
-history and consequences, its labels, its body and its comments. In text
+counted them, and the note votes), the day of its review, the earlier decision
+it supersedes or revokes and the later ones that took its place, its labels,
+its body and its comments. In text
 output the body is converted to Markdown, which decisions edit --body turns
 back into the same HTML; in JSON it is the HTML the server stores.
 
 The text leads with the short identifier where the decision has one, says who
-set its status and when, an agent or Minka marked as such, and gives the
+set its status and when, an agent marked as such, and gives the
 decision's short address, or its page where it has none.
 
 Several decisions are shown one after the other, read all before any is
@@ -388,20 +353,20 @@ tool: its number may be written with leading zeros, such as E-003.`,
 // decisionFlags are the fields of a decision as the commands that write one
 // take them. A field is sent only where its flag is given.
 type decisionFlags struct {
-	title, reason, body, bodyFormat         string
-	titles                                  []string // --title given more than once, where severalTitles
-	severalTitles                           bool
-	decidedOn, validUntil, reviewOn, status string
-	decidedBy                               []string
-	eventID, votes, card, appliesToEventID  string
-	supersedes, revokes                     string
-	visibleToClients                        bool
-	audience                                string
-	notify                                  []string
+	title, reason, body, bodyFormat string
+	titles                          []string // --title given more than once, where severalTitles
+	severalTitles                   bool
+	decidedOn, reviewOn, status     string
+	decidedBy                       []string
+	eventID, votes                  string
+	supersedes, revokes             string
+	visibleToClients                bool
+	audience                        string
+	notify                          []string
 
 	// The flags of a change that clear a field.
-	noReason, noDecidedOn, noValidUntil, noReviewOn, noDecidedBy bool
-	noEvent, noVotes, noAppliesTo, noEarlier                     bool
+	noReason, noDecidedOn, noReviewOn, noDecidedBy bool
+	noEvent, noVotes, noEarlier                    bool
 }
 
 // register adds the flags of the fields; editing adds those that clear one,
@@ -417,14 +382,11 @@ func (f *decisionFlags) register(cmd *cobra.Command, editing, earlier bool) {
 	flags.StringVar(&f.body, "body", "", "What more is written down, - to read it from stdin")
 	flags.StringVar(&f.bodyFormat, "body-format", "markdown", "Format of the body: markdown or html")
 	flags.StringVar(&f.decidedOn, "decided-on", "", "Day it was decided, YYYY-MM-DD")
-	flags.StringVar(&f.validUntil, "valid-until", "", "Day it is done, YYYY-MM-DD")
 	flags.StringVar(&f.reviewOn, "review-on", "", "Day to look at it again, YYYY-MM-DD")
 	flags.StringVar(&f.status, "status", "", "Status: its ID or its role")
 	flags.StringArrayVar(&f.decidedBy, "decided-by", nil, "One of who decided: a member's ID, me, or a name given freely (repeatable)")
 	flags.StringVar(&f.eventID, "event", "", "ID of the event it was decided in")
 	flags.StringVar(&f.votes, "votes", "", "The votes, one line")
-	flags.StringVar(&f.card, "applies-to-card", "", "Card it applies to: its ID or short identifier")
-	flags.StringVar(&f.appliesToEventID, "applies-to-event", "", "ID of the event it applies to")
 	registerDecisionAudience(cmd, &f.audience, &f.notify)
 	if earlier {
 		flags.StringVar(&f.supersedes, "supersedes", "", "Earlier decision this one takes the place of: its ID or short identifier")
@@ -436,12 +398,10 @@ func (f *decisionFlags) register(cmd *cobra.Command, editing, earlier bool) {
 	}
 	flags.BoolVar(&f.noReason, "no-reason", false, "Take the reason off")
 	flags.BoolVar(&f.noDecidedOn, "no-decided-on", false, "Take the day it was decided off")
-	flags.BoolVar(&f.noValidUntil, "no-valid-until", false, "Take the day it is done off")
 	flags.BoolVar(&f.noReviewOn, "no-review-on", false, "Take the day of the review off")
 	flags.BoolVar(&f.noDecidedBy, "no-decided-by", false, "Name nobody as having decided")
 	flags.BoolVar(&f.noEvent, "no-event", false, "Name no event it was decided in")
 	flags.BoolVar(&f.noVotes, "no-votes", false, "Take the votes off")
-	flags.BoolVar(&f.noAppliesTo, "no-applies-to", false, "Let it apply to no card or event")
 	flags.BoolVar(&f.noEarlier, "no-earlier", false, "Name no earlier decision it supersedes or revokes")
 }
 
@@ -452,26 +412,19 @@ func (f *decisionFlags) check(cmd *cobra.Command) error {
 	}
 	changed := cmd.Flags().Changed
 	for _, pair := range [][2]string{
-		{"reason", "no-reason"}, {"decided-on", "no-decided-on"}, {"valid-until", "no-valid-until"},
-		{"review-on", "no-review-on"}, {"decided-by", "no-decided-by"}, {"event", "no-event"}, {"votes", "no-votes"},
-		{"applies-to-card", "no-applies-to"}, {"applies-to-event", "no-applies-to"},
-		{"supersedes", "no-earlier"}, {"revokes", "no-earlier"},
-		{"applies-to-card", "applies-to-event"}, {"supersedes", "revokes"},
+		{"reason", "no-reason"}, {"decided-on", "no-decided-on"}, {"review-on", "no-review-on"},
+		{"decided-by", "no-decided-by"}, {"event", "no-event"}, {"votes", "no-votes"},
+		{"supersedes", "no-earlier"}, {"revokes", "no-earlier"}, {"supersedes", "revokes"},
 	} {
 		if changed(pair[0]) && changed(pair[1]) {
 			return usageErrorf(cmd, "--%s and --%s exclude each other", pair[0], pair[1])
 		}
 	}
-	for flag, value := range map[string]*string{"--event": &f.eventID, "--applies-to-event": &f.appliesToEventID, "--supersedes": &f.supersedes, "--revokes": &f.revokes} {
+	for flag, value := range map[string]*string{"--event": &f.eventID, "--supersedes": &f.supersedes, "--revokes": &f.revokes} {
 		if changed(strings.TrimPrefix(flag, "--")) {
 			if err := requireID(cmd, flag, value); err != nil {
 				return err
 			}
-		}
-	}
-	if changed("applies-to-card") {
-		if err := checkCardFlag(cmd, "--applies-to-card", &f.card); err != nil {
-			return err
 		}
 	}
 	return checkDecisionAudience(cmd, f.audience)
@@ -512,7 +465,7 @@ func (a *app) audienceInput(cmd *cobra.Command, s *session, input api.DecisionIn
 
 // input is the request the flags make: a field for every flag given, null
 // for every one cleared. The body is converted here, "me", the people to tell
-// and the short identifier of a card or an earlier decision are looked up;
+// and the short identifier of an earlier decision are looked up;
 // area names the area whose members are told.
 func (f *decisionFlags) input(cmd *cobra.Command, a *app, s *session, area func() (string, error)) (api.DecisionInput, []string, error) {
 	input := api.DecisionInput{}
@@ -524,7 +477,7 @@ func (f *decisionFlags) input(cmd *cobra.Command, a *app, s *session, area func(
 		}
 	}
 	for name, value := range map[string]string{
-		"title": f.title, "reason": f.reason, "decided-on": f.decidedOn, "valid-until": f.validUntil,
+		"title": f.title, "reason": f.reason, "decided-on": f.decidedOn,
 		"review-on": f.reviewOn, "event": f.eventID, "votes": f.votes, "supersedes": f.supersedes, "revokes": f.revokes,
 	} {
 		if changed(name) {
@@ -532,8 +485,8 @@ func (f *decisionFlags) input(cmd *cobra.Command, a *app, s *session, area func(
 		}
 	}
 	for name, cleared := range map[string]bool{
-		"reason": f.noReason, "decided-on": f.noDecidedOn, "valid-until": f.noValidUntil, "review-on": f.noReviewOn,
-		"decided-by": f.noDecidedBy, "event": f.noEvent, "votes": f.noVotes, "applies-to": f.noAppliesTo,
+		"reason": f.noReason, "decided-on": f.noDecidedOn, "review-on": f.noReviewOn,
+		"decided-by": f.noDecidedBy, "event": f.noEvent, "votes": f.noVotes,
 	} {
 		if cleared {
 			input[decisionField(name)] = nil
@@ -564,15 +517,6 @@ func (f *decisionFlags) input(cmd *cobra.Command, a *app, s *session, area func(
 		}
 		input["decidedBy"] = deciders
 	}
-	if changed("applies-to-card") {
-		if err := s.resolveCard(a.ctx, &f.card); err != nil {
-			return nil, nil, err
-		}
-		input["appliesTo"] = map[string]string{"kind": "card", "id": f.card}
-	}
-	if changed("applies-to-event") {
-		input["appliesTo"] = map[string]string{"kind": "event", "id": f.appliesToEventID}
-	}
 	if f.visibleToClients {
 		input["visibleToClients"] = true
 	}
@@ -587,8 +531,6 @@ func decisionField(flag string) string {
 	switch flag {
 	case "event":
 		return "decidedInEventId"
-	case "applies-to":
-		return "appliesTo"
 	}
 	parts := strings.Split(flag, "-")
 	for i := 1; i < len(parts); i++ {
@@ -619,26 +561,11 @@ func statusValue(value string) string {
 	return strings.ToLower(value)
 }
 
-// checkCardFlag takes a card by its ID or its short identifier.
-func checkCardFlag(cmd *cobra.Command, flag string, value *string) error {
-	if *value == "" {
-		return nil
-	}
-	if id, isID := asID(*value); isID {
-		*value = id
-		return nil
-	}
-	if shortIdentifierPattern.MatchString(*value) {
-		return nil
-	}
-	return usageErrorf(cmd, "%s %q is no card; a card is named by its ID or its short identifier such as MNK-1A", flag, *value)
-}
-
 // decisionsSharedFlags are the flags several decisions written down at once
 // share; Minka takes no other field for them.
 var decisionsSharedFlags = []string{
 	"tool", "title", "titles-from", "decided-on", "decided-by", "event", "status",
-	"applies-to-card", "applies-to-event", "audience", "notify", "visible-to-clients", "label",
+	"audience", "notify", "visible-to-clients", "label",
 }
 
 func (a *app) newDecisionsCreateCmd() *cobra.Command {
@@ -680,10 +607,9 @@ exit 1, since both would read stdin.
 Two or more sentences are written down in one request, all or none, in their
 order: Minka numbers them one after the other and gives each its place on the
 agenda, agendaNumber 1, 2, 3, and tells each person once of all of them.
-They share the flags --decided-on, --decided-by, --event, --status, the
-subject of --applies-to-card or --applies-to-event, the audience of the flag
-pair --audience and --notify, as well as --visible-to-clients and the labels
-of the flag --label. Any other flag beside them exits 1 before anything is sent.
+They share the flags --decided-on, --decided-by, --event and --status, the
+audience of the pair --audience and --notify, the flag --visible-to-clients and
+the labels of the flag --label. Any other flag beside them exits 1 before anything is sent.
 At most 100 go at once. A
 sentence Minka refuses refuses them all: exit 9 with meta.apiCode
 decisionLinesRefused, and data.lines names each refused one by its index in
@@ -697,9 +623,8 @@ one decision as above and takes every flag.
 with -, from stdin: a JSON list of objects, each with the fields Minka takes
 for a new decision — title, reason, body, decidedOn, status, decidedBy (a list
 of {"personId"} and {"name"}), decidedInEventId, votes, supersedes or revokes
-(an ID or a short identifier, looked up before anything is written), appliesTo
-({"kind": "card" or "event", "id"}), validUntil, reviewOn, audience, notifyIds
-(a list of IDs of members) and visibleToClients. A body is Markdown unless the
+(an ID or a short identifier, looked up before anything is written), reviewOn,
+audience, notifyIds (a list of IDs of members) and visibleToClients. A body is Markdown unless the
 flag --body-format html is given. A field Minka does not take is refused
 before anything is sent. The list is not all or none: the decisions are
 written one after another in the order given, one request each, without a
@@ -980,7 +905,7 @@ func (a *app) createSeveralDecisions(s *session, toolID string, input api.Decisi
 		notices: notices,
 		breadcrumbs: []Breadcrumb{
 			{Action: "list", Cmd: "minka decisions list " + toolID, Description: "List the decisions of the tool"},
-			{Action: "show", Cmd: "minka decisions show <decisionId>", Description: "Read a decision with its body, history and comments"},
+			{Action: "show", Cmd: "minka decisions show <decisionId>", Description: "Read a decision with its body and comments"},
 		},
 		text: func(w io.Writer) {
 			fmt.Fprintf(w, "%s:\n", summary)
@@ -1038,7 +963,7 @@ func severalDecisionsRefusal(s *session, err error, titles []decisionTitleGiven)
 // takes for a new decision.
 var decisionFromFields = []string{
 	"title", "reason", "body", "decidedOn", "status", "decidedBy", "decidedInEventId", "votes",
-	"supersedes", "revokes", "appliesTo", "validUntil", "reviewOn", "audience", "notifyIds", "visibleToClients",
+	"supersedes", "revokes", "reviewOn", "audience", "notifyIds", "visibleToClients",
 }
 
 // createDecisionsFrom writes the decisions of a list one after another and
@@ -1157,9 +1082,6 @@ func idsInLowercase(entry map[string]any) {
 		if value, given := entry[name]; given {
 			entry[name] = lower(value)
 		}
-	}
-	if subject, isObject := entry["appliesTo"].(map[string]any); isObject {
-		subject["id"] = lower(subject["id"])
 	}
 	if people, isList := entry["notifyIds"].([]any); isList {
 		for i := range people {
@@ -1295,12 +1217,10 @@ cleared by its own flag, which sends null:
 
   --no-reason          the reason
   --no-decided-on      the day it was decided
-  --no-valid-until     the day it is done
   --no-review-on       the day of the review
   --no-decided-by      who decided
   --no-event           the event it was decided in
   --no-votes           the votes
-  --no-applies-to      the card or event it applies to
   --no-earlier         the decision it supersedes or revokes
 
 An empty --body empties the body. An empty --title does not empty the
@@ -1696,173 +1616,6 @@ IDs come from decisions versions list.`,
 	return group("versions", "Read the earlier versions of a decision", list, show)
 }
 
-// newDecisionsEntryAddCmd is "history add" or "consequences add".
-func (a *app) newDecisionsEntryAddCmd(part string) *cobra.Command {
-	var description string
-	consequence := part == "consequences"
-	short, long := "Add what led to a decision to its history", `Appends to the history of a decision what led to it: the address of a record
-of this Minka, such as a card, a to-do, a post or a document, a comment by its
-#comment-… place, a line of a chat by its #chat-message-… place, a card by its
-"#" name such as #MNK-1A, a decision by its "#" name such as #ENT-14 or by its
-short address (shortUrl, .../go/decision/ENT-14), or any other web address
-together with --description, a few words that say what it is.`
-	if consequence {
-		short, long = "Add what follows from a decision to its consequences", `Appends to the consequences of a decision what follows from it: a to-do or a
-card, by the address of its page or a card by its "#" name such as #MNK-1A.
-A decision is no consequence. decisions show counts the consequences done.`
-	}
-	add := &cobra.Command{
-		Use:   "add <decisionId> <address>",
-		Short: short,
-		Long: long + `
-
-Naming what stands there already succeeds and answers with the entry there.
-An address that is none exits 9 (validation) with meta.apiCode
-entryAddressMalformed, one that names nothing you see, or nothing this part
-takes, with entryTargetUnknown. A decision in the archive takes no entry:
-decisionArchived.`,
-		Example: fmt.Sprintf("  minka decisions %s add 0199... '#MNK-1A'", part),
-		Args:    requireArgs("decisionId", "address"),
-		RunE: func(_ *cobra.Command, args []string) error {
-			s, err := a.session()
-			if err != nil {
-				return err
-			}
-			if err := s.resolveDecision(a.ctx, &args[0]); err != nil {
-				return err
-			}
-			entry, err := s.client.AddDecisionEntry(a.ctx, args[0], consequence, args[1], description)
-			if err != nil {
-				return decisionRefusal(s, err)
-			}
-			summary := fmt.Sprintf("Added %s to the %s of decision %s", entry.Value.Title, part, args[0])
-			return a.ok(success{
-				data:    entry.Raw,
-				summary: summary,
-				breadcrumbs: []Breadcrumb{
-					{Action: "show", Cmd: "minka decisions show " + args[0], Description: "Read the decision with its entries"},
-					{Action: "move", Cmd: "minka decisions entries move " + args[0] + " " + entry.Value.ID + " --top", Description: "Move the entry"},
-				},
-				text: func(w io.Writer) { fmt.Fprintf(w, "%s.\nEntry: %s\n%s\n", summary, entry.Value.ID, entry.Value.AppURL) },
-			})
-		},
-	}
-	if !consequence {
-		add.Flags().StringVar(&description, "description", "", "A few words that describe a web address outside Minka")
-	}
-	return group(part, map[bool]string{false: "Add to the history of a decision", true: "Add to the consequences of a decision"}[consequence], add)
-}
-
-func (a *app) newDecisionsEntriesCmd() *cobra.Command {
-	var after, before string
-	var top, bottom bool
-	move := &cobra.Command{
-		Use:   "move <decisionId> <entryId>",
-		Short: "Move an entry of the history or the consequences of a decision",
-		Long: `Puts an entry elsewhere within its part, the history or the consequences:
---top puts it first, --bottom last, --after below the entry named, --before
-above it. Exactly one of the four is required.
-
-The entry named with --after or --before has to be another entry of the same
-decision; otherwise exit 9 (validation) with meta.apiCode entryPlaceUnknown.
-The IDs of the entries are in "decisions show --json".`,
-		Example: `  minka decisions entries move 0199... 0199... --top`,
-		Args:    requireArgs("decisionId", "entryId"),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			placements := 0
-			for _, given := range []bool{top, bottom, after != "", before != ""} {
-				if given {
-					placements++
-				}
-			}
-			if placements != 1 {
-				return usageErrorf(cmd, "say where the entry goes: give exactly one of --top, --bottom, --after and --before")
-			}
-			var input api.MoveDecisionEntryInput
-			if after != "" {
-				if err := requireID(cmd, "--after", &after); err != nil {
-					return err
-				}
-				input.PreviousEntryID = after
-			}
-			if before != "" {
-				if err := requireID(cmd, "--before", &before); err != nil {
-					return err
-				}
-				input.NextEntryID = before
-			}
-			s, err := a.session()
-			if err != nil {
-				return err
-			}
-			current, err := s.decisionOnce(a.ctx, &args[0])
-			if err != nil {
-				return err
-			}
-			if bottom {
-				// Minka has no word for the end: an entry goes there behind
-				// the last of the others of its part.
-				decision, err := current()
-				if err != nil {
-					return err
-				}
-				for _, part := range [][]api.DecisionEntry{decision.Value.History, decision.Value.Consequences} {
-					if !slices.ContainsFunc(part, func(entry api.DecisionEntry) bool { return entry.ID == args[1] }) {
-						continue
-					}
-					for _, other := range part {
-						if other.ID != args[1] {
-							input.PreviousEntryID = other.ID
-						}
-					}
-				}
-			}
-			decision, err := s.client.MoveDecisionEntry(a.ctx, args[0], args[1], input)
-			if err != nil {
-				return decisionRefusal(s, err)
-			}
-			summary := "Moved an entry of decision " + decision.Value.Title
-			return a.ok(decisionSuccess(decision, summary, nil, func(w io.Writer) {
-				fmt.Fprintf(w, "%s.\n", summary)
-				renderDecisionEntries(w, decision.Value)
-			}))
-		},
-	}
-	move.Flags().StringVar(&after, "after", "", "ID of the entry to put it below")
-	move.Flags().StringVar(&before, "before", "", "ID of the entry to put it above")
-	move.Flags().BoolVar(&top, "top", false, "Put it first")
-	move.Flags().BoolVar(&bottom, "bottom", false, "Put it last")
-
-	remove := &cobra.Command{
-		Use:   "delete <decisionId> <entryId>",
-		Short: "Take an entry off the history or the consequences of a decision",
-		Long: `Takes an entry off a decision; what it names stays as it is. An entry that is
-not there, or that you are not shown, exits 2 (not_found).`,
-		Args: requireArgs("decisionId", "entryId"),
-		RunE: func(_ *cobra.Command, args []string) error {
-			s, err := a.session()
-			if err != nil {
-				return err
-			}
-			if err := s.resolveDecision(a.ctx, &args[0]); err != nil {
-				return err
-			}
-			if err := s.client.DeleteDecisionEntry(a.ctx, args[0], args[1]); err != nil {
-				return decisionRefusal(s, err)
-			}
-			return a.ok(success{
-				data:    map[string]any{"decisionId": args[0], "entryId": args[1], "deleted": true},
-				summary: "Took entry " + args[1] + " off decision " + args[0],
-				breadcrumbs: []Breadcrumb{
-					{Action: "show", Cmd: "minka decisions show " + args[0], Description: "Read the decision with its entries"},
-				},
-				text: func(w io.Writer) { fmt.Fprintf(w, "Took entry %s off decision %s.\n", args[1], args[0]) },
-			})
-		},
-	}
-	return group("entries", "Move or take off the entries of the history and the consequences of a decision", move, remove)
-}
-
 // decisionComments are the comments under a decision. Only the archive of
 // its area closes a decision to them.
 var decisionComments = commentedKind{
@@ -1919,8 +1672,6 @@ func decisionRefusal(s *session, err error) *Error {
 		e.Hint = "The earlier decision is one of the same tool you see, out of the archive and the trash, and none that comes after this one. The decisions of the tool: minka decisions list <toolId>"
 	case apiCodeDecisionEventUnknown:
 		e.Hint = "The event a decision was taken in is one of its area's calendars that you see. The events: minka events list <toolId> --from YYYY-MM-DD --to YYYY-MM-DD"
-	case apiCodeDecisionAppliesToUnknown:
-		e.Hint = "A decision applies to an event of its area or a card you see, out of the trash."
 	case apiCodeDecisionLabelUnknown:
 		e.Hint = "A label is named by its ID or by the name of a label of the area. The labels: minka labels list --area <areaId>"
 	case apiCodeDecisionArchived:
@@ -1943,14 +1694,6 @@ func decisionRefusal(s *session, err error) *Error {
 		e.Hint = "A decision reaches everybody, chosen with one --notify per person, or nobody."
 	case apiCodePersonCannotSeeIt:
 		e.Hint = "Nothing was written, and the same request will be refused again: somebody named with --notify is a client of the area, or an agent working for one, and the decision is not shown to clients. Name somebody else, or write a new decision down with --visible-to-clients."
-	case apiCodeEntryAddressMalformed:
-		e.Hint = `An entry is the address of a page of this Minka, a "#" card name such as #MNK-1A, or, in the history, a web address with --description.`
-	case apiCodeEntryTargetUnknown:
-		e.Hint = "The address names nothing you see, or nothing this part takes: a consequence is a to-do or a card."
-	case apiCodeLinkDescriptionMissing:
-		e.Hint = "A web address outside Minka goes into the history with --description, a few words that say what it is."
-	case apiCodeEntryPlaceUnknown:
-		e.Hint = "The entry named with --after or --before is the entry itself or none of this decision. The entries: minka decisions show <decisionId> --json"
 	default:
 		if e.Code == CodeNotFound {
 			e.Hint = decisionNotFoundHint
@@ -2012,11 +1755,8 @@ func renderDecisionLines(w io.Writer, decisions []api.DecisionLine) {
 		if decision.AgendaNumber != nil {
 			details = append(details, fmt.Sprintf("agenda item %d", *decision.AgendaNumber))
 		}
-		if decision.ValidUntil != nil {
-			details = append(details, "until "+*decision.ValidUntil)
-		}
-		if setBy := statusSetByAnAgentOrMinka(decision.StatusSetBy); setBy != "" {
-			details = append(details, setBy)
+		if decision.StatusSetBy != nil && decision.StatusSetBy.Agent {
+			details = append(details, "set by an agent")
 		}
 		if tags := labelTags(decision.Labels); tags != "" {
 			details = append(details, tags)
@@ -2054,16 +1794,6 @@ func renderDecision(w io.Writer, d api.Decision) {
 	if d.AgendaNumber != nil {
 		fmt.Fprintf(w, "Agenda item: %d of the decisions written down with it\n", *d.AgendaNumber)
 	}
-	if d.AppliesTo != nil {
-		trash := ""
-		if d.AppliesTo.InTrash {
-			trash = ", in the trash"
-		}
-		fmt.Fprintf(w, "Applies to: %s %s (%s%s)\n", d.AppliesTo.Kind, d.AppliesTo.Title, d.AppliesTo.ID, trash)
-	}
-	if d.ValidUntil != nil {
-		fmt.Fprintf(w, "Valid until: %s\n", *d.ValidUntil)
-	}
 	if d.ReviewOn != nil {
 		fmt.Fprintf(w, "Review on: %s\n", *d.ReviewOn)
 	}
@@ -2090,7 +1820,6 @@ func renderDecision(w io.Writer, d api.Decision) {
 	}
 	fmt.Fprintf(w, "URL: %s\n", decisionAddress(d))
 
-	renderDecisionEntries(w, d)
 	if body := richtext.ToMarkdown(firstNonEmpty(d.BodySource, d.Body)); body != "" {
 		fmt.Fprintf(w, "\n## Body\n\n%s\n", body)
 	}
@@ -2124,27 +1853,8 @@ func renderDecisionCircumstances(w io.Writer, decidedOn *string, decidedBy []api
 	}
 }
 
-func renderDecisionEntries(w io.Writer, d api.Decision) {
-	for _, part := range []struct {
-		heading string
-		entries []api.DecisionEntry
-	}{{"History", d.History}, {"Consequences", d.Consequences}} {
-		if len(part.entries) == 0 {
-			continue
-		}
-		fmt.Fprintf(w, "\n## %s (%d)\n\n", part.heading, len(part.entries))
-		for _, entry := range part.entries {
-			mark := ""
-			if entry.Done != nil {
-				mark = map[bool]string{true: "[x] ", false: "[ ] "}[*entry.Done]
-			}
-			fmt.Fprintf(w, "- %s%s  %s %s\n  %s\n", mark, entry.ID, entry.Kind, decisionTitle(entry.ShortID, entry.Title), entry.AppURL)
-		}
-	}
-}
-
-// decisionTitle puts the short identifier of a decision, or of a card an
-// entry names, in front of its title where it has one.
+// decisionTitle puts the short identifier of a decision in front of its
+// title where it has one.
 func decisionTitle(shortID *string, title string) string {
 	if shortID == nil || *shortID == "" {
 		return title
@@ -2171,22 +1881,8 @@ func decisionAddress(d api.Decision) string {
 	return d.AppURL
 }
 
-// statusSetByAnAgentOrMinka is what a line of the list says about who set the
-// status: only an agent or Minka is worth the words there.
-func statusSetByAnAgentOrMinka(setBy *api.DecisionStatusSetBy) string {
-	switch {
-	case setBy == nil:
-		return ""
-	case setBy.Minka:
-		return "set by Minka"
-	case setBy.Agent:
-		return "set by an agent"
-	}
-	return ""
-}
-
-// statusSetByLine names who set the status and when: a person, an agent
-// marked as such, or Minka with the person its line names.
+// statusSetByLine names who set the status and when: a person, or an agent
+// marked as such.
 func statusSetByLine(setBy *api.DecisionStatusSetBy) string {
 	if setBy == nil {
 		return ""
@@ -2195,10 +1891,7 @@ func statusSetByLine(setBy *api.DecisionStatusSetBy) string {
 	if setBy.Person != nil {
 		who = setBy.Person.Name + " (" + setBy.Person.ID + ")"
 	}
-	switch {
-	case setBy.Minka:
-		who = "Minka, on behalf of " + who
-	case setBy.Agent:
+	if setBy.Agent {
 		who += ", an agent"
 	}
 	return fmt.Sprintf("Status set: %s by %s", formatTime(setBy.At), who)

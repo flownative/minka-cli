@@ -12,14 +12,14 @@ short identifier such as `ENT-14`. `decisions …` reads and writes them;
 minka decisions tools <areaId> --json
 minka decisions tool <toolId> --json
 minka decisions statuses <toolId> --json
-minka decisions list <toolId> [--holds | --status <id|role|all>] [--label <label>] [--applies-to-card <card> | --applies-to-event <eventId>] [--set-by-agent] --json
+minka decisions list <toolId> [--holds | --status <id|role|all>] [--label <label>] [--set-by-agent] --json
 minka decisions show <decision> --json
 minka decisions show <decision>... --brief [--body]
 minka decisions search <toolId> <term>... [--limit <n>]
-minka decisions create --tool <toolId> --title "The sentence" [--reason "Why."] [--body - < more.md] [--status <id|role>] [--decided-on YYYY-MM-DD] [--decided-by <id|me|name>]... [--event <eventId>] [--votes "5 : 1"] [--applies-to-card <card> | --applies-to-event <eventId>] [--valid-until YYYY-MM-DD] [--review-on YYYY-MM-DD] [--supersedes <decision> | --revokes <decision>] [--audience everybody|chosen|nobody] [--notify <person>]... [--visible-to-clients] [--label <label>]... --json
-minka decisions create --tool <toolId> (--title "First" --title "Second"... | --titles-from <file|->) [--decided-on …] [--decided-by …]... [--event …] [--status …] [--applies-to-card … | --applies-to-event …] [--audience … [--notify …]...] [--visible-to-clients] [--label <label>]... --json
+minka decisions create --tool <toolId> --title "The sentence" [--reason "Why."] [--body - < more.md] [--status <id|role>] [--decided-on YYYY-MM-DD] [--decided-by <id|me|name>]... [--event <eventId>] [--votes "5 : 1"] [--review-on YYYY-MM-DD] [--supersedes <decision> | --revokes <decision>] [--audience everybody|chosen|nobody] [--notify <person>]... [--visible-to-clients] [--label <label>]... --json
+minka decisions create --tool <toolId> (--title "First" --title "Second"... | --titles-from <file|->) [--decided-on …] [--decided-by …]... [--event …] [--status …] [--audience … [--notify …]...] [--visible-to-clients] [--label <label>]... --json
 minka decisions create --tool <toolId> --from decisions.json --json
-minka decisions edit <decision> [--title "…"] [--reason "…"] [--body -] [--body-format markdown|html] [--status <id|role>] [--decided-on YYYY-MM-DD] [--decided-by <id|me|name>]... [--event <eventId>] [--votes "…"] [--applies-to-card <card> | --applies-to-event <eventId>] [--valid-until YYYY-MM-DD] [--review-on YYYY-MM-DD] [--supersedes <decision> | --revokes <decision>] [--audience …] [--notify <person>]... [--drop-attachments] [--no-reason] [--no-decided-on] [--no-decided-by] [--no-event] [--no-votes] [--no-applies-to] [--no-valid-until] [--no-review-on] [--no-earlier] --json
+minka decisions edit <decision> [--title "…"] [--reason "…"] [--body -] [--body-format markdown|html] [--status <id|role>] [--decided-on YYYY-MM-DD] [--decided-by <id|me|name>]... [--event <eventId>] [--votes "…"] [--review-on YYYY-MM-DD] [--supersedes <decision> | --revokes <decision>] [--audience …] [--notify <person>]... [--drop-attachments] [--no-reason] [--no-decided-on] [--no-decided-by] [--no-event] [--no-votes] [--no-review-on] [--no-earlier] --json
 minka decisions status <decision> <id|role> [--audience everybody|chosen|nobody] [--notify <person>]... --json
 minka decisions supersede <decision> --title "The new sentence" [the flags of create but --label and --titles-from] --json
 minka decisions revoke <decision> --title "What holds instead" [the flags of create but --label and --titles-from] --json
@@ -28,10 +28,6 @@ minka decisions label <decision> <label>... --json
 minka decisions unlabel <decision> <label>... --json
 minka decisions versions list <decision> --json
 minka decisions versions show <decision> <versionId> --json
-minka decisions history add <decision> <address> [--description "What it is"] --json
-minka decisions consequences add <decision> <address> --json
-minka decisions entries move <decision> <entryId> --top|--bottom|--after <entryId>|--before <entryId> --json
-minka decisions entries delete <decision> <entryId> --json
 minka decisions comments list <decision> --json
 minka decisions comments create <decision> - --json < comment.md
 minka decisions comments edit <decision> <commentId> - --json < comment.md
@@ -58,26 +54,20 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   `events meeting outcome` writes the counts: `decisions create` and `edit`
   have no flag for them.
 - Every status is listed unless `--status` names one. A status is named by
-  its ID or by its **role**, in any case: `draft`, `proposed`, `deferred`,
-  `holds`, `done`, `superseded`, `revoked`, `rejected` (`deferred` from Minka
-  v0.122.0). A decision that is `proposed` or `deferred` can go on the agenda
-  of a meeting, whose outcome then sets its status: see
-  [calendars.md](calendars.md), "Meetings". "In force" is no role (exit 9
+  its ID or by its **role**, in any case: `draft`, `proposed`, `holds`,
+  `superseded`, `revoked`, `rejected`. "In force" is no role (exit 9
   `decisionStatusUnknown`). A status the team added has no role; `decisions
   statuses <toolId>` lists all with their IDs. A client is never offered
   `draft` and never meets a draft.
 - `--label` takes a label's ID or the name of a label of the area.
-  `--applies-to-card` (an ID or a short identifier such as `MNK-1A`) and
-  `--applies-to-event` narrow to the decisions that apply to that card or
-  event. `--set-by-agent` narrows to the decisions whose status an agent set,
+  `--set-by-agent` narrows to the decisions whose status an agent set,
   an earlier decision an agent superseded or revoked among them: check those
   before you rely on them.
 - `statusSetBy` says who set the status and when: `person`, `agent` (true
-  where an agent set it by hand), `minka` (true where Minka moved it, and
-  `person` is whom its line names), `at`; null where nobody is known. The text
-  of `list` says "set by an agent" or "set by Minka", `show` names who.
+  where an agent set it by hand), `at`; null where nobody is known. The text
+  of `list` says "set by an agent", `show` names who.
 - A document or a post can list the decisions of a tool, narrowed by label,
-  status, the event they were decided in or what they apply to, read afresh
+  status or the event they were decided in, read afresh
   on every reading: a decisions block, see
   [texts.md](texts.md#decisions-blocks).
 
@@ -87,10 +77,9 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   identifier (`ENT-14`, any case, also under a former prefix of its tool).
   `shortId` is null for a decision its tool has not numbered yet: use the ID
   then.
-- In a comment, a description, a message or a history entry, point at a
-  decision as `#ENT-14` or by its `shortUrl`
-  (`https://<host>/go/decision/ENT-14`); Minka links either. A decision is no
-  consequence: `consequences add` refuses it.
+- In a comment, a description or a message, point at a decision as
+  `#ENT-14` or by its `shortUrl` (`https://<host>/go/decision/ENT-14`); Minka
+  links either.
 - Outside Minka — a commit, a pull request — name a decision by its
   `shortUrl`, or by its `appUrl` where `shortUrl` is null. The text views give
   that same address.
@@ -105,10 +94,8 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   `me` names a member of the area, anything else is a name given freely
   ("Board") and links nobody. `--event <eventId>` is the event it was decided
   in; without `--decided-on` the decision takes its day.
-- `--valid-until` is the day Minka sets a decision in force to done,
-  `--review-on` the day it reminds those who follow it. `--applies-to-card` or
-  `--applies-to-event`: once the event is over or the card done, Minka sets a
-  decision in force to done.
+- `--review-on` is the day Minka reminds those who follow it to look at it
+  again.
 - `--audience` says whom a decision reaches once it is proposed or in force:
   `everybody` (what Minka takes without the flag), `chosen` with one
   `--notify <person>` each (ID, `me`, e-mail or name; they then follow it), or
@@ -133,7 +120,7 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   off; `--titles-from -` beside `--body -` exits 1). They go in one request, all or none, in
   their order, numbered one after the other, each with `agendaNumber` 1, 2, 3.
   They share `--decided-on`, `--decided-by`, `--event`, `--status`,
-  `--applies-to-card`/`--applies-to-event`, `--audience`/`--notify`,
+  `--audience`/`--notify`,
   `--visible-to-clients` and `--label`; any other flag beside them exits 1. At
   most 100. A refused sentence refuses all: exit 9, `meta.apiCode`
   `decisionLinesRefused`, and `data.lines` names each by `index` (from 0),
@@ -146,7 +133,6 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   Minka takes (`title`, `reason`, `body` as Markdown, `decidedOn`, `status`,
   `decidedBy` as `[{"personId": …}, {"name": …}]`, `decidedInEventId`,
   `votes`, `supersedes` or `revokes` (an ID or a short identifier),
-  `appliesTo` as `{"kind": "card"|"event", "id": …}`, `validUntil`,
   `reviewOn`, `audience`, `notifyIds` (IDs), `visibleToClients`). A field Minka
   does not take exits 1 before anything is sent. A short identifier is looked
   up before the first write, so it cannot name a decision of the same list:
@@ -166,17 +152,6 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   it). **The earlier decision moves into superseded or revoked only while the
   new one holds**; with another status it stays where it is, and `notice`
   says so. Nothing ever moves it back.
-- A decision in the archive is read, not changed: an edit, a status, a label
-  or an entry exits 9 `decisionArchived`. Archiving is done on the
+- A decision in the archive is read, not changed: an edit, a status or a
+  label exits 9 `decisionArchived`. Archiving is done on the
   web.
-
-## History and consequences
-
-- `decisions history add <decision> <address>` records what led to it: the
-  `appUrl` of a record, a comment's `…#comment-<id>`, `#MNK-1A`, an earlier
-  decision as `#ENT-14` or by its `shortUrl`, or any web address with
-  `--description`. `decisions consequences add` records what follows from it:
-  a to-do or a card, never a decision. Naming the same again answers with the
-  entry there. `decisions show` lists both, a consequence ticked when done.
-- `decisions entries move` and `decisions entries delete` take the entry's
-  ID from `decisions show --json`.

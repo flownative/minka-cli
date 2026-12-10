@@ -463,20 +463,21 @@ and `ApiMeetingTest`, `ApiEventsTest` and `ApiMyCalendarTest` at 7e5def35c and
 the fake, not live.
 
 The decisions of a Decisions tool are read with `decisions tools`, `tool`,
-`statuses`, `list` (`--holds`, `--status`, `--label`, `--applies-to-card`,
-`--applies-to-event`), `show` (several at once, `--brief` with `--body`),
+`statuses`, `list` (`--holds`, `--status`, `--label`, `--set-by-agent`),
+`show` (several at once, `--brief` with `--body`),
 `search` within one tool and `versions list`/`show`, and written with
 `decisions create` (several at once, all or none, with `--title` more than
 once or `--titles-from`, labels with `--label`; several with fields of their
 own with `--from`), `edit`, `status`,
-`supersede`, `revoke`, `delete`, `label`, `unlabel`, `history add`,
-`consequences add` and `entries move`/`delete`; their comments with
+`supersede`, `revoke`, `delete`, `label` and `unlabel`; their comments with
 `decisions comments …`, and `search --kind decisions` finds them. Every
 command takes a decision by its short identifier as well, the text views lead
 with it and give the `/go/decision/…` address, `--audience` and `--notify`
 say whom a decision proposed or in force reaches, and `statusSetBy` with `list
 --set-by-agent` says who set the status. The rule the commands follow is
-[Decisions](../stable/decisions.md) (C-165…C-178). Minka's side is on its
+[Decisions](../stable/decisions.md) (C-165…C-178); history, consequences,
+what a decision applies to, the day it holds until and the roles deferred and
+done went with Minka's E-627 (C-237). Minka's side is on its
 `main` and in no release yet, so production gets it with the next Minka
 release. Minka is to take `labelIds` on one new decision as well; until then a
 single `create --label` puts its labels on by a request each after the write.
@@ -1115,19 +1116,13 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   the status, the client rules (no draft, no version, only what is shown to
   clients, only one's own into the trash), the earlier decision that moves
   only while the later one holds, and the versions of the text. **The fake
-  does not mirror**: the reader's view of a subject or an event in the trash
-  (`inTrash` is always false), Minka acting on `validUntil`, `reviewOn` and
-  a subject that is over, the statuses a team adds and renames, an entry
-  naming a comment, a chat line, a document or an upload (it reads the pages
-  of a card, a to-do and a post and a `#` card name), the reader's view of an
-  entry's target beyond its area, labels of the Decisions tool itself,
-  which only the web writes, and a subject or an earlier decision the writer
-  is not shown, which Minka keeps through `appliesTo: null` and
-  `--no-earlier` (the fake clears it). Nor does it mirror the lines an
-  announcement sends (it records whom it would reach), a person purged from
-  `statusSetBy`, Minka's own moves into done, the prefix `ENT` of an
-  organization's language, and a decision's `#` name or short address
-  anywhere but in the history. A short identifier names in the fake the first
+  does not mirror**: the reader's view of an event in the trash, Minka
+  acting on `reviewOn`, the statuses a team adds and renames, labels of the
+  Decisions tool itself, which only the web writes, and an earlier decision
+  the writer is not shown, which Minka keeps through `--no-earlier` (the fake
+  clears it). Nor does it mirror the lines an announcement sends (it records
+  whom it would reach), a person purged from `statusSetBy` and the prefix
+  `ENT` of an organization's language. A short identifier names in the fake the first
   decision the reader is shown under it, read with a plain decimal number;
   Minka answers only where exactly one decision goes by the name, and reads
   the number in the notation of the tool's sequence.

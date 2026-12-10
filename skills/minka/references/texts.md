@@ -135,7 +135,7 @@ A document or a post can list decisions of a Decisions tool, read afresh on
 every reading: a line of its own,
 
 ```markdown
-<!-- minka:decisions tool="<toolId>" label="<labelId>" status="<statusId>" decided-in="<eventId>" applies-to="<eventOrCardId>" -->
+<!-- minka:decisions tool="<toolId>" label="<labelId>" status="<statusId>" decided-in="<eventId>" -->
 ```
 
 `tool` is required, every filter optional, all of them IDs. In `docs show`
@@ -153,8 +153,7 @@ To insert a block:
    `minka labels list --area <areaId> --json` (label of the area; a
    label of the Decisions tool counts too), `minka events tools <areaId>`
    and `minka events list <calendarToolId> --from <day> --to <day> --json`
-   (`decided-in` an event; `applies-to` an event or a card, a card by the `id`
-   of `minka cards show <cardId> --json`).
+   (`decided-in` an event).
 3. `minka docs show <documentId> --body > body.md` (or `posts show <postId>
    --body`) writes the body alone, exactly as the edit takes it back; for a
    document it prints the `--expect` to use on standard error.

@@ -33,7 +33,6 @@ func everyWrite(e *testEnv) map[string][]string {
 	expectCode(e.t, e.run("", "docs", "comments", "create", "--document", document, "A comment", "--json"), ExitOK)
 	expectCode(e.t, e.run("", "posts", "comments", "create", f.Post.ID, "A comment", "--json"), ExitOK)
 	expectCode(e.t, e.run("", "decisions", "comments", "create", f.Decision.ID, "A comment", "--json"), ExitOK)
-	expectCode(e.t, e.run("", "decisions", "history", "add", f.Decision.ID, "https://example.org/tents", "--description", "Tents compared", "--json"), ExitOK)
 	expectCode(e.t, e.run("", "todos", "comments", "create", f.LooseTodo.ID, "A comment", "--json"), ExitOK)
 	expectCode(e.t, e.run("", "todolists", "comments", "create", f.TodoList.ID, "A comment", "--json"), ExitOK)
 	expectCode(e.t, e.run("", "columns", "create", "--board", f.Board.ID, "--title", "Review", "--json"), ExitOK)
@@ -45,7 +44,6 @@ func everyWrite(e *testEnv) map[string][]string {
 	listComment := f.TodoList.Comments[len(f.TodoList.Comments)-1].ID
 	eventComment := f.OnceEvent.Comments[len(f.OnceEvent.Comments)-1].ID
 	decisionComment := f.Decision.Comments[len(f.Decision.Comments)-1].ID
-	decisionEntry := f.Decision.History[0].ID
 	version := listOfObjects(e.t, runOK(e.t, e, "docs", "versions", "list", document).Data)[0]["id"].(string)
 	f.Document.SetPictureKey(pictureInDocument(e, "stage.png").ID, "stage")
 	onAgenda := &fakeapi.Decision{ID: newTestID(), Title: "On the agenda", StatusID: f.Decisions.StatusOfRole("proposed").ID, CreatedAt: f.ProposedDecision.CreatedAt, CreatorID: f.Bruno.ID}
@@ -202,10 +200,6 @@ func everyWrite(e *testEnv) map[string][]string {
 		"decisions delete":           {"decisions", "delete", f.Decision.ID},
 		"decisions label":            {"decisions", "label", f.Decision.ID, "Plain"},
 		"decisions unlabel":          {"decisions", "unlabel", f.Decision.ID, "Plain"},
-		"decisions history add":      {"decisions", "history", "add", f.Decision.ID, "https://example.org/halls", "--description", "Halls"},
-		"decisions consequences add": {"decisions", "consequences", "add", f.Decision.ID, "#MNK-9"},
-		"decisions entries move":     {"decisions", "entries", "move", f.Decision.ID, decisionEntry, "--top"},
-		"decisions entries delete":   {"decisions", "entries", "delete", f.Decision.ID, decisionEntry},
 		"decisions comments create":  {"decisions", "comments", "create", f.Decision.ID, "Another comment"},
 		"decisions comments edit":    {"decisions", "comments", "edit", f.Decision.ID, decisionComment, "Other words"},
 		"decisions comments delete":  {"decisions", "comments", "delete", f.Decision.ID, decisionComment},
