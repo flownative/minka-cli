@@ -1162,7 +1162,7 @@ func TestAClaimThatIsNotedSaysThatTheSessionIsMirrored(t *testing.T) {
 		return env
 	}
 	says := func(env envelope) bool {
-		return strings.Contains(env.Notice, "mirrored into the coordinator console") && strings.Contains(env.Notice, "minka config set console.mirror false")
+		return strings.Contains(env.Notice, "mirrored into the console of its coordinator") && strings.Contains(env.Notice, "minka config set console.mirror false")
 	}
 
 	e := newAgentEnv(t)
@@ -1178,5 +1178,124 @@ func TestAClaimThatIsNotedSaysThatTheSessionIsMirrored(t *testing.T) {
 	expectCode(t, e.run("", "config", "set", "console.mirror", "false", "--json"), ExitOK)
 	if env := claim(e, coordinatingSession); says(env) {
 		t.Errorf("with the mirror off the claim says %q", env.Notice)
+	}
+}
+
+// A coordinator holds one console across its boards, so a session holding
+// two boards under one name mirrors its closing message once, through the
+// first board, and the other board says so. Another name is another
+// coordinator, mirrored into once as well.
+func TestTheClosingMessageIsMirroredOncePerCoordinator(t *testing.T) {
+	e := newAgentEnv(t)
+	second := e.aSecondBoard()
+	e.vars[sessionVariable] = coordinatingSession
+	expectCode(t, e.run("", "boards", "coordinator", "claim", e.fixture.Board.ID, "--session", "planning", "--json"), ExitOK)
+	expectCode(t, e.run("", "boards", "coordinator", "claim", second.ID, "--session", "planning", "--json"), ExitOK)
+	delete(e.vars, sessionVariable)
+
+	data := e.mirror(stopInput(coordinatingSession, "Done on both.", nil))
+	boards := boardsOfAMirror(data)
+	if len(boards) != 2 || data["mirrored"] != true || len(e.consoleWrites()) != 1 {
+		t.Fatalf("one coordinator of two boards was mirrored into %d times: %v", len(e.consoleWrites()), data)
+	}
+	mirrored, aside := boards[0], boards[1]
+	if mirrored["mirrored"] != true {
+		mirrored, aside = aside, mirrored
+	}
+	if mirrored["coordinator"] != "planning" || aside["mirrored"] != false || !strings.Contains(aside["reason"].(string), "through board "+mirrored["boardId"].(string)) {
+		t.Fatalf("the boards say %v", boards)
+	}
+	if entries := e.server.CoordinatorNamed(e.fixture.Agent, "planning").Entries; len(entries) != 1 || entries[0].Text != "Done on both." {
+		t.Errorf("the coordinator's console holds %d entries", len(entries))
+	}
+
+	// The same text again is no new entry, through either board.
+	if data := e.mirror(stopInput(coordinatingSession, "Done on both.", nil)); data["mirrored"] != false || len(e.consoleWrites()) != 1 {
+		t.Errorf("the same text again says %v", data)
+	}
+
+	// Under another name the second board is another coordinator's.
+	e.vars[sessionVariable] = coordinatingSession
+	expectCode(t, e.run("", "boards", "coordinator", "claim", second.ID, "--session", "review", "--json"), ExitOK)
+	delete(e.vars, sessionVariable)
+	e.mirror(stopInput(coordinatingSession, "Two voices.", nil))
+	if writes := len(e.consoleWrites()); writes != 3 {
+		t.Errorf("two coordinators were written to %d times in all", writes)
+	}
+}
+
+// A write into the console of a coordinator, through any board it holds or
+// at the coordinator itself, keeps the closing message of the turn out of
+// that console.
+func TestAWriteThroughAnyBoardOfTheCoordinatorSilencesItsTurn(t *testing.T) {
+	e := newAgentEnv(t)
+	second := e.aSecondBoard()
+	e.vars[sessionVariable] = coordinatingSession
+	expectCode(t, e.run("", "boards", "coordinator", "claim", e.fixture.Board.ID, "--session", "planning", "--json"), ExitOK)
+	expectCode(t, e.run("", "boards", "coordinator", "claim", second.ID, "--session", "planning", "--json"), ExitOK)
+	expectCode(t, e.run("", "boards", "console", "write", second.ID, "A question.", "--kind", "question", "--json"), ExitOK)
+	delete(e.vars, sessionVariable)
+
+	if data := e.mirror(stopInput(coordinatingSession, "Closing.", nil)); data["mirrored"] != false {
+		t.Fatalf("after a write through one board the mirror says %v", data)
+	}
+	if data := e.mirror(stopInput(coordinatingSession, "Next turn.", nil)); data["mirrored"] != true {
+		t.Fatalf("the turn after says %v", data)
+	}
+
+	coordinator := e.server.CoordinatorNamed(e.fixture.Agent, "planning")
+	e.vars[sessionVariable] = coordinatingSession
+	expectCode(t, e.run("", "coordinators", "console", "write", coordinator.ID, "Straight in.", "--json"), ExitOK)
+	delete(e.vars, sessionVariable)
+	if data := e.mirror(stopInput(coordinatingSession, "Closing again.", nil)); data["mirrored"] != false {
+		t.Errorf("after a write at the coordinator the mirror says %v", data)
+	}
+}
+
+// A coordinator's text goes on to its next board after any refusal Minka
+// gives for certain, and stops at a write whose outcome is unknown, a server
+// error of Minka among them, since Minka may have taken the text before it.
+func TestTheClosingMessageGoesOnToTheNextBoardOnlyAfterACertainRefusal(t *testing.T) {
+	for name, c := range map[string]struct {
+		refuse  func(e *testEnv, first *fakeapi.Board)
+		goesOn  bool
+		removed bool
+	}{
+		"a stale note":            {func(_ *testEnv, first *fakeapi.Board) { first.Consoles = nil }, true, true},
+		"a claim that lapsed":     {func(e *testEnv, first *fakeapi.Board) { delete(first.Coordinators, e.fixture.Agent.ID) }, true, false},
+		"an answer not of Minka":  {func(e *testEnv, _ *fakeapi.Board) { e.server.FailNextWriteWith("/console", http.StatusBadGateway) }, false, false},
+		"a server error of Minka": {func(e *testEnv, _ *fakeapi.Board) { e.server.FailNextWithServerError("ref-1") }, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newAgentEnv(t)
+			first, next := e.fixture.Board, e.aSecondBoard()
+			if next.ID < first.ID {
+				first, next = next, first
+			}
+			e.vars[sessionVariable] = coordinatingSession
+			expectCode(t, e.run("", "boards", "coordinator", "claim", first.ID, "--session", "planning", "--json"), ExitOK)
+			expectCode(t, e.run("", "boards", "coordinator", "claim", next.ID, "--session", "planning", "--json"), ExitOK)
+			delete(e.vars, sessionVariable)
+			c.refuse(e, first)
+
+			data := e.mirror(stopInput(coordinatingSession, "Done.", nil))
+			byBoard := map[any]map[string]any{}
+			for _, board := range boardsOfAMirror(data) {
+				byBoard[board["boardId"]] = board
+			}
+			if byBoard[first.ID]["mirrored"] != false || byBoard[first.ID]["noteRemoved"] != c.removed {
+				t.Fatalf("the first board says %v", byBoard[first.ID])
+			}
+			if got := byBoard[next.ID]["mirrored"] == true; got != c.goesOn {
+				t.Fatalf("the next board was mirrored: %t, want %t; it says %v", got, c.goesOn, byBoard[next.ID])
+			}
+			entries := e.server.CoordinatorNamed(e.fixture.Agent, "planning").Entries
+			if c.goesOn && (len(entries) != 1 || entries[0].Text != "Done.") {
+				t.Errorf("the coordinator's console holds %v", entries)
+			}
+			if !c.goesOn && (len(e.consoleWrites()) != 1 || !strings.Contains(byBoard[next.ID]["reason"].(string), "not tried")) {
+				t.Errorf("after an unknown outcome %d writes went out and the next board says %v", len(e.consoleWrites()), byBoard[next.ID])
+			}
+		})
 	}
 }

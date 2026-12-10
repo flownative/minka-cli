@@ -158,7 +158,8 @@ already, or where the number lies past the last entry.
 ## `boards console mirror`
 
 `mirror` writes what a Claude Code session said at the end of a turn into the
-console of every board the session claimed, as an entry of the kind `status`.
+console of every coordinator the session claimed boards as, once each, as an
+entry of the kind `status` (C-236).
 It is a command for a hook, as `heartbeat` is one for the mod: the plugin of
 `minka hooks install` runs it at the end of every turn of every session on
 the machine ([Saying what you are working
@@ -221,7 +222,7 @@ note is read or written, and a configuration that cannot be read counts as
 off. Then the input, then the notes: a session no note names asks nothing of Minka, and a
 machine without the file of the notes is told by one look at the directory.
 Only then is a transcript read. A text that is the one mirrored last for the
-session and board is not sent again (C-215): the note keeps a SHA-256 of the
+session and coordinator is not sent again (C-215): the note keeps a SHA-256 of the
 text as sent, written once Minka has taken the entry, so a text that did not
 arrive is sent again at the end of the next turn that says nothing new. It
 goes out with the `clientEntryId` of its first try, which the note keeps with
@@ -232,15 +233,19 @@ After a turn that was passed over for a write of the session's own, the next
 closing text is mirrored whatever it says: the digest is forgotten with the
 mark.
 
-**One voice per turn (C-217).** A `boards console write` that succeeded, with
-201 or with 200 for an entry that stood there already, marks the note of the
-board where it ran inside the Claude Code session the note names and with the
-token the note names; any other write marks nothing, and a mark that cannot
-be written is a `notice` of the write. At the end of a turn the mirror takes
-the mark away and mirrors nothing into that board, with or without a closing
-text, and says so in the `reason` of the board. The turn after it is mirrored
-again. The mark is per board: a session that claimed two boards and wrote
-into one mirrors into the other. The mirror's own request sets no mark. The
+**One voice per turn (C-217, C-236).** A `boards console write` that
+succeeded, with 201 or with 200 for an entry that stood there already, marks
+the note of the board where it ran inside the Claude Code session the note
+names and with the token the note names; a `coordinators console write` marks
+every note of that account and session whose name is the `session` of the
+entry Minka answers, the coordinator's name. Any other write marks nothing,
+and a mark that cannot be written is a `notice` of the write. At the end of a
+turn the mirror takes the marks away and mirrors nothing into the console of
+a coordinator one of whose boards is marked, with or without a closing text,
+and says so in the `reason` of each of its boards. The turn after it is
+mirrored again. The mark is per coordinator: a session that claimed boards
+under two names and wrote into one coordinator's console mirrors into the
+other's. The mirror's own request sets no mark. The
 mark goes with every run of the mirror that reaches the note of the session;
 a turn a person interrupted ends without such a run, so a write in it keeps
 the next turn quiet instead.
@@ -253,7 +258,25 @@ two joiners, and the supplement variation selectors are taken out; of a run
 of joiners or of variation selectors the first stays. A text of more than
 20,000 characters, counted as Minka counts them, is cut to 19,999 and ends in
 `…`. What is left when only white space remains is no text, and nothing is
-sent. A session that claimed several boards mirrors into each.
+sent.
+
+**Once per coordinator (C-236).** A coordinator is an account under the name
+of its claims (minka E-623), and it holds one console across its boards: the
+notes of a session are grouped by account and `name`, and each group is one
+write, a note without a name one of its own. The text goes in through
+`POST /boards/{boardId}/console` of the group's first board, ordered by ID,
+which Minka files into the board's console and the coordinator's stream as one
+entry referring to that board; that route needs no coordinator ID, which the
+notes do not keep. A board that refuses for certain, by its token, by a
+refusal of Minka, a 4xx with a body such as `consoleClaimMissing`, or before
+anything was sent, passes the text to the next board, and a stale note is
+taken out as C-218 says; only a write whose outcome is unknown, a transport
+error, a timeout, an answer without a body or any 5xx, ends the try, since
+Minka may answer 500 after it took the text, and since another board's note
+would send the text under another `clientEntryId`. Once the text is in, its digest is written to every note of
+the group, so the same text is not sent again through whichever board comes
+first next time; the other boards say in their `reason` through which board
+it went, and the summary counts coordinators.
 
 **It never fails (C-213).** `mirror` exits 0 whatever it meets and prints
 nothing, on either stream, unless it is asked with `--json`, `--quiet` or on
@@ -273,8 +296,8 @@ the input, the notes, a transcript and the requests. A request is ended at
 the deadline; a read that hangs, such as an input nobody closes, is left
 behind, and the command exits at most half a second after the deadline.
 Asked, `data` is `{mirrored, reason, session, cut, removedCharacters,
-boards}`, each board `{boardId, account, mirrored, seq, reason,
-noteRemoved}`; `reason` carries the message and the code of a refusal, never
+boards}`, each board `{boardId, account, coordinator, mirrored, seq, reason,
+noteRemoved}`, `coordinator` the name of the note or `null`; `reason` carries the message and the code of a refusal, never
 a token.
 
 **A note with nothing behind it goes (C-218).** `consoleNotOpened` and

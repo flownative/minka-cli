@@ -392,8 +392,11 @@ token, a password or any other credential into the console.
 			written := entry.Value
 			summary := fmt.Sprintf("Wrote entry %d (%s) into the coordinator console", written.Seq, oneLine(written.Kind))
 			var notices []string
-			if !place.coordinator {
+			switch {
+			case !place.coordinator:
 				notices = a.noteTheWrite(s, place.id)
+			case written.Session != nil:
+				notices = a.noteTheWriteOf(s, *written.Session)
 			}
 			if entry.StatusCode == http.StatusOK {
 				summary = fmt.Sprintf("Entry %d was written with this --client-entry-id already", written.Seq)

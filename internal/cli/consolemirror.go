@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -120,7 +121,7 @@ func (a *app) noteTheClaim(s *session, board, name, kind string) []string {
 // mirrorNotice tells whoever claims a board from inside a session what
 // follows from it, since nothing else would: the mirror needs no step of
 // theirs and says nothing when it runs.
-const mirrorNotice = "the closing message of each turn of this session is mirrored into the coordinator console of the board as a status; minka config set console.mirror false switches that off"
+const mirrorNotice = "the closing message of each turn of this session is mirrored into the console of its coordinator as a status, once however many boards it holds; minka config set console.mirror false switches that off"
 
 // mirrorIsOn says whether closing messages are mirrored on this machine. A
 // configuration that cannot be read counts as one that says no.
@@ -129,11 +130,13 @@ func (a *app) mirrorIsOn() bool {
 	return err == nil && file.Console.Mirrors()
 }
 
+const writeNotNoted = "the entry stands, but this machine could not note that the session wrote it, so the closing message of this turn may be mirrored into the console as well: "
+
 // noteTheWrite marks that the Claude Code session of this command wrote into
-// the console of a board itself, where it is the session that claimed the
-// board. The closing message of the turn is then not mirrored on top of it:
-// one voice per turn. What it answers are notices: an entry stands whether
-// or not it could be marked.
+// the console of a board's coordinator itself, where it is the session that
+// claimed the board. The closing message of the turn is then not mirrored on
+// top of it: one voice per turn. What it answers are notices: an entry stands
+// whether or not it could be marked.
 func (a *app) noteTheWrite(s *session, board string) []string {
 	session := a.claudeSession()
 	if session == "" {
@@ -146,7 +149,37 @@ func (a *app) noteTheWrite(s *session, board string) []string {
 		_, err = claimnote.Wrote(ctx, path, s.key, board, session, s.reader)
 	}
 	if err != nil {
-		return []string{"the entry stands, but this machine could not note that the session wrote it, so the closing message of this turn may be mirrored into the console as well: " + err.Error()}
+		return []string{writeNotNoted + err.Error()}
+	}
+	return nil
+}
+
+// noteTheWriteOf marks a write at a coordinator, which the entry names by the
+// name of its session, on every board the session claimed under that name:
+// the coordinator's console has had the turn's say, whichever board the
+// mirror would write through.
+func (a *app) noteTheWriteOf(s *session, name string) []string {
+	session := a.claudeSession()
+	if session == "" {
+		return nil
+	}
+	path, err := a.claimNotesPath()
+	var claims []claimnote.Claim
+	if err == nil && !claimnote.Untouched(path) {
+		claims, err = claimnote.Of(path, session)
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, claimNoteWait)
+	defer cancel()
+	for _, claim := range claims {
+		if err != nil {
+			break
+		}
+		if claim.Account == s.key && claim.Note.Name == name {
+			_, err = claimnote.Wrote(ctx, path, s.key, claim.Board, session, s.reader)
+		}
+	}
+	if err != nil {
+		return []string{writeNotNoted + err.Error()}
 	}
 	return nil
 }
@@ -190,14 +223,23 @@ func (h stopHookInput) isOfASubagent() bool {
 
 // mirroredBoard is what became of the closing message on one board.
 type mirroredBoard struct {
-	board    string
-	account  string
-	mirrored bool
-	seq      int
-	reason   string
+	board   string
+	account string
+	// coordinator is the name the board is held under, empty in a note from
+	// before names were kept.
+	coordinator string
+	mirrored    bool
+	seq         int
+	reason      string
 	// forgotten says that the note of the board was taken out, because Minka
 	// said there is nothing behind it any more.
 	forgotten bool
+	// unsure says that the write went out and no refusal of Minka said that
+	// it did not take the text.
+	unsure bool
+	// aside says that the board's coordinator was mirrored into, or refused,
+	// through another of its boards.
+	aside bool
 }
 
 // mirrored is what the end of a turn came to.
@@ -221,10 +263,12 @@ func (m mirrored) any() bool {
 func (a *app) newBoardsConsoleMirrorCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "mirror",
-		Short: "Write the closing message of a Claude Code turn into the consoles of the boards its session claimed",
+		Short: "Write the closing message of a Claude Code turn into the console of each coordinator its session claimed as",
 		Long: `Writes what a Claude Code session said at the end of a turn into the
-coordinator console of every board the session claimed, as an entry of the
-kind status. It is made to run as a hook at the end of every turn, which the
+console of every coordinator the session claimed boards as, once each, as an
+entry of the kind status. A coordinator is an account under the name of its
+claims; the entry goes in through the first of its boards and refers to that
+board. It is made to run as a hook at the end of every turn, which the
 mod of 'minka hooks install' does: it reads the input of Claude Code's Stop
 hook on stdin, the session from session_id and the text from
 last_assistant_message. Only where the input carries no such field at all,
@@ -236,9 +280,10 @@ off for a machine with:
 
   minka config set console.mirror false
 
-A turn in which the session wrote into the console of a board itself, with
-'minka boards console write', mirrors nothing into that console: the turn has
-had its say there. The turn after it is mirrored again.
+A turn in which the session wrote into the console of a coordinator itself,
+with 'minka boards console write' on one of its boards or with
+'minka coordinators console write', mirrors nothing into that console: the
+turn has had its say there. The turn after it is mirrored again.
 
 Which session coordinates which board, 'minka boards coordinator claim' notes
 on this machine when an agent runs it inside a Claude Code session, per
@@ -247,7 +292,7 @@ replaces the note, a release removes it. A session without a note mirrors
 nothing and asks nothing of Minka, and so does the input of a subagent. An
 account that signs in with another token than the one that claimed mirrors
 nothing and loses the note. The same text is never mirrored twice in a row
-for a session and board, and a text that is sent again goes out with the
+for a session and coordinator, and a text that is sent again goes out with the
 identifier it had, so that it is one entry.
 
 A text longer than the 20,000 characters Minka takes is cut and ends in "…".
@@ -264,7 +309,8 @@ that minka does not know is refused like on any command. It gives up ten
 seconds after it started, on an input that does not end as on a host that
 does not answer. Asked, it says in data what it did: mirrored,
 reason, session, cut, removedCharacters, and per board boardId, account,
-mirrored, seq, reason and noteRemoved. A board whose console is gone, or that
+coordinator, mirrored, seq, reason and noteRemoved; of a coordinator's boards
+one is mirrored, the others say through which. A board whose console is gone, or that
 is gone itself, loses its note; a claim that has lapsed keeps it, since the
 next wait renews the claim.
 
@@ -280,7 +326,8 @@ next wait renews the claim.
 
 			boards := []map[string]any{}
 			for _, board := range done.boards {
-				entry := map[string]any{"boardId": board.board, "account": board.account, "mirrored": board.mirrored, "reason": board.reason, "noteRemoved": board.forgotten, "seq": nil}
+				entry := map[string]any{"boardId": board.board, "account": board.account, "coordinator": nullable(board.coordinator),
+					"mirrored": board.mirrored, "reason": board.reason, "noteRemoved": board.forgotten, "seq": nil}
 				if board.mirrored {
 					entry["seq"] = board.seq
 				}
@@ -304,13 +351,14 @@ func mirrorSummary(done mirrored) string {
 	count := 0
 	var reasons []string
 	for _, board := range done.boards {
-		if board.mirrored {
+		switch {
+		case board.mirrored:
 			count++
-			continue
+		case !board.aside:
+			reasons = append(reasons, board.board+": "+board.reason)
 		}
-		reasons = append(reasons, board.board+": "+board.reason)
 	}
-	summary := "Mirrored the closing message into the coordinator console of " + plural(count, "board", "boards")
+	summary := "Mirrored the closing message into the console of " + plural(count, "coordinator", "coordinators")
 	if count == 0 {
 		summary = "Mirrored nothing"
 	}
@@ -352,7 +400,7 @@ func (a *app) mirrorWithinItsTime() mirrored {
 }
 
 // mirrorTheTurn writes the closing message of a turn into the console of
-// every board the session of the turn claimed, and says what it did.
+// every coordinator the session of the turn claimed as, and says what it did.
 //
 // Nothing it meets is a failure of the command. It runs at the end of every
 // turn of every session on the machine, so it looks at the cheapest thing
@@ -409,13 +457,14 @@ func (a *app) mirrorTheTurn(ctx context.Context) mirrored {
 		return done
 	}
 
-	// The turn is over for every board the session wrote into itself,
-	// whatever becomes of its closing message.
-	spoke := map[string]bool{}
-	for _, claim := range claims {
-		if claim.Note.Wrote {
-			spoke[claim.Account+"\x00"+claim.Board] = true
-			_ = claimnote.TurnEnded(ctx, path, claim.Account, claim.Board, done.session)
+	// The turn is over for every coordinator the session wrote into the
+	// console of itself, whatever becomes of its closing message.
+	coordinators := byCoordinator(claims)
+	for _, held := range coordinators {
+		if held.spoke() {
+			for _, claim := range held {
+				_ = claimnote.TurnEnded(ctx, path, claim.Account, claim.Board, done.session)
+			}
 		}
 	}
 
@@ -437,15 +486,94 @@ func (a *app) mirrorTheTurn(ctx context.Context) mirrored {
 	sum := sha256.Sum256([]byte(text))
 	digest := hex.EncodeToString(sum[:])
 
-	for _, claim := range claims {
-		if spoke[claim.Account+"\x00"+claim.Board] {
-			done.boards = append(done.boards, mirroredBoard{board: claim.Board, account: claim.Account,
-				reason: "the session wrote into this console itself in this turn, so its closing message is not mirrored on top"})
-			continue
-		}
-		done.boards = append(done.boards, a.mirrorOnto(ctx, path, claim, done.session, text, digest))
+	for _, held := range coordinators {
+		done.boards = append(done.boards, a.mirrorInto(ctx, path, held, done.session, text, digest)...)
 	}
 	return done
+}
+
+// heldBoards are the claims of one coordinator: one account under one name,
+// which holds one console across its boards (C-236). A note from before names
+// were kept stands for a coordinator of its own.
+type heldBoards []claimnote.Claim
+
+// byCoordinator groups claims by their coordinator, in the order of the
+// claims.
+func byCoordinator(claims []claimnote.Claim) []heldBoards {
+	var groups []heldBoards
+	index := map[string]int{}
+	for _, claim := range claims {
+		key := claim.Account + "\x00" + claim.Note.Name
+		if claim.Note.Name == "" {
+			key += "\x00" + claim.Board
+		}
+		at, known := index[key]
+		if !known {
+			at = len(groups)
+			index[key] = at
+			groups = append(groups, nil)
+		}
+		groups[at] = append(groups[at], claim)
+	}
+	return groups
+}
+
+// spoke says whether the session wrote into the coordinator's console itself
+// in this turn, through any of its boards.
+func (h heldBoards) spoke() bool {
+	return slices.ContainsFunc(h, func(claim claimnote.Claim) bool { return claim.Note.Wrote })
+}
+
+func (h heldBoards) mirroredLast(digest string) bool {
+	return slices.ContainsFunc(h, func(claim claimnote.Claim) bool { return claim.Note.Mirrored == digest })
+}
+
+// mirrorInto writes the text into the console of one coordinator once,
+// through the first of its boards that takes it. A board that refuses for
+// certain passes the text on to the next; a write whose outcome is unknown
+// ends the try, since another board would send the text with another
+// identifier.
+func (a *app) mirrorInto(ctx context.Context, path string, held heldBoards, session, text, digest string) []mirroredBoard {
+	boards := make([]mirroredBoard, len(held))
+	for i, claim := range held {
+		boards[i] = mirroredBoard{board: claim.Board, account: claim.Account, coordinator: claim.Note.Name}
+	}
+	switch {
+	case held.spoke():
+		return withReason(boards, "the session wrote into this console itself in this turn, so its closing message is not mirrored on top")
+	case held.mirroredLast(digest):
+		return withReason(boards, "the same text was mirrored last")
+	}
+	for i, claim := range held {
+		boards[i] = a.mirrorOnto(ctx, path, claim, session, text, digest)
+		if !boards[i].mirrored && !boards[i].unsure {
+			continue
+		}
+		for j := i + 1; j < len(held); j++ {
+			boards[j].aside = true
+			boards[j].reason = "not tried, since it is not known whether the write through board " + claim.Board + " arrived"
+			if boards[i].mirrored {
+				boards[j].reason = "mirrored once into the console of " + coordinatorNamed(claim.Note.Name) + ", through board " + claim.Board
+				_ = claimnote.Mirrored(ctx, path, held[j].Account, held[j].Board, session, digest, a.now())
+			}
+		}
+		break
+	}
+	return boards
+}
+
+func withReason(boards []mirroredBoard, reason string) []mirroredBoard {
+	for i := range boards {
+		boards[i].reason = reason
+	}
+	return boards
+}
+
+func coordinatorNamed(name string) string {
+	if name == "" {
+		return "its coordinator"
+	}
+	return fmt.Sprintf("the coordinator %q", oneLine(name))
 }
 
 // mirrorOnto writes the text into the console of one board, with the account
@@ -458,11 +586,7 @@ func (a *app) mirrorTheTurn(ctx context.Context) mirrored {
 // nothing new, with the identifier of the first try: where that try arrived
 // and only its answer was lost, the second writes nothing.
 func (a *app) mirrorOnto(ctx context.Context, path string, claim claimnote.Claim, session, text, digest string) mirroredBoard {
-	board := mirroredBoard{board: claim.Board, account: claim.Account}
-	if claim.Note.Mirrored == digest {
-		board.reason = "the same text was mirrored last"
-		return board
-	}
+	board := mirroredBoard{board: claim.Board, account: claim.Account, coordinator: claim.Note.Name}
 	s, err := a.sessionForKey(claim.Account)
 	if err != nil {
 		board.reason = "not signed in with " + claim.Account
@@ -487,6 +611,7 @@ func (a *app) mirrorOnto(ctx context.Context, path string, claim claimnote.Claim
 		if refusal.APICode != "" {
 			board.reason += " (" + refusal.APICode + ")"
 		}
+		board.unsure = !minkaAnswered(err)
 		if theNoteIsStale(err, refusal) {
 			board.forgotten = claimnote.ForgetOf(ctx, path, claim.Account, claim.Board, session) == nil
 		}
@@ -508,8 +633,15 @@ func theNoteIsStale(err error, refusal *Error) bool {
 	if refusal.APICode == apiCodeConsoleNotOpened {
 		return true
 	}
+	return refusal.Code == CodeNotFound && minkaAnswered(err)
+}
+
+// minkaAnswered says whether a failed write was refused by Minka itself, a
+// 4xx with a body that says why: only then is it certain what became of it.
+// A 5xx may come after Minka took the text, so its outcome stays unknown.
+func minkaAnswered(err error) bool {
 	var apiErr *api.Error
-	return refusal.Code == CodeNotFound && errors.As(err, &apiErr) && apiErr.Body != nil
+	return errors.As(err, &apiErr) && apiErr.Body != nil && apiErr.StatusCode >= 400 && apiErr.StatusCode < 500
 }
 
 // asAConsoleEntry makes a text one Minka takes as an entry, and says how many

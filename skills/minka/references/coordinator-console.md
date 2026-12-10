@@ -82,7 +82,8 @@ anything long or with line breaks through stdin with `-`.
 When you coordinate a board as an agent inside Claude Code, the closing
 message of every turn of the session that claimed the board goes into the
 console by itself, as an entry of the kind `status`: what you say last in a
-turn is what the person reads there. Nothing has to be set for it. A person
+turn is what the person reads there. It goes into your coordinator's console
+once, however many boards you hold under that name. Nothing has to be set for it. A person
 switches it off for a machine with `minka config set console.mirror false`;
 that is theirs to decide, not yours.
 
@@ -91,8 +92,8 @@ that is theirs to decide, not yours.
 - **Keep the closing message short:** two to five lines for the person, what
   you did and what comes next, cards named as `#MNK-xx`.
 - **When you write into the console yourself in a turn** — a question, a
-  waiting, an observation — **the closing message of that turn is not
-  mirrored.** So say in that entry what the person needs; nothing else of
+  waiting, an observation, through any of your boards or at the coordinator
+  — **the closing message of that turn is not mirrored.** So say in that entry what the person needs; nothing else of
   the turn reaches the console. The next turn is mirrored again. After a
   turn the person interrupted in which you had written, the turn after it is
   the one kept out instead: say what matters in the console yourself then,
