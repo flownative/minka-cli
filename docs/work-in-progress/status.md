@@ -1051,6 +1051,14 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   drafts, and a status from before the tool had any in the summary.
   `bodySource` is taken to hold the element as `body` does.
 
+- Pictures of a document by key (MNK-18M): `docs pictures list|key|replace`,
+  the checksum compared before the file travels, a key nobody carries refused
+  before it, `beingEdited` and `notAPicture` with their hints. Built against
+  Minka's `DocumentPicturesApiController` and the fake, not live-checked;
+  a key holding a slash travels as `%2F`, which Minka's own functional test
+  sends and its routing takes. **The fake does not mirror** a picture's density read from the
+  file, nor the storage quota.
+
 - Locking and unlocking a document (MNK-VZ): `docs lock` and `docs unlock`,
   the refusals in Minka's order (404 for a client first, `areaArchived`,
   `documentArchived`, then `documentLocked` or `documentNotLocked`), a Minka

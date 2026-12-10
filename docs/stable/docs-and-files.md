@@ -257,6 +257,28 @@ file it shows already (200, whatever the expectation), `uploadChanged`, and
 last whether the file may be taken: somebody else's is `fileUnknown`, one's
 own that stands anywhere `fileInUse`.
 
+## Pictures by key
+
+`docs pictures list|key|replace` follow Minka's pictures of a document by key
+(Minka's E-625): a script gives a picture of the text a key once and later
+replaces its file by it, the text around it untouched. `key` takes a blob ID
+where the argument has the shape of an ID and a file name otherwise, the two
+fields the API offers.
+
+`replace` refuses a key outside Minka's pattern locally with
+`pictureKeyMalformed`, exit 9, then reads the list. A key no picture carries is refused there with
+`pictureKeyUnknown`, exit 2, before the file travels; and where every picture
+carrying the key lists the local file's checksum (MD5 in Base64, as Minka
+keeps it), nothing is sent and the answer is `{changed: false, picture,
+version: null}` with the picture as listed. Otherwise the bytes go in one
+request as for an upload into an area, with `?filename=` and, given
+`--density`, `?density=`; the answer is Minka's `{changed, picture, version}`.
+`--density` other than 1 or 2 is a usage error before anything is sent.
+
+`beingEdited` (409, unsaved co-editing on the page) and `notAPicture` (422)
+exit 9 with a hint that says nothing was written and what to do; neither is
+`retryable`, as no write is.
+
 ## The title of a document, which is not a value one clears
 
 `"title": null` and an absent title keep what stands. `"title": ""` is 422

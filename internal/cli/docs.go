@@ -108,6 +108,7 @@ func (a *app) newDocsCmd() *cobra.Command {
 		a.newItemLabelCmd(a.documentLabelsTarget(), "documentId", true),
 		a.newItemLabelCmd(a.documentLabelsTarget(), "documentId", false),
 		a.newDocsVersionsCmd(),
+		a.newDocsPicturesCmd(),
 		a.newDocsUploadsCmd(),
 		a.newDocsFoldersCmd(),
 		a.newDocsBookCmd(),

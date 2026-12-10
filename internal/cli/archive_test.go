@@ -47,6 +47,7 @@ func everyWrite(e *testEnv) map[string][]string {
 	decisionComment := f.Decision.Comments[len(f.Decision.Comments)-1].ID
 	decisionEntry := f.Decision.History[0].ID
 	version := listOfObjects(e.t, runOK(e.t, e, "docs", "versions", "list", document).Data)[0]["id"].(string)
+	f.Document.SetPictureKey(pictureInDocument(e, "stage.png").ID, "stage")
 	onAgenda := &fakeapi.Decision{ID: newTestID(), Title: "On the agenda", StatusID: f.Decisions.StatusOfRole("proposed").ID, CreatedAt: f.ProposedDecision.CreatedAt, CreatorID: f.Bruno.ID}
 	f.Decisions.Decisions = append(f.Decisions.Decisions, onAgenda)
 	f.OnceEvent.MeetingOn("").PutOnAgenda(onAgenda)
@@ -110,6 +111,8 @@ func everyWrite(e *testEnv) map[string][]string {
 		"docs lock":                    {"docs", "lock", document},
 		"docs unlock":                  {"docs", "unlock", document},
 		"docs versions restore":        {"docs", "versions", "restore", document, version},
+		"docs pictures key":            {"docs", "pictures", "key", document, "stage.png", "guide/stage"},
+		"docs pictures replace":        {"docs", "pictures", "replace", document, "stage", writeOtherPicture(e.t, 1)},
 		"docs uploads delete":          {"docs", "uploads", "delete", upload},
 		"docs uploads restore":         {"docs", "uploads", "restore", trashedUpload},
 		"docs uploads archive":         {"docs", "uploads", "archive", upload},
@@ -268,7 +271,7 @@ var notAWriteIntoAnArea = []string{
 	"config get", "config set",
 	"cards mine", "cards show", "cards notes show", "cards notes attachments list", "cards notes attachments show", "cards notes attachments download", "comments list", "comments unread", "cards steps list", "chats list", "chats show", "messages list",
 	"docs tools", "docs tool", "docs list", "docs show", "docs uploads show", "docs book", "docs export", "docs folders show",
-	"docs versions list", "docs versions show", "docs uploads versions list", "search",
+	"docs versions list", "docs versions show", "docs uploads versions list", "docs pictures list", "search",
 	"todolists tools", "todolists tool", "todolists list", "todolists show", "todolists templates", "todolists comments list",
 	"todos mine", "todos show", "todos completed", "todos subtasks list", "todos series list", "todos series show",
 	"todos comments list",
