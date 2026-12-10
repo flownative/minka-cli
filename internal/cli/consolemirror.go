@@ -480,9 +480,9 @@ func (a *app) mirrorOnto(ctx context.Context, path string, claim claimnote.Claim
 		board.reason = "nothing was sent, because the notes of the claims on this machine could not be written"
 		return board
 	}
-	entry, err := s.client.WriteConsoleEntry(ctx, claim.Board, text, mirrorKind, id)
+	entry, err := s.client.WriteConsoleEntry(ctx, api.BoardConsole(claim.Board), text, mirrorKind, id, "")
 	if err != nil {
-		refusal := consoleRefusal(s, err, claim.Board)
+		refusal := consoleRefusal(s, err, boardPlace(claim.Board))
 		board.reason = refusal.Message
 		if refusal.APICode != "" {
 			board.reason += " (" + refusal.APICode + ")"

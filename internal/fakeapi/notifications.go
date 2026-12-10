@@ -63,6 +63,10 @@ type Notification struct {
 	// line says Summary.
 	MovedToColumnID string
 
+	// CoordinatorID is the coordinator a line about a console tells of; its
+	// mark settles it.
+	CoordinatorID string
+
 	seq int
 }
 
@@ -627,6 +631,7 @@ func (s *Server) claimCoordinator(w http.ResponseWriter, r *http.Request, person
 		own.LastSeenAt = s.now
 	}
 	s.openConsoleFor(board, person)
+	s.coordinatorOfTheClaim(person, *session)
 	if before != nil && before.Session != *session {
 		s.noteTheTakeover(board, person, *session, before.Session)
 	}

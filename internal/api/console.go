@@ -33,6 +33,9 @@ type ConsoleEntry struct {
 	Text      string  `json:"text"`    // light Markdown as written
 	HTML      string  `json:"html"`
 	CreatedAt string  `json:"createdAt"`
+	// Ref is the board the entry refers to, nil for none and from a Minka
+	// that names none.
+	Ref *ConsoleRef `json:"ref"`
 }
 
 // ConsoleMarks say where a console stands: the highest number handed out, how
@@ -51,6 +54,10 @@ type ConsolePage struct {
 	HasEarlier bool `json:"hasEarlier"`
 }
 
+// MostConsoleEntriesOnAPage is the most entries Minka answers on one page of
+// a console; a larger limit is cut to it.
+const MostConsoleEntriesOnAPage = 200
+
 // ConsoleQuery narrows a page of a console. Without After the page holds the
 // last entries below Before, or below the end; with After the first ones
 // above it.
@@ -60,21 +67,17 @@ type ConsoleQuery struct {
 	Limit  *int
 }
 
-func consolePath(boardID string) string {
-	return "/boards/" + url.PathEscape(boardID) + "/console"
-}
-
-// Console reads a page of the console the person of the token has on a
-// board: a human their own, an agent its principal's. Reading marks nothing
-// read.
-func (c *Client) Console(ctx context.Context, boardID string, query ConsoleQuery) (Result[ConsolePage], error) {
+// Console reads a page of a console: through a board the one the person of
+// the token has there, a human their own, an agent its principal's. Reading
+// marks nothing read.
+func (c *Client) Console(ctx context.Context, at ConsoleAt, query ConsoleQuery) (Result[ConsolePage], error) {
 	values := url.Values{}
 	for name, value := range map[string]*int{"after": query.After, "before": query.Before, "limit": query.Limit} {
 		if value != nil {
 			values.Set(name, strconv.Itoa(*value))
 		}
 	}
-	path := consolePath(boardID)
+	path := at.console
 	if len(values) > 0 {
 		path += "?" + values.Encode()
 	}
@@ -83,8 +86,9 @@ func (c *Client) Console(ctx context.Context, boardID string, query ConsoleQuery
 
 // WriteConsoleEntry writes an entry into the console. Without a kind Minka
 // takes it as free. Sending the same client entry ID again answers with
-// status 200 and the entry written before.
-func (c *Client) WriteConsoleEntry(ctx context.Context, boardID, text, kind, clientEntryID string) (Result[ConsoleEntry], error) {
+// status 200 and the entry written before. A reference to a board is taken
+// only by a coordinator's console.
+func (c *Client) WriteConsoleEntry(ctx context.Context, at ConsoleAt, text, kind, clientEntryID, refBoardID string) (Result[ConsoleEntry], error) {
 	fields := map[string]string{"text": text}
 	if kind != "" {
 		fields["kind"] = kind
@@ -92,14 +96,17 @@ func (c *Client) WriteConsoleEntry(ctx context.Context, boardID, text, kind, cli
 	if clientEntryID != "" {
 		fields["clientEntryId"] = clientEntryID
 	}
-	return request[ConsoleEntry](ctx, c, http.MethodPost, consolePath(boardID), fields)
+	if refBoardID != "" {
+		fields["refBoardId"] = refBoardID
+	}
+	return request[ConsoleEntry](ctx, c, http.MethodPost, at.console, fields)
 }
 
 // MarkConsoleRead moves the mark of the caller's side, the owner's or their
 // agents', up to a number. The mark moves neither back nor past the last
 // entry, and the answer says where the marks stand.
-func (c *Client) MarkConsoleRead(ctx context.Context, boardID string, upTo int) (Result[ConsoleMarks], error) {
-	return request[ConsoleMarks](ctx, c, http.MethodPut, consolePath(boardID)+"/read", map[string]int{"upTo": upTo})
+func (c *Client) MarkConsoleRead(ctx context.Context, at ConsoleAt, upTo int) (Result[ConsoleMarks], error) {
+	return request[ConsoleMarks](ctx, c, http.MethodPut, at.console+"/read", map[string]int{"upTo": upTo})
 }
 
 // CoordinatorNotes are the coordination notes of a person's console on a
@@ -137,7 +144,8 @@ type CoordinatorNotesHistory struct {
 // CoordinatorNotesWrite is a write of the notes. Minka takes it only from the
 // session that holds the board, and only over the version ExpectedUpdatedAt
 // names, nil standing for no version yet. Empty notes are written only where
-// AllowEmpty says so.
+// AllowEmpty says so. A coordinator's notes take no session: its agent
+// writes them while it holds a board.
 type CoordinatorNotesWrite struct {
 	Body              string
 	ExpectedUpdatedAt *string
@@ -145,29 +153,28 @@ type CoordinatorNotesWrite struct {
 	AllowEmpty        bool
 }
 
-func coordinatorNotesPath(boardID string) string {
-	return "/boards/" + url.PathEscape(boardID) + "/coordinator/notes"
-}
-
-// CoordinatorNotes reads the notes of the console the person of the token has
-// on a board. Whoever reads the console reads them.
-func (c *Client) CoordinatorNotes(ctx context.Context, boardID string) (Result[CoordinatorNotes], error) {
-	return request[CoordinatorNotes](ctx, c, http.MethodGet, coordinatorNotesPath(boardID), nil)
+// CoordinatorNotes reads the notes beside a console. Whoever reads the
+// console reads them.
+func (c *Client) CoordinatorNotes(ctx context.Context, at ConsoleAt) (Result[CoordinatorNotes], error) {
+	return request[CoordinatorNotes](ctx, c, http.MethodGet, at.notes, nil)
 }
 
 // CoordinatorNotesHistory reads the versions of the notes that are kept.
-func (c *Client) CoordinatorNotesHistory(ctx context.Context, boardID string) (Result[CoordinatorNotesHistory], error) {
-	return request[CoordinatorNotesHistory](ctx, c, http.MethodGet, coordinatorNotesPath(boardID)+"/history", nil)
+func (c *Client) CoordinatorNotesHistory(ctx context.Context, at ConsoleAt) (Result[CoordinatorNotesHistory], error) {
+	return request[CoordinatorNotesHistory](ctx, c, http.MethodGet, at.notes+"/history", nil)
 }
 
 // WriteCoordinatorNotes replaces the notes whole. The expectation always goes
 // out, as null where there is none: Minka refuses a write that leaves it out.
 // A version newer than the expected one answers 409 with the notes as they
 // stand under "notes".
-func (c *Client) WriteCoordinatorNotes(ctx context.Context, boardID string, write CoordinatorNotesWrite) (Result[CoordinatorNotes], error) {
-	fields := map[string]any{"body": write.Body, "expectedUpdatedAt": write.ExpectedUpdatedAt, "session": write.Session}
+func (c *Client) WriteCoordinatorNotes(ctx context.Context, at ConsoleAt, write CoordinatorNotesWrite) (Result[CoordinatorNotes], error) {
+	fields := map[string]any{"body": write.Body, "expectedUpdatedAt": write.ExpectedUpdatedAt}
+	if write.Session != "" {
+		fields["session"] = write.Session
+	}
 	if write.AllowEmpty {
 		fields["allowEmpty"] = true
 	}
-	return request[CoordinatorNotes](ctx, c, http.MethodPut, coordinatorNotesPath(boardID), fields)
+	return request[CoordinatorNotes](ctx, c, http.MethodPut, at.notes, fields)
 }

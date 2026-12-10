@@ -267,6 +267,13 @@ without the address answers with a page of its web, a 404 that is no JSON:
 exit 2, and the message says that the host does not name the next card. The
 CLI never works the order out in its place (C-149). It writes nothing.
 
+An agent's claim answers `coordinator`, the coordinator of its account and
+session name with every board it holds (E-626). Where that is more than the
+board claimed, a notice names the others as "Area / Title" with the command
+that reads the coordinator's console, a breadcrumb names that command, and
+the `wait` breadcrumb names every board with `--board`. A Minka that answers
+no `coordinator` gives neither.
+
 ## The conventions of a board
 
 "How we work here" is a Markdown text per board, kept by Minka in versions

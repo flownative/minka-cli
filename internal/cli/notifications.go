@@ -143,7 +143,10 @@ func notificationFailure(s *session, err error) error {
 
 // newsFilter is what --board and --column let through. A line that names no
 // card on a board passes only where neither is given, but for a line about a
-// board itself, which --board alone lets through for that board.
+// board itself, which --board alone lets through for that board, and a line
+// about a coordinator console, which goes to the coordinator whatever its
+// column: --column lets it through, --board where the board is named or held
+// by the same coordinator as one that is.
 type newsFilter struct {
 	boards  []string
 	columns []string // IDs in lowercase, or titles
@@ -153,9 +156,16 @@ func (f newsFilter) isEmpty() bool {
 	return len(f.boards) == 0 && len(f.columns) == 0
 }
 
-func (f newsFilter) lets(line api.Notification) bool {
+func (f newsFilter) lets(line api.Notification, coordinatorOf func(board string) *api.SessionCoordinator) bool {
 	if f.isEmpty() {
 		return true
+	}
+	if isAboutAConsole(line) {
+		if len(f.boards) == 0 || slices.Contains(f.boards, line.Subject.ID) {
+			return true
+		}
+		coordinator := coordinatorOf(line.Subject.ID)
+		return coordinator != nil && slices.ContainsFunc(f.boards, coordinator.HoldsBoard)
 	}
 	if line.Card == nil {
 		return len(f.columns) == 0 && line.Subject.Type == "board" && slices.Contains(f.boards, line.Subject.ID)
@@ -202,11 +212,18 @@ line about anything else is left out under either, but --board alone keeps a
 line about the board itself: board.conventionsChanged, which says that the
 board's "How we work here" has a new version. Read it then with "minka
 boards conventions show" and compare its writer and time with what you
-worked by. The same holds for console.message and console.waiting, which say
-that the other side wrote into your coordinator console of the board: the
-line carries no entry, so read the console with "minka boards console show
-<boardId> --unread", which the output names. What they leave out is
-read all the same: the next wait of the session does not show it again.
+worked by. What they leave out is read all the same: the next wait of the
+session does not show it again.
+
+console.message and console.waiting say that the other side wrote into your
+coordinator console. The line carries no entry, so read the console with
+the command the output names: "minka coordinators console show <id>
+--unread" where one coordinator of yours holds the board, else "minka boards
+console show <boardId> --unread". A wait shows one line per console and occasion,
+however many boards of the coordinator its lines name; a notice counts the others,
+which are left out of data as well. --column never leaves them out, --board
+keeps them for a board named and for every board the coordinator of one
+named holds.
 
 Without --timeout it waits as long as it takes, asking Minka every %d
 seconds at most; each ask counts as a sign of life for the boards you
@@ -293,6 +310,39 @@ type newsWait struct {
 	// pause is how long to wait after the next ask that comes back early and
 	// empty; it grows with every such ask and starts anew with one that held.
 	pause time.Duration
+	// coordinators is the caller's coordinator of each board it holds, read
+	// once the first console line arrives; nil before.
+	coordinators map[string]*api.SessionCoordinator
+}
+
+// coordinatorOf is the caller's one coordinator that holds a board, nil where
+// none or several do or Minka knows no coordinators: the wait then goes by
+// the board alone.
+func (w *newsWait) coordinatorOf(board string) *api.SessionCoordinator {
+	if w.coordinators == nil {
+		w.coordinators = map[string]*api.SessionCoordinator{}
+		read, err := w.s.client.Coordinators(w.a.ctx)
+		if err != nil {
+			return nil
+		}
+		several := map[string]bool{}
+		for i := range read.Value.Coordinators {
+			coordinator := &read.Value.Coordinators[i]
+			for _, held := range coordinator.Boards {
+				if held.ID == nil {
+					continue
+				}
+				if _, taken := w.coordinators[*held.ID]; taken {
+					several[*held.ID] = true
+				}
+				w.coordinators[*held.ID] = coordinator
+			}
+		}
+		for board := range several {
+			w.coordinators[board] = nil
+		}
+	}
+	return w.coordinators[board]
 }
 
 func (w *newsWait) run(timeout time.Duration) error {
@@ -355,7 +405,7 @@ func (w *newsWait) run(timeout time.Duration) error {
 		var kept []api.Notification
 		var keptRaw []json.RawMessage
 		for i, line := range lines {
-			if w.filter.lets(line) {
+			if w.filter.lets(line, w.coordinatorOf) {
 				kept = append(kept, line)
 				keptRaw = append(keptRaw, raw[i])
 			}
@@ -524,10 +574,11 @@ func (w *newsWait) passedByNotice() []string {
 }
 
 func (w *newsWait) result(lines []api.Notification, raw []json.RawMessage) success {
+	lines, raw, folded := w.foldConsoleLines(lines, raw)
 	s := success{
 		data:    raw,
 		summary: plural(len(lines), "new notification", "new notifications"),
-		notices: w.passedByNotice(),
+		notices: append(w.passedByNotice(), folded...),
 		breadcrumbs: []Breadcrumb{
 			{Action: "wait", Cmd: w.again, Description: "Wait for what comes next, with the same session and filters"},
 		},
@@ -535,9 +586,9 @@ func (w *newsWait) result(lines []api.Notification, raw []json.RawMessage) succe
 			var named []string
 			for _, line := range lines {
 				fmt.Fprintln(out, newsLine(line))
-				if isAboutAConsole(line) && !slices.Contains(named, line.Subject.ID) {
-					named = append(named, line.Subject.ID)
-					fmt.Fprintf(out, "  Read it with: %s\n", consoleShowUnread(line.Subject.ID))
+				if read := w.consoleShowUnread(line.Subject.ID); isAboutAConsole(line) && !slices.Contains(named, read) {
+					named = append(named, read)
+					fmt.Fprintf(out, "  Read it with: %s\n", read)
 				}
 			}
 		},
@@ -555,15 +606,45 @@ func (w *newsWait) result(lines []api.Notification, raw []json.RawMessage) succe
 		}
 	}
 	// A line about a console carries neither the entry nor a mark: the way to
-	// both is the console itself, named once per board.
+	// both is the console itself, named once per console.
 	var consoles []string
 	for _, line := range lines {
-		if isAboutAConsole(line) && !slices.Contains(consoles, line.Subject.ID) {
-			consoles = append(consoles, line.Subject.ID)
-			s.breadcrumbs = append(s.breadcrumbs, Breadcrumb{Action: "console", Cmd: consoleShowUnread(line.Subject.ID) + " --json", Description: "Read what your side has not read in the coordinator console of the board"})
+		if read := w.consoleShowUnread(line.Subject.ID); isAboutAConsole(line) && !slices.Contains(consoles, read) {
+			consoles = append(consoles, read)
+			s.breadcrumbs = append(s.breadcrumbs, Breadcrumb{Action: "console", Cmd: read + " --json", Description: "Read what your side has not read in the coordinator console"})
 		}
 	}
 	return s
+}
+
+// foldConsoleLines keeps one line per console and occasion: the first of a
+// coordinator stands for the lines of all the boards it holds, the first of
+// a board without one for that board. The others are left out of the data as well,
+// with a notice.
+func (w *newsWait) foldConsoleLines(lines []api.Notification, raw []json.RawMessage) ([]api.Notification, []json.RawMessage, []string) {
+	var keptLines []api.Notification
+	var keptRaw []json.RawMessage
+	seen := map[string]bool{}
+	folded := 0
+	for i, line := range lines {
+		if isAboutAConsole(line) {
+			console := line.Occasion + " board " + line.Subject.ID
+			if coordinator := w.coordinatorOf(line.Subject.ID); coordinator != nil {
+				console = line.Occasion + " coordinator " + coordinator.ID
+			}
+			if seen[console] {
+				folded++
+				continue
+			}
+			seen[console] = true
+		}
+		keptLines = append(keptLines, line)
+		keptRaw = append(keptRaw, raw[i])
+	}
+	if folded == 0 {
+		return lines, raw, nil
+	}
+	return keptLines, keptRaw, []string{plural(folded, "further line", "further lines") + " about a coordinator console left out: the line shown for that console stands for them, and reading the console reads them all"}
 }
 
 // isAboutAConsole says whether a line tells of an entry in a coordinator
@@ -573,8 +654,12 @@ func isAboutAConsole(line api.Notification) bool {
 }
 
 // consoleShowUnread is the command that reads what the caller's side has not
-// read in the console of a board.
-func consoleShowUnread(board string) string {
+// read in the console a line about a board tells of: the coordinator's that
+// holds the board, else the board's.
+func (w *newsWait) consoleShowUnread(board string) string {
+	if coordinator := w.coordinatorOf(board); coordinator != nil {
+		return "minka coordinators console show " + shellword.Quote(coordinator.ID) + " --unread"
+	}
 	return "minka boards console show " + shellword.Quote(board) + " --unread"
 }
 

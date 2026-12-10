@@ -76,51 +76,79 @@ func (s *Server) writeCoordinatorNotes(w http.ResponseWriter, r *http.Request, p
 	if s.BeforeWritingCoordinatorNotes != nil {
 		s.BeforeWritingCoordinatorNotes(console)
 	}
+	write, ok := readNotesWrite(w, r, person)
+	if !ok {
+		return
+	}
+	if s.refusedAsArchived(w, s.areaOf(board)) {
+		return
+	}
+	if held := s.coordinatorOf(board, person); held == nil || held.Session != write.session {
+		unprocessable(w, "coordinatorNotesClaimMissing", `An agent writes the coordination notes only from the session that coordinates the board: send it as "session", and claim the board with PUT /boards/{boardId}/coordinator first.`)
+		return
+	}
+	s.writeNotesVersion(w, &console.Notes, person, write)
+}
+
+// notesWrite is a write of the notes as its body asks for it.
+type notesWrite struct {
+	text       string
+	expectedAt *time.Time
+	session    string
+}
+
+// readNotesWrite reads a write of the notes in the order of the controller:
+// the writer, who has to be an agent, before the body is read at all; the
+// text (no string, missing, control characters, invisible ones, the length);
+// the expectation, which has to be named, null included; an empty text,
+// which needs "allowEmpty", read only for an empty text; the session, read
+// last. It has answered where it gives none.
+func readNotesWrite(w http.ResponseWriter, r *http.Request, person *Person) (notesWrite, bool) {
 	if kindOf(person) != "agent" {
 		writeJSON(w, http.StatusForbidden, errorBody("coordinatorNotesNotAllowed", "Only the agent coordinating the board writes the coordination notes; its person reads them."))
-		return
+		return notesWrite{}, false
 	}
 	fields, ok := readBody(w, r)
 	if !ok {
-		return
+		return notesWrite{}, false
 	}
 	body, ok := stringField(w, fields, "body")
 	if !ok {
-		return
+		return notesWrite{}, false
 	}
 	if body == nil {
 		unprocessable(w, "coordinatorNotesMissing", `Writing the coordination notes needs the field "body".`)
-		return
+		return notesWrite{}, false
 	}
 	text := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(*body)
 	switch {
 	case !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool { return unicode.Is(unicode.Cc, r) && r != '\t' && r != '\n' }):
 		unprocessable(w, "coordinatorNotesHasControlCharacters", "The coordination notes must not contain control characters other than line breaks and tabs.")
-		return
+		return notesWrite{}, false
 	case hasInvisibleCharacters(text):
 		unprocessable(w, "coordinatorNotesHasInvisibleCharacters", "The coordination notes must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
-		return
+		return notesWrite{}, false
 	case utf8.RuneCountInString(text) > maxNotesLength:
 		unprocessable(w, "coordinatorNotesTooLong", "The coordination notes must not be longer than 100000 characters.")
-		return
+		return notesWrite{}, false
 	}
 
 	expected, named := fields["expectedUpdatedAt"]
 	if !named {
 		unprocessable(w, "coordinatorNotesExpectationMissing", `Writing the coordination notes needs "expectedUpdatedAt": the "updatedAt" of the notes as read, or null before the first version.`)
-		return
+		return notesWrite{}, false
 	}
 	var expectedAt *time.Time
 	if expected != nil {
 		value, isString := expected.(string)
 		if !isString {
 			malformed(w, `The field "expectedUpdatedAt" has to be a string.`)
-			return
+			return notesWrite{}, false
 		}
 		at, read := aPointInTime(value)
 		if !read {
 			malformed(w, `The field "expectedUpdatedAt" has to be a point in time as "updatedAt" gives it.`)
-			return
+			return notesWrite{}, false
 		}
 		expectedAt = &at
 	}
@@ -128,26 +156,27 @@ func (s *Server) writeCoordinatorNotes(w http.ResponseWriter, r *http.Request, p
 		allowed, isBool := fields["allowEmpty"].(bool)
 		if fields["allowEmpty"] != nil && !isBool {
 			malformed(w, `The field "allowEmpty" has to be true or false.`)
-			return
+			return notesWrite{}, false
 		}
 		if !allowed {
 			unprocessable(w, "coordinatorNotesEmpty", `Empty coordination notes are written only with "allowEmpty": true.`)
-			return
+			return notesWrite{}, false
 		}
 	}
 	session, ok := stringField(w, fields, "session")
 	if !ok {
-		return
+		return notesWrite{}, false
 	}
 
-	if s.refusedAsArchived(w, s.areaOf(board)) {
-		return
-	}
-	if held := s.coordinatorOf(board, person); held == nil || held.Session != deref(session) {
-		unprocessable(w, "coordinatorNotesClaimMissing", `An agent writes the coordination notes only from the session that coordinates the board: send it as "session", and claim the board with PUT /boards/{boardId}/coordinator first.`)
-		return
-	}
-	newest := newestNotesOf(console)
+	return notesWrite{text: text, expectedAt: expectedAt, session: deref(session)}, true
+}
+
+// writeNotesVersion writes the notes over the version expected: the text in
+// force again writes nothing and is no conflict whatever was expected, a
+// version newer than the one expected is.
+func (s *Server) writeNotesVersion(w http.ResponseWriter, notes *[]*CoordinatorNotesVersion, person *Person, write notesWrite) {
+	text, expectedAt := write.text, write.expectedAt
+	newest := newestOf(*notes)
 	inForce := ""
 	if newest != nil {
 		inForce = newest.Body
@@ -168,17 +197,21 @@ func (s *Server) writeCoordinatorNotes(w http.ResponseWriter, r *http.Request, p
 	if newest != nil && !writtenAt.After(newest.WrittenAt) {
 		writtenAt = newest.WrittenAt.Add(time.Second)
 	}
-	version := &CoordinatorNotesVersion{Body: text, AuthorID: person.ID, Session: *session, WrittenAt: writtenAt}
-	console.Notes = append([]*CoordinatorNotesVersion{version}, console.Notes...)
-	console.Notes = console.Notes[:min(len(console.Notes), CoordinatorNotesVersionsKept)]
+	version := &CoordinatorNotesVersion{Body: text, AuthorID: person.ID, Session: write.session, WrittenAt: writtenAt}
+	*notes = append([]*CoordinatorNotesVersion{version}, *notes...)
+	*notes = (*notes)[:min(len(*notes), CoordinatorNotesVersionsKept)]
 	writeJSON(w, http.StatusOK, s.coordinatorNotesResource(version))
 }
 
 func newestNotesOf(console *Console) *CoordinatorNotesVersion {
-	if len(console.Notes) == 0 {
+	return newestOf(console.Notes)
+}
+
+func newestOf(notes []*CoordinatorNotesVersion) *CoordinatorNotesVersion {
+	if len(notes) == 0 {
 		return nil
 	}
-	return console.Notes[0]
+	return notes[0]
 }
 
 // coordinatorNotesResource is a version as the API answers it, or the empty
@@ -229,11 +262,15 @@ func (s *Server) noteTheTakeover(board *Board, claimant *Person, session, previo
 	console.LastSeq++
 	entry := &ConsoleEntry{
 		Seq: console.LastSeq, Kind: "status", AuthorID: claimant.ID,
-		Text: "Session " + session + " takes over from " + previous + ".", ClientEntryID: newID(), CreatedAt: s.now,
+		Text: "Session " + session + " takes over from " + previous + ".", ClientEntryID: newID(), CreatedAt: s.now, RefBoardID: board.ID,
 	}
 	if kindOf(claimant) == "agent" {
 		entry.Session = session
 	}
 	console.Entries = append(console.Entries, entry)
-	s.tellOfAConsoleEntry(board, claimant, entry)
+	coordinator := s.coordinatorWritingFor(board, claimant)
+	if coordinator != nil {
+		s.addToTheCoordinator(coordinator, entry)
+	}
+	s.tellOfAConsoleEntry(board, claimant, entry, coordinator)
 }

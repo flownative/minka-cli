@@ -619,8 +619,9 @@ func TestAWaitNamesTheCommandThatReadsTheConsole(t *testing.T) {
 	e.aLineArrivesInTheWait(e.aConsoleLine("console.message", board), e.aMoveFor(e.fixture.Agent, e.fixture.CardInDoing))
 	env, r = e.runWaitJSON(nil, "--board", board.ID, "--column", "Doing")
 	expectCode(t, r, ExitOK)
-	if lines := linesOf(t, env); len(lines) != 1 || lines[0]["occasion"] != "card.moved" || len(crumbs(env)) != 0 {
-		t.Errorf("--column let the line about the console through: %v, %v", lines, crumbs(env))
+	// A line about the console is the coordinator's whatever the column.
+	if lines := linesOf(t, env); len(lines) != 2 || lines[0]["occasion"] != "console.message" || lines[1]["occasion"] != "card.moved" || len(crumbs(env)) != 1 {
+		t.Errorf("--column dropped the line about the console: %v, %v", lines, crumbs(env))
 	}
 
 	second := &fakeapi.Board{ID: "0199cccc-0000-7000-8000-000000000002", AreaID: board.AreaID, Title: "Second board"}
@@ -636,7 +637,7 @@ func TestAWaitNamesTheCommandThatReadsTheConsole(t *testing.T) {
 	r = e.run("", "notifications", "wait", "--styled")
 	expectCode(t, r, ExitOK)
 	line := "New in the coordinator console of " + board.Title + " (board " + board.ID + ")\n"
-	if want := line + "  Read it with: " + read + "\n" + line; r.stdout != want {
-		t.Errorf("stdout %q, want %q", r.stdout, want)
+	if want := line + "  Read it with: " + read + "\n"; r.stdout != want || !strings.Contains(r.stderr, "1 further line about a coordinator console left out") {
+		t.Errorf("two lines of one console were not shown as one: stdout %q, want %q; stderr %q", r.stdout, want, r.stderr)
 	}
 }

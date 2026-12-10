@@ -174,6 +174,9 @@ type CoordinatorClaim struct {
 	// Notes say who wrote the coordination notes last, nil before the first
 	// version, without a console and from a Minka that has no notes.
 	Notes *CoordinatorNotesSummary `json:"notes"`
+	// SessionCoordinator is the coordinator an agent's claim belongs to, with
+	// all the boards it holds; nil for a human's claim and from an older Minka.
+	SessionCoordinator *SessionCoordinator `json:"coordinator"`
 }
 
 // ClaimedColumn is a column as a claim names it, without its cards.

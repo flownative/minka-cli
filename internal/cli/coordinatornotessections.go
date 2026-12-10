@@ -61,16 +61,16 @@ type notesOutlineSection struct {
 	Chars   int    `json:"chars"`
 }
 
-func (a *app) newBoardsCoordinatorNotesSectionCmd() *cobra.Command {
+func (a *app) newCoordinatorNotesSectionCmd(atCoordinator bool) *cobra.Command {
 	cmd := group("section", "Replace or extend one section of the coordination notes",
-		a.newNotesSectionWriteCmd(false),
-		a.newNotesSectionWriteCmd(true),
+		a.newNotesSectionWriteCmd(false, atCoordinator),
+		a.newNotesSectionWriteCmd(true, atCoordinator),
 	)
 	cmd.Long = notesSectionsHelp
 	return cmd
 }
 
-func (a *app) newNotesSectionWriteCmd(appending bool) *cobra.Command {
+func (a *app) newNotesSectionWriteCmd(appending, atCoordinator bool) *cobra.Command {
 	var session string
 	var allowEmpty bool
 	var keep, sizeLimit int
@@ -105,8 +105,15 @@ their blank lines, the blank lines between the entries kept stay.
 		cmd.Example = `  echo "- MNK-12 merged" | minka boards coordinator notes section append 0199... "Done" - --keep 10 --session planning --json`
 	}
 	cmd.Args = requireArgs("boardId", "heading", "text")
+	if atCoordinator {
+		cmd.Use = strings.Replace(strings.Replace(cmd.Use, "<boardId>", "<coordinator>", 1), " [--session <name>]", "", 1)
+		cmd.Example = strings.ReplaceAll(strings.ReplaceAll(cmd.Example, "minka boards coordinator notes", "minka coordinators notes"), "0199... ", "planning ")
+		cmd.Example = strings.ReplaceAll(cmd.Example, " --session planning", "")
+		cmd.Long += "\n\nAt a coordinator there is no --session: its own agent writes the notes while it holds a board."
+		cmd.Args = requireArgs("coordinator", "heading", "text")
+	}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		board, heading := args[0], strings.TrimSpace(args[1])
+		heading := strings.TrimSpace(args[1])
 		if heading == "" || strings.Contains(heading, "\n") {
 			return usageErrorf(cmd, "the heading is the text after \"## \" on one line, not %q", args[1])
 		}
@@ -137,8 +144,12 @@ their blank lines, the blank lines between the entries kept stay.
 		if err != nil {
 			return err
 		}
-		if !named {
-			if session, err = a.sessionOfThisClaim(s, board); err != nil {
+		place, err := a.placeOf(s, args[0], atCoordinator)
+		if err != nil {
+			return err
+		}
+		if !named && !atCoordinator {
+			if session, err = a.sessionOfThisClaim(s, place.id); err != nil {
 				return err
 			}
 		}
@@ -148,7 +159,7 @@ their blank lines, the blank lines between the entries kept stay.
 			}
 			return doc.Set(heading, text)
 		}
-		written, added, err := a.writeNotesSection(s, board, heading, session, patch)
+		written, added, err := a.writeNotesSection(s, place, heading, session, patch)
 		if err != nil {
 			return err
 		}
@@ -165,7 +176,7 @@ their blank lines, the blank lines between the entries kept stay.
 			data:        notesWritten{UpdatedAt: written.Value.UpdatedAt, Section: heading, Chars: section.Chars()},
 			summary:     summary,
 			notices:     notesSizeNotices(written.Value.Body, sizeLimit),
-			breadcrumbs: coordinatorNotesBreadcrumbs(board, written.Value),
+			breadcrumbs: coordinatorNotesBreadcrumbs(place, written.Value),
 			text: func(w io.Writer) {
 				line, _ := visibleInATerminal(summary)
 				fmt.Fprintf(w, "%s.\n", line)
@@ -174,7 +185,9 @@ their blank lines, the blank lines between the entries kept stay.
 	}
 
 	flags := cmd.Flags()
-	flags.StringVar(&session, "session", "", "The name the board was claimed with (default: the one of this Claude Code session's claim)")
+	if !atCoordinator {
+		flags.StringVar(&session, "session", "", "The name the board was claimed with (default: the one of this Claude Code session's claim)")
+	}
 	if appending {
 		flags.IntVar(&keep, "keep", 0, "Leave only the last n entries of the section")
 	} else {
@@ -205,22 +218,22 @@ names it, or the claim this Claude Code session noted on this machine.
 // writeNotesSection reads the notes, patches them and writes them over the
 // version read. Where the notes were written meanwhile and the section is
 // still as it was read, the patch goes onto them again.
-func (a *app) writeNotesSection(s *session, board, heading, session string, patch func(notesections.Document) (notesections.Document, bool)) (api.Result[api.CoordinatorNotes], bool, error) {
-	read, err := s.client.CoordinatorNotes(a.ctx, board)
+func (a *app) writeNotesSection(s *session, place consolePlace, heading, session string, patch func(notesections.Document) (notesections.Document, bool)) (api.Result[api.CoordinatorNotes], bool, error) {
+	read, err := s.client.CoordinatorNotes(a.ctx, place.at)
 	if err != nil {
-		return api.Result[api.CoordinatorNotes]{}, false, coordinatorNotesRefusal(s, err, board)
+		return api.Result[api.CoordinatorNotes]{}, false, coordinatorNotesRefusal(s, err, place)
 	}
 	base := read.Value
 	before, wasThere := notesections.Parse(base.Body).Find(heading)
 	for attempt := 1; ; attempt++ {
 		patched, added := patch(notesections.Parse(base.Body))
-		written, err := s.client.WriteCoordinatorNotes(a.ctx, board, api.CoordinatorNotesWrite{
+		written, err := s.client.WriteCoordinatorNotes(a.ctx, place.at, api.CoordinatorNotesWrite{
 			Body: patched.String(), ExpectedUpdatedAt: base.UpdatedAt, Session: session,
 		})
 		if err == nil {
 			return written, added, nil
 		}
-		refusal := coordinatorNotesRefusal(s, err, board)
+		refusal := coordinatorNotesRefusal(s, err, place)
 		current, conflict := notesInConflict(refusal, err)
 		if !conflict {
 			return written, false, refusal
@@ -228,7 +241,7 @@ func (a *app) writeNotesSection(s *session, board, heading, session string, patc
 		now, isThere := notesections.Parse(current.Body).Find(heading)
 		sectionChanged := isThere != wasThere || now.Body() != before.Body()
 		if sectionChanged || attempt == sectionWriteAttempts {
-			return written, false, a.sectionConflict(refusal, board, heading, current, now, isThere, sectionChanged)
+			return written, false, a.sectionConflict(refusal, place, heading, current, now, isThere, sectionChanged)
 		}
 		base = current
 	}
@@ -251,9 +264,9 @@ func notesInConflict(refusal *Error, err error) (api.CoordinatorNotes, bool) {
 
 // sectionConflict hands over the section as it stands, for the writer to
 // merge into.
-func (a *app) sectionConflict(e *Error, board, heading string, current api.CoordinatorNotes, section notesections.Section, found, sectionChanged bool) *Error {
+func (a *app) sectionConflict(e *Error, place consolePlace, heading string, current api.CoordinatorNotes, section notesections.Section, found, sectionChanged bool) *Error {
 	e.Data = notesSectionShown{Heading: heading, Body: section.Body(), Chars: section.Chars(), UpdatedAt: current.UpdatedAt}
-	e.Hint = "Merge your text into the section as it stands and send it again: minka boards coordinator notes section set " + board + " " + shellQuoted(heading) + " -"
+	e.Hint = "Merge your text into the section as it stands and send it again: " + place.notes("section set") + " " + shellQuoted(heading) + " -"
 	switch {
 	case !sectionChanged:
 		e.Message = fmt.Sprintf("the coordination notes kept changing elsewhere while the section %q was written, %d tries, nothing was written", heading, sectionWriteAttempts)
@@ -308,7 +321,7 @@ func checkNotesSession(cmd *cobra.Command, named bool, session string) error {
 }
 
 // showNotesPart answers one section of the notes, or their outline.
-func (a *app) showNotesPart(board, heading string, outline bool, notes api.CoordinatorNotes) error {
+func (a *app) showNotesPart(place consolePlace, heading string, outline bool, notes api.CoordinatorNotes) error {
 	doc := notesections.Parse(notes.Body)
 	if outline {
 		data := notesOutline{UpdatedAt: notes.UpdatedAt, Chars: utf8.RuneCountInString(notes.Body), PreambleChars: utf8.RuneCountInString(strings.TrimSpace(doc.Preamble)), Sections: []notesOutlineSection{}}
@@ -318,7 +331,7 @@ func (a *app) showNotesPart(board, heading string, outline bool, notes api.Coord
 		return a.ok(success{
 			data:        data,
 			summary:     plural(len(data.Sections), "section", "sections") + " in the coordination notes, " + plural(data.Chars, "character", "characters"),
-			breadcrumbs: coordinatorNotesBreadcrumbs(board, notes),
+			breadcrumbs: coordinatorNotesBreadcrumbs(place, notes),
 			text: func(w io.Writer) {
 				if data.PreambleChars > 0 {
 					fmt.Fprintf(w, "(preamble)  %d\n", data.PreambleChars)
@@ -336,13 +349,13 @@ func (a *app) showNotesPart(board, heading string, outline bool, notes api.Coord
 		return &Error{
 			Code:    CodeNotFound,
 			Message: fmt.Sprintf("the coordination notes have no section %q", strings.TrimSpace(heading)),
-			Hint:    "minka boards coordinator notes show " + board + " --outline lists the headings; notes section set adds a section.",
+			Hint:    place.notes("show") + " --outline lists the headings; notes section set adds a section.",
 		}
 	}
 	return a.ok(success{
 		data:        notesSectionShown{Heading: section.Heading, Body: section.Body(), Chars: section.Chars(), UpdatedAt: notes.UpdatedAt},
 		summary:     fmt.Sprintf("The section %q of the coordination notes", section.Heading),
-		breadcrumbs: coordinatorNotesBreadcrumbs(board, notes),
+		breadcrumbs: coordinatorNotesBreadcrumbs(place, notes),
 		text: func(w io.Writer) {
 			if body := section.Body(); body != "" {
 				fmt.Fprintln(w, body)

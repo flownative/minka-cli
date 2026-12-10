@@ -71,6 +71,11 @@ func markOf(marks api.ConsoleMarks, side string) int {
 }
 
 func (a *app) newBoardsConsoleShowCmd() *cobra.Command {
+	return a.newConsoleShowCmd(false)
+}
+
+// newConsoleShowCmd reads a console through a board, or at a coordinator.
+func (a *app) newConsoleShowCmd(atCoordinator bool) *cobra.Command {
 	var unread bool
 	var after, before, limit int
 
@@ -133,26 +138,43 @@ Reading needs no claim.
 			if err != nil {
 				return err
 			}
-			board := args[0]
+			place, err := a.placeOf(s, args[0], atCoordinator)
+			if err != nil {
+				return err
+			}
 			if unread {
 				side, err := a.consoleSide(s)
 				if err != nil {
 					return err
 				}
 				one := 1
-				marks, err := s.client.Console(a.ctx, board, api.ConsoleQuery{Limit: &one})
+				marks, err := s.client.Console(a.ctx, place.at, api.ConsoleQuery{Limit: &one})
 				if err != nil {
-					return consoleRefusal(s, err, board)
+					return consoleRefusal(s, err, place)
 				}
 				mark := markOf(marks.Value.ConsoleMarks, side)
 				query.After = &mark
 			}
-			page, err := s.client.Console(a.ctx, board, query)
+			page, err := s.client.Console(a.ctx, place.at, query)
 			if err != nil {
-				return consoleRefusal(s, err, board)
+				return consoleRefusal(s, err, place)
 			}
-			return a.ok(consolePageSuccess(board, page, query, unread))
+			return a.ok(consolePageSuccess(place, page, query, unread))
 		},
+	}
+	if atCoordinator {
+		cmd.Use = "show <coordinator> [--unread | --after <seq>] [--before <seq>] [--limit <n>]"
+		cmd.Short = "Show entries of the console of a coordinator"
+		cmd.Long = `Shows entries of the console of a coordinator, across all the boards it
+holds, as "minka boards console show" does for the console of a board: the
+same flags, the same data, numbered in the coordinator's own stream. Every
+entry carries ref, the board it refers to, or null for one meant for the
+coordinator as a whole; the text view names the board after the author.
+
+` + coordinatorsHelp
+		cmd.Example = `  minka coordinators console show planning --unread --json
+  minka coordinators console show 0199... --after 12 --limit 20 --json`
+		cmd.Args = requireArgs("coordinator")
 	}
 	flags := cmd.Flags()
 	flags.BoolVar(&unread, "unread", false, "Show what your side has not read yet")
@@ -165,7 +187,7 @@ Reading needs no claim.
 // consolePageSuccess hands a page out with the calls that follow from it:
 // the one that marks exactly the entries shown read, and the one that reads
 // on where the console goes on behind the page.
-func consolePageSuccess(board string, page api.Result[api.ConsolePage], query api.ConsoleQuery, unread bool) success {
+func consolePageSuccess(place consolePlace, page api.Result[api.ConsolePage], query api.ConsoleQuery, unread bool) success {
 	entries, marks := page.Value.Entries, page.Value.ConsoleMarks
 	summary := plural(len(entries), "entry", "entries") + " of the coordinator console"
 	switch {
@@ -198,19 +220,19 @@ func consolePageSuccess(board string, page api.Result[api.ConsolePage], query ap
 	var markRead, readOn, earlier string
 	if len(entries) > 0 {
 		first, last := entries[0].Seq, entries[len(entries)-1].Seq
-		markRead = fmt.Sprintf("minka boards console mark-read %s --up-to %d", board, last)
+		markRead = fmt.Sprintf("%s --up-to %d", place.console("mark-read"), last)
 		s.breadcrumbs = append(s.breadcrumbs, Breadcrumb{Action: "mark-read", Cmd: markRead, Description: "Mark the entries shown read, once you have read them"})
 		if last < marks.LastSeq {
-			readOn = fmt.Sprintf("minka boards console show %s --after %d", board, last)
+			readOn = fmt.Sprintf("%s --after %d", place.console("show"), last)
 			s.notices = append(s.notices, fmt.Sprintf("the console goes on behind this page: it ends at entry %d, and the last entry is %d", last, marks.LastSeq))
 			s.breadcrumbs = append(s.breadcrumbs, Breadcrumb{Action: "next", Cmd: readOn + " --json", Description: "Read on behind the last entry shown"})
 		}
 		if page.Value.HasEarlier {
-			earlier = fmt.Sprintf("minka boards console show %s --before %d", board, first)
+			earlier = fmt.Sprintf("%s --before %d", place.console("show"), first)
 			s.breadcrumbs = append(s.breadcrumbs, Breadcrumb{Action: "earlier", Cmd: earlier + " --json", Description: "Read the entries before the first one shown"})
 		}
 	}
-	s.breadcrumbs = append(s.breadcrumbs, Breadcrumb{Action: "write", Cmd: "minka boards console write " + board + " <text|-> --kind <kind>", Description: "Write an entry into the console"})
+	s.breadcrumbs = append(s.breadcrumbs, Breadcrumb{Action: "write", Cmd: place.console("write") + " <text|-> --kind <kind>", Description: "Write an entry into the console"})
 
 	s.text = func(w io.Writer) {
 		for _, entry := range entries {
@@ -242,6 +264,9 @@ func renderConsoleEntry(w io.Writer, entry api.ConsoleEntry) {
 	author := fmt.Sprintf("%s (%s)", oneLine(entry.Author.Name), oneLine(entry.Author.Kind))
 	if entry.Session != nil && *entry.Session != "" {
 		author = fmt.Sprintf("%s (%s, session %s)", oneLine(entry.Author.Name), oneLine(entry.Author.Kind), oneLine(*entry.Session))
+	}
+	if entry.Ref != nil {
+		author += ", on " + heldBoardName(*entry.Ref)
 	}
 	header, _ := visibleInATerminal(fmt.Sprintf("#%d %s, %s, %s", entry.Seq, oneLine(entry.Kind), author, formatTime(entry.CreatedAt)))
 	fmt.Fprintln(w, header)
@@ -281,7 +306,13 @@ func visibleInATerminal(text string) (string, int) {
 }
 
 func (a *app) newBoardsConsoleWriteCmd() *cobra.Command {
-	var kind, clientEntryID string
+	return a.newConsoleWriteCmd(false)
+}
+
+// newConsoleWriteCmd writes into a console through a board, or into the
+// console of a coordinator with an optional board the entry refers to.
+func (a *app) newConsoleWriteCmd(atCoordinator bool) *cobra.Command {
+	var kind, clientEntryID, refBoard string
 
 	cmd := &cobra.Command{
 		Use:   "write <boardId> <text|-> [--kind <kind>] [--client-entry-id <uuid>]",
@@ -330,6 +361,11 @@ token, a password or any other credential into the console.
 			} else {
 				clientEntryID = newClientEntryID()
 			}
+			if refBoard != "" {
+				if err := requireID(cmd, "--board", &refBoard); err != nil {
+					return err
+				}
+			}
 			text, err := a.readValue("the entry", args[1])
 			if err != nil {
 				return err
@@ -339,20 +375,26 @@ token, a password or any other credential into the console.
 			if err != nil {
 				return err
 			}
-			board := args[0]
-			entry, err := s.client.WriteConsoleEntry(a.ctx, board, text, kind, clientEntryID)
+			place, err := a.placeOf(s, args[0], atCoordinator)
 			if err != nil {
-				e := consoleRefusal(s, err, board)
+				return err
+			}
+			entry, err := s.client.WriteConsoleEntry(a.ctx, place.at, text, kind, clientEntryID, refBoard)
+			if err != nil {
+				e := consoleRefusal(s, err, place)
 				if e.Code == CodeNetwork || e.Code == CodeAPI && e.HTTPStatus >= 500 {
 					e.Retryable = true
-					e.Hint = "The entry may or may not have been written. Send it again with the identifier it was sent with, which writes it at most once: " + consoleWriteAgain(board, args[1], kind, clientEntryID)
+					e.Hint = "The entry may or may not have been written. Send it again with the identifier it was sent with, which writes it at most once: " + consoleWriteAgain(place, args[1], kind, clientEntryID, refBoard)
 				}
 				return e
 			}
 
 			written := entry.Value
 			summary := fmt.Sprintf("Wrote entry %d (%s) into the coordinator console", written.Seq, oneLine(written.Kind))
-			notices := a.noteTheWrite(s, board)
+			var notices []string
+			if !place.coordinator {
+				notices = a.noteTheWrite(s, place.id)
+			}
 			if entry.StatusCode == http.StatusOK {
 				summary = fmt.Sprintf("Entry %d was written with this --client-entry-id already", written.Seq)
 				notices = append(notices, fmt.Sprintf("nothing was written: entry %d stood in the console with this --client-entry-id already", written.Seq))
@@ -362,11 +404,32 @@ token, a password or any other credential into the console.
 				summary: summary,
 				notices: notices,
 				breadcrumbs: []Breadcrumb{
-					{Action: "show", Cmd: "minka boards console show " + board + " --unread --json", Description: "Read what your side has not read in the console"},
+					{Action: "show", Cmd: place.console("show") + " --unread --json", Description: "Read what your side has not read in the console"},
 				},
 				text: func(w io.Writer) { fmt.Fprintf(w, "%s.\n", summary) },
 			})
 		},
+	}
+	if atCoordinator {
+		cmd.Use = "write <coordinator> <text|-> [--board <boardId>] [--kind <kind>] [--client-entry-id <uuid>]"
+		cmd.Short = "Write an entry into the console of a coordinator"
+		cmd.Long = `Writes an entry into the console of a coordinator, as "minka boards console
+write" does into the console of a board: the same text, kinds, identifier
+and retry. --board names a board the coordinator holds that the entry
+refers to; without it the entry is meant for the coordinator as a whole.
+Minka keeps it with the board the coordinator renewed last.
+
+The owner writes at any time, the coordinator's agent too; both only while
+the coordinator holds a board: else exit 9 with meta.apiCode
+coordinatorHoldsNoBoard, and with consoleRefNotHeld for a --board it does
+not hold. Never write a token, a password or any other credential into the
+console.
+
+` + coordinatorsHelp
+		cmd.Example = `  minka coordinators console write planning "Taking up MNK-12 next" --kind status
+  minka coordinators console write 0199... - --board 0199... --kind question < question.md`
+		cmd.Args = requireArgs("coordinator", "text")
+		cmd.Flags().StringVar(&refBoard, "board", "", "The ID of a board the coordinator holds that the entry refers to")
 	}
 	cmd.Flags().StringVar(&kind, "kind", "", "What the entry is: "+strings.Join(api.ConsoleEntryKinds, ", ")+" (default: free)")
 	cmd.Flags().StringVar(&clientEntryID, "client-entry-id", "", "A UUID that makes sending this entry again safe (default: a fresh one)")
@@ -386,8 +449,11 @@ func newClientEntryID() string {
 // the identifier it was sent with. A text from stdin is named as "-": it has
 // to be piped in again. A text that starts with a dash stands behind "--", so
 // that it is not read as a flag.
-func consoleWriteAgain(board, text, kind, clientEntryID string) string {
-	words := []string{"minka", "boards", "console", "write", board}
+func consoleWriteAgain(place consolePlace, text, kind, clientEntryID, refBoard string) string {
+	words := []string{place.console("write")}
+	if refBoard != "" {
+		words = append(words, "--board", refBoard)
+	}
 	if kind != "" {
 		words = append(words, "--kind", kind)
 	}
@@ -399,6 +465,12 @@ func consoleWriteAgain(board, text, kind, clientEntryID string) string {
 }
 
 func (a *app) newBoardsConsoleMarkReadCmd() *cobra.Command {
+	return a.newConsoleMarkReadCmd(false)
+}
+
+// newConsoleMarkReadCmd moves a side's mark of a console through a board, or
+// at a coordinator.
+func (a *app) newConsoleMarkReadCmd(atCoordinator bool) *cobra.Command {
 	var upTo string
 
 	cmd := &cobra.Command{
@@ -434,14 +506,17 @@ console, whatever the number says. It needs no claim.
 			if err != nil {
 				return err
 			}
-			board := args[0]
+			place, err := a.placeOf(s, args[0], atCoordinator)
+			if err != nil {
+				return err
+			}
 			side, err := a.consoleSide(s)
 			if err != nil {
 				return err
 			}
-			marks, err := s.client.MarkConsoleRead(a.ctx, board, number)
+			marks, err := s.client.MarkConsoleRead(a.ctx, place.at, number)
 			if err != nil {
-				return consoleRefusal(s, err, board)
+				return consoleRefusal(s, err, place)
 			}
 
 			m := marks.Value
@@ -457,12 +532,28 @@ console, whatever the number says. It needs no claim.
 			case mark > number:
 				notices = append(notices, fmt.Sprintf("the mark stood at %d already and never moves back", mark))
 			}
+			if !place.coordinator {
+				notices = append(notices, a.markTheCoordinatorsAlong(s, place.id, side)...)
+			}
 			marked := success{data: marks.Raw, summary: summary, notices: notices, text: func(w io.Writer) { fmt.Fprintf(w, "%s.\n", summary) }}
 			if mark < m.LastSeq {
-				marked.breadcrumbs = append(marked.breadcrumbs, Breadcrumb{Action: "show", Cmd: "minka boards console show " + board + " --unread --json", Description: "Read what your side has not read yet"})
+				marked.breadcrumbs = append(marked.breadcrumbs, Breadcrumb{Action: "show", Cmd: place.console("show") + " --unread --json", Description: "Read what your side has not read yet"})
 			}
 			return a.ok(marked)
 		},
+	}
+	if atCoordinator {
+		cmd.Use = "mark-read <coordinator> --up-to <seq>"
+		cmd.Short = "Mark the console of a coordinator read up to an entry"
+		cmd.Long = `Moves the mark of your side of the coordinator's console up to the entry
+with the number --up-to, as "minka boards console mark-read" does for the
+console of a board: required, never back, never past the last entry. It
+settles your side's bell lines about the coordinator's console, and is what
+"minka coordinators list" counts as unread.
+
+` + coordinatorsHelp
+		cmd.Example = `  minka coordinators console mark-read planning --up-to 12 --json`
+		cmd.Args = requireArgs("coordinator")
 	}
 	cmd.Flags().StringVar(&upTo, "up-to", "", "The number of the last entry you have read (required)")
 	return cmd
@@ -471,9 +562,13 @@ console, whatever the number says. It needs no claim.
 // consoleRefusal classifies a failed request on a console and names the way
 // on. Minka's own 404 carries its JSON body; the page of a host whose Minka
 // does not know the address at all carries none.
-func consoleRefusal(s *session, err error, board string) *Error {
+func consoleRefusal(s *session, err error, place consolePlace) *Error {
 	e := s.fail(err)
+	board := place.id
 	claim := "minka boards coordinator claim " + board + " --session <name>"
+	if place.coordinator && !strings.HasPrefix(e.APICode, "consoleEntry") {
+		return coordinatorsRefusal(s, err)
+	}
 	switch e.APICode {
 	case apiCodeConsoleNotOpened:
 		e.Hint = "There is no console for you on this board yet: it opens with the first claim of the board by an agent of the person, made with " + claim + ". A human's own claim opens none."
@@ -482,7 +577,7 @@ func consoleRefusal(s *session, err error, board string) *Error {
 		e.Hint = "Only a person and the agents that act for them have a coordinator console; a bot or a feed has none."
 		return e
 	case apiCodeConsoleClaimMissing:
-		e.Hint = "This request wrote nothing. An agent writes into the console only while it coordinates the board. Claim the board, then write again: " + claim + ". Where this was a repeat with --client-entry-id, read the console first to see whether the first try arrived: minka boards console show " + board + " --unread. Reading and marking read need no claim."
+		e.Hint = "This request wrote nothing. An agent writes into the console only while it coordinates the board. Claim the board, then write again: " + claim + ". Where this was a repeat with --client-entry-id, read the console first to see whether the first try arrived: " + place.console("show") + " --unread. Reading and marking read need no claim."
 		return e
 	case "consoleEntryMissing":
 		e.Hint = "Nothing was written. An entry needs a text that is more than white space."
