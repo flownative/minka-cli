@@ -62,16 +62,9 @@ before any byte travels.`,
   minka uploads download 0199... -o - > plan.png`,
 		Args: requireArgs("blobId"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// The bytes are the answer here, so standard output carries them
-			// and nothing else. A caller that asked for an envelope there
-			// asked for two answers in one stream; from here on everything
-			// this command has to say, a failure included, goes the other way.
-			toStandardOutput := out == "-"
-			if toStandardOutput {
-				if a.jsonFlag || a.quietFlag {
-					return usageErrorf(cmd, "-o - puts the bytes on standard output, where --json and --quiet put their own answer")
-				}
-				a.bytesAreTheOutput = true
+			toStandardOutput, err := a.bytesToStandardOutput(cmd, out)
+			if err != nil {
+				return err
 			}
 
 			s, err := a.session()
@@ -87,12 +80,12 @@ before any byte travels.`,
 				return e
 			}
 
-			wanted, found := renderingOf(file.Value, variant)
+			wanted, found := renderingOf(file.Value.Variants, variant)
 			if !found {
 				return &Error{
 					Code:    CodeUsage,
 					Message: fmt.Sprintf("%s has no rendering %q", file.Value.Filename, variant),
-					Hint:    "It has " + renderingNames(file.Value) + ". A small picture and everything that is no picture have the original alone.",
+					Hint:    "It has " + renderingNames(file.Value.Variants) + ". A small picture and everything that is no picture have the original alone.",
 				}
 			}
 
@@ -179,6 +172,21 @@ before any byte travels.`,
 	return cmd
 }
 
+// bytesToStandardOutput says whether -o - asked for the bytes on standard
+// output. They are the answer then and nothing else goes there: an envelope
+// would be a second answer in one stream, so everything the command has to
+// say from here on, a failure included, goes the other way.
+func (a *app) bytesToStandardOutput(cmd *cobra.Command, out string) (bool, error) {
+	if out != "-" {
+		return false, nil
+	}
+	if a.jsonFlag || a.quietFlag {
+		return false, usageErrorf(cmd, "-o - puts the bytes on standard output, where --json and --quiet put their own answer")
+	}
+	a.bytesAreTheOutput = true
+	return true, nil
+}
+
 // writeTheBytes puts the file where it was asked for and says how much
 // arrived. One byte more than the file says it weighs is read, so that an
 // answer which does not stop is noticed instead of filling the disk.
@@ -238,8 +246,8 @@ func (a *app) writeTheBytes(target string, toStandardOutput, force bool, byteSiz
 // renderingOf finds the rendering that was asked for among the ones the file
 // says it has. Nothing else is ever fetched: a name the file does not carry
 // is refused here, where it can be said which ones it does carry.
-func renderingOf(file api.File, name string) (api.FileVariant, bool) {
-	for _, variant := range file.Variants {
+func renderingOf(variants []api.FileVariant, name string) (api.FileVariant, bool) {
+	for _, variant := range variants {
 		if variant.Name == name {
 			return variant, true
 		}
@@ -247,9 +255,9 @@ func renderingOf(file api.File, name string) (api.FileVariant, bool) {
 	return api.FileVariant{}, false
 }
 
-func renderingNames(file api.File) string {
+func renderingNames(variants []api.FileVariant) string {
 	var names []string
-	for _, variant := range file.Variants {
+	for _, variant := range variants {
 		names = append(names, variant.Name)
 	}
 	if len(names) == 0 {

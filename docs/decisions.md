@@ -3363,3 +3363,14 @@ an agent's context after every write was the largest running cost.
 `--size-limit` (default 8,000 characters, 0 for none) is a flag, no setting
 of the configuration file. **Why:** notes that keep growing cost every reader;
 the notice says where to cut. **Implemented as:** `cli.notesSizeNotices`.
+
+<a id="c-232"></a>
+## C-232 — A place of an area's look is a kind and --dark
+
+*Applies to: `areas pictures set|remove|download`*
+
+`<kind>` is `logo` or `banner`, checked before any request; `--dark` names
+the dark variant, and a download without `-o` is written as
+`<kind>[-dark][-<variant>]` with the extension of its type. **Why:** the
+light place is the one usually meant, and a picture has no file name of its
+own. **Implemented as:** `cli.pictureKind`, `cli.pictureFileName`.

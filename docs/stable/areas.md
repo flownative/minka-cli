@@ -4,9 +4,10 @@ An area carries a **name**, a **description** and a **category**, and is in
 use or archived. `areas list` reads them; `areas create` starts an
 area, `areas edit` renames it and changes its description
 ([C-093](../decisions.md#c-093)). `people add` and `people remove` keep its
-members, `tools …` its tools of every type. Archiving an area, putting it
-back in use, letting clients in and bringing a tool back from the trash are
-done on the web.
+members, `tools …` its tools of every type, `areas pictures …` its logo and
+banner. Archiving an area, putting it back in use, letting clients in,
+bringing a tool back from the trash and choosing the color, emoji or icon of
+an area are done on the web.
 
 Everything here was read in Minka's code — `ProjectsApiController`,
 `ProjectListItemResource`, `ProjectName`, `ProjectDescription`,
@@ -16,8 +17,8 @@ Everything here was read in Minka's code — `ProjectsApiController`,
 ## What a read hands over
 
 `GET areas` lists the areas in use the person is a member of, each as
-`id`, `name`, `description`, `status` (`active` or `archived`), `appUrl` and
-`category`; `?status=archived` lists the archived ones instead. The text view
+`id`, `name`, `description`, `status` (`active` or `archived`), `appUrl`,
+`category` and `pictures`; `?status=archived` lists the archived ones instead. The text view
 of `areas list` shows the identifier, the name and the status, and a column
 CATEGORY where at least one area is filed under a category. The
 description is in `--json`, and the text of `areas edit` prints it after a
@@ -174,6 +175,48 @@ A title is one line of at most 200 characters: `toolTitleMissing`,
 checks the area (404 for an outsider and for a client, before anything
 else), the tool, the body, the type, the title and the neighbour, and then
 whether the area is archived (422 `areaArchived`).
+
+## Logo and banner
+
+An area shows a logo and a banner, each with a variant for dark mode: four
+**places**, named `logo`, `darkLogo`, `banner` and `darkBanner` in an answer.
+A command names one place as `<kind>` (`logo` or `banner`) and `--dark`
+([C-232](../decisions.md#c-232)); another kind is exit 1 before any request,
+where Minka would answer a 404 that reads like a missing area.
+
+- `areas pictures show <areaId>` sends `GET areas/{areaId}/pictures` and
+  prints each place with the ID of its picture and the names of its
+  renderings, or `none`. `--json` hands the answer on as sent: per place
+  `null` or `{id, url, variants}`, the variants as `uploads download` reads
+  them. The ID changes with every picture put in. A client of the area reads
+  them too.
+- `areas pictures set <areaId> <kind> <file> [--dark]` sends the file as the
+  whole body of `PUT areas/{areaId}/pictures/{kind}/{light|dark}`; Minka reads
+  the type from the bytes. The answer is the four places as `show` gives
+  them.
+- `areas pictures remove <areaId> <kind> [--dark]` sends `DELETE` to the
+  same address: 204, an empty place too.
+- `areas pictures download <areaId> <kind> [--dark]` reads the places, picks
+  the rendering of `--variant` (`original` by default) among those the picture
+  has, and fetches `GET areas/{areaId}/pictures/{pictureId}/{variant}`, an
+  address built by the CLI as for `uploads download`. Without `-o` the file is
+  `<kind>[-dark][-<variant>]` with the extension of its type, in the current
+  directory; `-o`, `-o -` and `--force` behave as for `uploads download`. An
+  empty place is exit 2, a rendering the picture lacks exit 1 naming the ones
+  it has. `data.picture` is the place as the API sent it.
+
+Only the team changes the pictures: a client and somebody outside the area
+get the same 404 (exit 2). Minka checks the area, then whether it is
+archived (422 `areaArchived`, which Minka still answers as
+`projectArchived`), then the kind and theme, then the body: 413 `tooLarge`
+past the limit of the installation (10 MB by default), 422 `pictureMissing`
+for an empty body, 422 `notAnImage` for anything but JPEG, PNG, GIF, WebP and
+HEIC, 503 `imageProcessingNotSetUp` and `temporarilyUnavailable`. The list of
+areas carries `pictures` per area: the address of each place's original, or
+null.
+
+Read in `ProjectPicturesApiController`, `ProjectPicturesResource`,
+`ProjectPictureResource` and `ApiProjectPicturesTest`.
 
 ## Refusals
 

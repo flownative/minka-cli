@@ -538,6 +538,12 @@ the command follows is [Areas](../stable/areas.md) (C-093). Minka's side
 so the command is checked against Minka's code and tests and the fake only,
 see below.
 
+An area's logo and banner, light and dark, are read, put in, taken out and
+fetched with `areas pictures show|set|remove|download`; the rule is
+[Areas](../stable/areas.md), "Logo and banner" (C-232). Minka's side is on its
+`main` and in no release yet, so the commands are checked against Minka's
+code and tests and the fake only.
+
 An area is started with `areas create` (`--category` files it under a
 name of the organization's list), its members are kept with `people add` and
 `people remove` (a person as for `cards assign`, `me` leaves), and its tools
