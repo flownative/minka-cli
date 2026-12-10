@@ -333,6 +333,10 @@ var idsInCapitals = []idInCapitals{
 	}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{f.Board.ID, "Noted", "--client-entry-id", up(openStepID)}
 	}},
+	{command: "coordinators console write", inputs: []string{"--board", "--client-entry-id"}, args: func(e *testEnv, f *fakeapi.Fixture) []string {
+		coordinator := e.server.ClaimAs(f.Board, f.Agent, "planning")
+		return []string{coordinator.ID, "Noted", "--board", up(f.Board.ID), "--client-entry-id", up(openStepID)}
+	}},
 	{command: "messages create", inputs: []string{"--reply-to"}, args: func(_ *testEnv, f *fakeapi.Fixture) []string {
 		return []string{f.Chat.ID, "Me!", "--reply-to", up(f.Chat.Messages[0].ID)}
 	}},
@@ -694,14 +698,16 @@ func TestAnArgumentThatIsAnIDIsHandedOnInLowercase(t *testing.T) {
 // idInputsExcepted take no ID a person types: a sequence number, a place Minka
 // hands over as it is, or an identifier of Basecamp.
 var idInputsExcepted = map[string]string{
-	"messages list --after":        "a sequence number",
-	"messages list --before":       "a sequence number",
-	"boards console show --after":  "a sequence number",
-	"boards console show --before": "a sequence number",
-	"posts list --before":          "a place Minka hands over",
-	"todos completed --before":     "a place Minka hands over",
-	"import basecamp --project":    "an ID of Basecamp",
-	"areas create --category":      "a name of the organization's list",
+	"messages list --after":              "a sequence number",
+	"messages list --before":             "a sequence number",
+	"boards console show --after":        "a sequence number",
+	"boards console show --before":       "a sequence number",
+	"coordinators console show --after":  "a sequence number",
+	"coordinators console show --before": "a sequence number",
+	"posts list --before":                "a place Minka hands over",
+	"todos completed --before":           "a place Minka hands over",
+	"import basecamp --project":          "an ID of Basecamp",
+	"areas create --category":            "a name of the organization's list",
 }
 
 // idFlagNames are the flags that take an ID wherever they are. The tree test

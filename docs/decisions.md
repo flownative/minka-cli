@@ -3081,7 +3081,7 @@ written before the failure, and one written twice rings the owner twice.
 <a id="c-207"></a>
 ## C-207 — A wait names the command that reads the console, once per board
 
-*Applies to: `notifications wait`*
+*Applies to: `notifications wait`* · *Changed by [C-234](#c-234): once per console, and `--column` keeps the line*
 
 For `console.message` and `console.waiting` the output carries one breadcrumb
 per board, `minka boards console show <boardId> --unread --json`, and a line
@@ -3392,3 +3392,20 @@ changes nothing about its pictures, and Minka rewrites a picture on the way in,
 so only the bytes of a download identify it; the bounds keep a text from
 elsewhere from sending files of this machine nobody meant to share. **Implemented as:**
 `cli.placePictures`, `markdown.PlacePictures`.
+
+<a id="c-234"></a>
+## C-234 — A coordinator's console is read once, and a board's mark moves it along
+
+*Applies to: `notifications wait`, `boards console mark-read`, `coordinators`*
+
+A wait shows one line per console and occasion: where one coordinator of the
+reader holds the line's board, its first line stands for all the boards it
+holds, and the command it names reads the coordinator's console; `--column`
+never leaves such a line out, `--board` keeps it for every board of the
+coordinator of one named. Marking a board's console read moves the same
+side's mark of its coordinators over the entries read on the boards they
+refer to, matched by time, author, kind and text, up to the first that is
+not. **Why:** the coordinator holds one console across its boards, and a line
+per board, or a mark the board commands never move, would show the same
+entries as new again and again. **Implemented as:** `newsWait.foldConsoleLines`,
+`newsWait.coordinatorOf`, `newsFilter.lets`, `app.markTheCoordinatorsAlong`.

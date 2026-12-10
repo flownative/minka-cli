@@ -230,9 +230,10 @@ func everyWrite(e *testEnv) map[string][]string {
 		"events comments react":   {"events", "comments", "react", f.OnceEvent.ID, eventComment, "👍"},
 		"events comments unreact": {"events", "comments", "unreact", f.OnceEvent.ID, eventComment, "👍"},
 
-		"boards coordinator claim": {"boards", "coordinator", "claim", f.Board.ID, "--session", "planning"},
-		"boards console write":     {"boards", "console", "write", f.Board.ID, "A word"},
-		"boards conventions set":   {"boards", "conventions", "set", f.Board.ID, "How we work"},
+		"boards coordinator claim":   {"boards", "coordinator", "claim", f.Board.ID, "--session", "planning"},
+		"boards console write":       {"boards", "console", "write", f.Board.ID, "A word"},
+		"coordinators console write": {"coordinators", "console", "write", e.server.ClaimAs(f.Board, f.Agent, "planning").ID, "A word"},
+		"boards conventions set":     {"boards", "conventions", "set", f.Board.ID, "How we work"},
 
 		"labels create":        {"labels", "create", "Fresh", "--board", f.Board.ID},
 		"labels edit":          {"labels", "edit", "Stage::Ready", "--board", f.Board.ID, "--color", "teal"},
@@ -263,7 +264,8 @@ func everyWrite(e *testEnv) map[string][]string {
 // archived area as well. An upload is tested by itself, because it needs a
 // file, and so is the mirror of a closing message, which needs the input of a
 // hook and fails for nothing, and so is a write of the coordination notes,
-// which only an agent holding the board makes.
+// through a board or at a coordinator, which only an agent holding a board
+// makes.
 var notAWriteIntoAnArea = []string{
 	"auth login", "auth logout", "auth status", "profiles list", "profiles rename", "profiles remove", "profiles default", "setup", "doctor", "me", "version", "commands",
 	"skill show", "skill install", "skill status",
@@ -290,6 +292,9 @@ var notAWriteIntoAnArea = []string{
 	"boards console show", "boards console mark-read", "boards console mirror",
 	"boards coordinator notes show", "boards coordinator notes set", "boards coordinator notes history",
 	"boards coordinator notes section set", "boards coordinator notes section append",
+	"coordinators list", "coordinators console show", "coordinators console mark-read",
+	"coordinators notes show", "coordinators notes set", "coordinators notes history",
+	"coordinators notes section set", "coordinators notes section append",
 }
 
 // A command that is new has to be put into one of the two lists, so that a way

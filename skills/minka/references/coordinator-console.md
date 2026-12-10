@@ -9,6 +9,11 @@ minka boards console show <boardId> [--after <seq>] [--before <seq>] [--limit <n
 minka boards console write <boardId> <text|-> --kind <kind> --json
 minka boards console mark-read <boardId> --up-to <seq> --json  # the number show named
 minka boards console mirror --json < hook-input.json           # a hook's; by hand only to look why nothing is mirrored
+
+minka coordinators list --json                                   # your coordinators, their boards, what is unread
+minka coordinators console show <coordinator> --unread --json    # one console across all its boards
+minka coordinators console write <coordinator> <text|-> [--board <boardId>] --kind <kind> --json
+minka coordinators console mark-read <coordinator> --up-to <seq> --json
 ```
 
 ## What it is
@@ -35,6 +40,22 @@ person, `agent` for one of theirs), the `session` an agent coordinated the
 board with, `text` and `createdAt`. Each side keeps one mark of how far it has
 read: `ownerReadSeq` for the person, `agentReadSeq` for all their agents
 together. What one agent marks read is read for all of them.
+
+## One console per coordinator
+
+A coordinator is your agent account under the session name you claim boards
+with. Every board you claim under the same name hangs on it, and it keeps one
+console and one set of notes across all of them. `<coordinator>` is its ID or
+its name; `minka coordinators list` names yours with their boards.
+
+Where you hold several boards under one name, read and mark the console of
+the coordinator, not each board's: `minka coordinators console show
+<coordinator> --unread`. Each entry names the board it refers to as `ref`,
+null for one meant for the coordinator as a whole. `write --board <boardId>`
+gives your entry such a reference; the board has to be one the coordinator
+holds. The console of a board still works and shows that board's entries;
+marking it read marks the coordinator's console along as far as its entries
+are read on their boards.
 
 ## What belongs in it
 

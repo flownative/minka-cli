@@ -35,10 +35,15 @@ wait in the background again.
 - `--board <boardId>` and `--column <id|title>` (each repeatable) keep only
   lines about cards on that board or in that column. `--board` alone also keeps
   a line about the board itself, whose `subject` is the board (`type`
-  `board`): `board.conventionsChanged`, and `console.message` and
-  `console.waiting`, which say that the other side wrote into your
-  coordinator console. What they leave out is read all the same and
-  not shown again; a notice counts it. The `wait`
+  `board`): `board.conventionsChanged`. What they leave out is read all the
+  same and not shown again; a notice counts it.
+- `console.message` and `console.waiting` say that the other side wrote into
+  your coordinator console. `--column` never leaves them out; `--board` keeps
+  them for a board named and for every board its coordinator holds. A wait
+  shows one such line per console and occasion, however many boards of the
+  coordinator the lines name, and the `console` breadcrumb names the command
+  that reads it: `minka coordinators console show <id> --unread` where one
+  coordinator of yours holds the board. The `wait`
   breadcrumb repeats the filters and `--session` of the run; use it.
 - `--timeout 30m` exits 12 (`timeout`) when nothing arrived; run it again.
   Without it the wait lasts as long as it takes.
@@ -99,6 +104,10 @@ minka boards coordinator release <boardId> --json   # remove your entry
   Where there are, a `notice` and the breadcrumb `notes` name the command
   that reads them. Read them before you do anything else (see "The
   coordination notes" below).
+- An agent's claim answers `coordinator`: the coordinator of your account and
+  session name with all the boards it holds. Where it holds others as well, a
+  notice names them and the `wait` breadcrumb names every board. Read its
+  console and notes with `minka coordinators` rather than board by board.
 - A claim is never refused for another account. A claim of a new session of
   your own account takes the entry over at once, and Minka notes in the
   console, where the claimant has one, that the new session takes over from
@@ -161,7 +170,16 @@ minka boards coordinator notes show <boardId> --outline --json            # head
 minka boards coordinator notes show <boardId> --section "Running" --json  # one section
 minka boards coordinator notes section set <boardId> "Running" - --json < running.md
 echo "- MNK-12 merged" | minka boards coordinator notes section append <boardId> "Done" - --keep 10 --json
+
+# the notes of a coordinator across all its boards: the same commands, no --session
+minka coordinators notes show <coordinator> --json
+minka coordinators notes section set <coordinator> "Running" - --json < running.md
 ```
+
+`<coordinator>` is the ID or the session name (`minka coordinators list`).
+At a coordinator only its own agent writes, while it holds a board; there is
+no `--session`, and a coordinator that holds no board refuses with exit 9,
+`coordinatorHoldsNoBoard`.
 
 The notes say where the coordinator of the board stands: one text per person
 and board, in light Markdown, replaced whole by every write. The person and

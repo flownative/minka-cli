@@ -484,14 +484,45 @@ names no `notes`, and the CLI then says nothing about them.
 
 ## In a wait
 
-`notifications wait` treats `console.message` and `console.waiting` as it
-treats `board.conventionsChanged`: `--board` keeps a line about that board,
-`--column` leaves it out, and what is left out is read all the same. For
-such a line the output names the command that reads the console: one
-breadcrumb `console` per board, `minka boards console show <subject.id>
---unread --json`, however many lines tell of that board, and in the text view
-a line `Read it with: …` under the first of them (C-207). `data` stays the
-lines as Minka sent them.
+`notifications wait` names, for a `console.message` or `console.waiting`
+line, the command that reads the console: `minka coordinators console show
+<id> --unread` where exactly one coordinator of the reader holds the board
+(`GET /coordinators`, read once a run and only when such a line arrives),
+else `minka boards console show <subject.id> --unread`. It shows one line per
+console and occasion: the first line of a coordinator stands for the lines of
+all the boards it holds, and the others are left out of the text and of
+`data`, with a notice that counts them. One breadcrumb `console` and one
+`Read it with: …` per command. `--column` never leaves such a line out, since
+the console is the coordinator's whatever the column; `--board` keeps it for
+a board named and for every board the coordinator of one named holds. A
+Minka without coordinators, or a failed `GET /coordinators`, leaves the wait
+going by the board alone.
+
+## A coordinator (E-626)
+
+A coordinator is an agent of a person under the session name it claims
+boards with; it keeps one console, numbered in its own stream, and one set of
+notes across all the boards it holds. `minka coordinators list` reads `GET
+/coordinators`; `coordinators console show|write|mark-read` and
+`coordinators notes show|set|history|section set|append` are the board's
+commands at `/coordinators/{id}/console` and `/coordinators/{id}/notes`: the
+same code, flags, data and refusals, but for three things. The coordinator is
+named by ID or by name; a name two agents of the person carry exits 8
+(`ambiguous`) with the IDs, an unknown one exits 2. `console write --board`
+sends `refBoardId`, the board the entry refers to (`consoleRefNotHeld` for a
+board not held, `consoleRefNotAnIdentifier` checked before as an ID). The
+notes take no `--session`: the coordinator's own agent writes them while the
+coordinator holds a board, else `coordinatorHoldsNoBoard`. An entry carries
+`ref`, which the text view names after the author as "on Area / Title".
+
+An entry stands in a board's console and in its coordinator's under a number
+of each, and the two marks are kept apart. So `boards console mark-read`
+moves, after the board's mark, the same side's mark of every coordinator of
+the reader that holds the board: over the coordinator's unread entries, as
+long as each refers to a board whose console is read up to it, compared by
+time, author, kind and text. It stops at an entry that refers to no board,
+which no board's mark can tell read. A notice says how far; where Minka knows
+no coordinators nothing more is asked.
 
 ## The skill
 

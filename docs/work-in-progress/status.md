@@ -961,6 +961,18 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 
 ## Checked against the fake only
 
+- The coordinators of E-626 (MNK-18E, C-234): `minka coordinators list`,
+  `coordinators console show|write|mark-read` and `coordinators notes
+  show|set|history|section set|append` by ID or name, the claim's notice of
+  the other boards a coordinator holds, the wait that shows one line per
+  console and keeps console lines under `--column`, and the board's
+  `mark-read` that moves the coordinator's mark along. Checked against the
+  fake, which mirrors Minka's `CoordinatorConsoleApiController` as of
+  flownative/minka `c4c5aa367`; **not seen live**. The fake's notes through
+  a board stay the board's own and are not the coordinator's, as Minka keeps
+  them once a coordinator has written some; the CLI does not depend on it.
+  Minka names no time since which a coordinator holds a board, so `list`
+  names none.
 - Everything the CLI does for a Minka that says "project" (C-223…C-227): the
   fallback of the addresses, the read that settles the spelling before a
   file, the two names of the query, the fields put in and the codes, in each

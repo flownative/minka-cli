@@ -53,7 +53,10 @@ version, writer and time. Read them on every claim; see "minka boards show"
 for what roles and conventions are. Where the board has coordination notes,
 the answer names who wrote them last, when and from which session as "notes",
 without their text, and a notice and a breadcrumb name the command that
-reads them: "minka boards coordinator notes show".
+reads them: "minka boards coordinator notes show". Where the coordinator of
+an agent's claim, its session name, holds other boards as well, a notice
+names them: it has one console and one set of notes across all of them
+("minka coordinators"), and the breadcrumb to wait names every board.
 
 --session is required: a name you choose to recognise the session by, such
 as "planning" or "Planung März": 1 to %d characters, blanks and umlauts
@@ -96,12 +99,19 @@ anybody but an agent and a release remove it.`, maxCoordinatorSession, sessionVa
 			if notesNotice != "" {
 				notices = append(notices, notesNotice)
 			}
+			wait := "minka notifications wait --board " + args[0] + " --json"
+			others, otherBoards := otherBoardsHeld(claim.SessionCoordinator, args[0])
+			if others != "" {
+				notices = append(notices, others)
+				wait = "minka notifications wait" + otherBoards + " --json"
+				readNotes = append(readNotes, Breadcrumb{Action: "console", Cmd: "minka coordinators console show " + claim.SessionCoordinator.ID + " --unread --json", Description: "Read the one console of the coordinator across all its boards"})
+			}
 			return a.ok(success{
 				data:    claimed.Raw,
 				notices: append(notices, a.noteTheClaim(s, args[0], session, coordinator.Person.Kind)...),
 				summary: "You coordinate the board as " + describeCoordinator(coordinator),
 				breadcrumbs: append(readNotes,
-					Breadcrumb{Action: "wait", Cmd: "minka notifications wait --board " + args[0] + " --json", Description: "Wait for news; every wait keeps the entry alive"},
+					Breadcrumb{Action: "wait", Cmd: wait, Description: "Wait for news; every wait keeps the entry alive"},
 					Breadcrumb{Action: "release", Cmd: "minka boards coordinator release " + args[0], Description: "Stop coordinating the board"},
 				),
 				text: func(w io.Writer) {
@@ -119,6 +129,42 @@ anybody but an agent and a release remove it.`, maxCoordinatorSession, sessionVa
 	}
 	cmd.Flags().StringVar(&session, "session", "", "The name of the session that coordinates, readable by people (required)")
 	return cmd
+}
+
+// otherBoardsHeld is the notice that the coordinator of a claim holds further
+// boards, and the --board flags of all its boards; nothing where it holds
+// this one alone or Minka names no coordinator.
+func otherBoardsHeld(coordinator *api.SessionCoordinator, board string) (string, string) {
+	if coordinator == nil {
+		return "", ""
+	}
+	var names []string
+	flags := " --board " + board
+	for _, held := range coordinator.Boards {
+		if held.ID == nil || *held.ID == board {
+			continue
+		}
+		names = append(names, heldBoardName(held))
+		flags += " --board " + *held.ID
+	}
+	if len(names) == 0 {
+		return "", ""
+	}
+	notice, _ := visibleInATerminal(fmt.Sprintf("the coordinator %q holds %s as well: %s. It has one console and one set of notes across all of them: minka coordinators console show %s --unread",
+		oneLine(coordinator.Name), plural(len(names), "other board", "other boards"), strings.Join(names, ", "), coordinator.ID))
+	return notice, flags
+}
+
+// heldBoardName names a board as "Area / Title", the area first since
+// boards of the same title are common.
+func heldBoardName(board api.ConsoleRef) string {
+	if board.Title == nil {
+		return "a board you no longer see"
+	}
+	if board.Area == nil {
+		return oneLine(*board.Title)
+	}
+	return oneLine(board.Area.Name) + " / " + oneLine(*board.Title)
 }
 
 func (a *app) newBoardsCoordinatorReleaseCmd() *cobra.Command {

@@ -42,16 +42,18 @@ const coordinatorNotesUnknownHint = "Its Minka is older than this minka expects 
 
 func (a *app) newBoardsCoordinatorNotesCmd() *cobra.Command {
 	cmd := group("notes", "Read and write the coordination notes of a board, and read their versions",
-		a.newBoardsCoordinatorNotesShowCmd(),
-		a.newBoardsCoordinatorNotesSetCmd(),
-		a.newBoardsCoordinatorNotesHistoryCmd(),
-		a.newBoardsCoordinatorNotesSectionCmd(),
+		a.newCoordinatorNotesShowCmd(false),
+		a.newCoordinatorNotesSetCmd(false),
+		a.newCoordinatorNotesHistoryCmd(false),
+		a.newCoordinatorNotesSectionCmd(false),
 	)
 	cmd.Long = coordinatorNotesHelp
 	return cmd
 }
 
-func (a *app) newBoardsCoordinatorNotesShowCmd() *cobra.Command {
+// newCoordinatorNotesShowCmd reads the notes through a board, or at a
+// coordinator.
+func (a *app) newCoordinatorNotesShowCmd(atCoordinator bool) *cobra.Command {
 	var section string
 	var outline bool
 	cmd := &cobra.Command{
@@ -90,22 +92,25 @@ of the whole notes and preambleChars. A heading that is not there is exit 2.
 			if err != nil {
 				return err
 			}
-			board := args[0]
-			notes, err := s.client.CoordinatorNotes(a.ctx, board)
+			place, err := a.placeOf(s, args[0], atCoordinator)
 			if err != nil {
-				return coordinatorNotesRefusal(s, err, board)
+				return err
+			}
+			notes, err := s.client.CoordinatorNotes(a.ctx, place.at)
+			if err != nil {
+				return coordinatorNotesRefusal(s, err, place)
 			}
 			if outline || one {
-				return a.showNotesPart(board, section, outline, notes.Value)
+				return a.showNotesPart(place, section, outline, notes.Value)
 			}
-			summary := "No coordination notes on the board yet"
+			summary := "No coordination notes of " + place.of() + " yet"
 			if notes.Value.UpdatedAt != nil {
-				summary = "Coordination notes of the board, last written by " + writerOfNotes(notes.Value)
+				summary = "Coordination notes of " + place.of() + ", last written by " + writerOfNotes(notes.Value)
 			}
 			return a.ok(success{
 				data:        notes.Raw,
 				summary:     summary,
-				breadcrumbs: coordinatorNotesBreadcrumbs(board, notes.Value),
+				breadcrumbs: coordinatorNotesBreadcrumbs(place, notes.Value),
 				// The notes are the answer, and whoever pipes them into a
 				// file wants the text alone.
 				text: func(w io.Writer) {
@@ -115,12 +120,26 @@ of the whole notes and preambleChars. A heading that is not there is exit 2.
 			})
 		},
 	}
+	if atCoordinator {
+		cmd.Use = "show <coordinator> [--section <heading> | --outline]"
+		cmd.Short = "Show the coordination notes of a coordinator"
+		cmd.Long = `Shows the coordination notes of a coordinator, one text across all the boards
+it holds, as "minka boards coordinator notes show" does for a board: the same
+flags, data and views. Reading needs no claim.
+
+` + coordinatorsHelp
+		cmd.Example = `  minka coordinators notes show planning --json
+  minka coordinators notes show planning --outline --json`
+		cmd.Args = requireArgs("coordinator")
+	}
 	cmd.Flags().StringVar(&section, "section", "", `Show only the section under this "## " heading`)
 	cmd.Flags().BoolVar(&outline, "outline", false, "Show only the headings, with the characters of each section")
 	return cmd
 }
 
-func (a *app) newBoardsCoordinatorNotesSetCmd() *cobra.Command {
+// newCoordinatorNotesSetCmd replaces the notes through a board, under the
+// session that holds it, or at a coordinator, which names none.
+func (a *app) newCoordinatorNotesSetCmd(atCoordinator bool) *cobra.Command {
 	var expect, session string
 	var allowEmpty bool
 	var sizeLimit int
@@ -164,8 +183,7 @@ writes none (exit 4, meta.apiCode coordinatorNotesNotAllowed).
   minka boards coordinator notes set 0199... - --expect none --session planning < notes.md`,
 		Args: requireArgs("boardId", "text"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			board := args[0]
-			expected, err := coordinatorNotesExpectation(cmd, expect, board)
+			expected, err := coordinatorNotesExpectation(cmd, expect, args[0], atCoordinator)
 			if err != nil {
 				return err
 			}
@@ -189,27 +207,31 @@ writes none (exit 4, meta.apiCode coordinatorNotesNotAllowed).
 			if err != nil {
 				return err
 			}
-			if !named {
-				if session, err = a.sessionOfThisClaim(s, board); err != nil {
+			place, err := a.placeOf(s, args[0], atCoordinator)
+			if err != nil {
+				return err
+			}
+			if !named && !atCoordinator {
+				if session, err = a.sessionOfThisClaim(s, place.id); err != nil {
 					return err
 				}
 			}
-			notes, err := s.client.WriteCoordinatorNotes(a.ctx, board, api.CoordinatorNotesWrite{
+			notes, err := s.client.WriteCoordinatorNotes(a.ctx, place.at, api.CoordinatorNotesWrite{
 				Body: text, ExpectedUpdatedAt: expected, Session: session, AllowEmpty: allowEmpty,
 			})
 			if err != nil {
-				return a.coordinatorNotesFailure(coordinatorNotesRefusal(s, err, board), err, board)
+				return a.coordinatorNotesFailure(coordinatorNotesRefusal(s, err, place), err, place)
 			}
 
-			summary := "Wrote the coordination notes of the board"
+			summary := "Wrote the coordination notes of " + place.of()
 			if notes.Value.UpdatedAt == nil {
-				summary = "The board has no coordination notes, as before"
+				summary = "No coordination notes of " + place.of() + ", as before"
 			}
 			return a.ok(success{
 				data:        notesWritten{UpdatedAt: notes.Value.UpdatedAt, Chars: utf8.RuneCountInString(notes.Value.Body)},
 				summary:     summary,
 				notices:     notesSizeNotices(notes.Value.Body, sizeLimit),
-				breadcrumbs: coordinatorNotesBreadcrumbs(board, notes.Value),
+				breadcrumbs: coordinatorNotesBreadcrumbs(place, notes.Value),
 				text: func(w io.Writer) {
 					fmt.Fprintf(w, "%s.\n", summary)
 					coordinatorNotesFooter(w, notes.Value)
@@ -220,14 +242,30 @@ writes none (exit 4, meta.apiCode coordinatorNotesNotAllowed).
 
 	flags := cmd.Flags()
 	flags.StringVar(&expect, "expect", "", "The updatedAt of the notes you read, or none before the first version (required)")
-	flags.StringVar(&session, "session", "", "The name the board was claimed with (default: the one of this Claude Code session's claim)")
+	if atCoordinator {
+		cmd.Use = "set <coordinator> <text|-> --expect <updatedAt|none> [--allow-empty]"
+		cmd.Short = "Replace the coordination notes of a coordinator"
+		cmd.Long = `Replaces the coordination notes of a coordinator whole, as "minka boards
+coordinator notes set" does through a board: the same text, --expect,
+--allow-empty, conflict and answer. There is no --session: the coordinator's
+own agent writes them while the coordinator holds a board (else exit 9,
+meta.apiCode coordinatorHoldsNoBoard); its person reads them.
+
+` + coordinatorsHelp
+		cmd.Example = `  minka coordinators notes set planning - --expect 2026-12-06T10:15:02.123456Z < notes.md`
+		cmd.Args = requireArgs("coordinator", "text")
+	} else {
+		flags.StringVar(&session, "session", "", "The name the board was claimed with (default: the one of this Claude Code session's claim)")
+	}
 	flags.BoolVar(&allowEmpty, "allow-empty", false, "Write a text that is empty or only white space")
 	addNotesSizeLimitFlag(cmd, &sizeLimit)
 	return cmd
 }
 
-func (a *app) newBoardsCoordinatorNotesHistoryCmd() *cobra.Command {
-	return &cobra.Command{
+// newCoordinatorNotesHistoryCmd reads the versions through a board, or at a
+// coordinator.
+func (a *app) newCoordinatorNotesHistoryCmd(atCoordinator bool) *cobra.Command {
+	cmd := &cobra.Command{
 		Use:   "history <boardId>",
 		Short: "Show the versions of the coordination notes of a board",
 		Long: `Shows the versions of the coordination notes Minka keeps, the newest first:
@@ -247,21 +285,24 @@ Reading needs no claim.
 			if err != nil {
 				return err
 			}
-			board := args[0]
-			history, err := s.client.CoordinatorNotesHistory(a.ctx, board)
+			place, err := a.placeOf(s, args[0], atCoordinator)
 			if err != nil {
-				return coordinatorNotesRefusal(s, err, board)
+				return err
+			}
+			history, err := s.client.CoordinatorNotesHistory(a.ctx, place.at)
+			if err != nil {
+				return coordinatorNotesRefusal(s, err, place)
 			}
 			versions := history.Value.Versions
 			summary := plural(len(versions), "version", "versions") + " of the coordination notes"
 			if len(versions) == 0 {
-				summary = "No coordination notes on the board yet"
+				summary = "No coordination notes of " + place.of() + " yet"
 			}
 			return a.ok(success{
 				data:    history.Raw,
 				summary: summary,
 				breadcrumbs: []Breadcrumb{
-					{Action: "show", Cmd: "minka boards coordinator notes show " + board + " --json", Description: "Read the notes in force, with the updatedAt that writes over them"},
+					{Action: "show", Cmd: place.notes("show") + " --json", Description: "Read the notes in force, with the updatedAt that writes over them"},
 				},
 				text: func(w io.Writer) {
 					if len(versions) == 0 {
@@ -277,13 +318,28 @@ Reading needs no claim.
 			})
 		},
 	}
+	if atCoordinator {
+		cmd.Use = "history <coordinator>"
+		cmd.Short = "Show the versions of the coordination notes of a coordinator"
+		cmd.Long = `Shows the versions of the coordination notes of a coordinator that Minka
+keeps, the newest first, as "minka boards coordinator notes history" does
+for a board.
+
+` + coordinatorsHelp
+		cmd.Example = `  minka coordinators notes history planning --json`
+		cmd.Args = requireArgs("coordinator")
+	}
+	return cmd
 }
 
 // coordinatorNotesExpectation turns --expect into what the write sends: the
 // time as it was read, or nil for none. It is required, since Minka takes no
 // write without it and offers none that writes over whatever stands.
-func coordinatorNotesExpectation(cmd *cobra.Command, expect, board string) (*string, error) {
-	show := "minka boards coordinator notes show " + board
+func coordinatorNotesExpectation(cmd *cobra.Command, expect, given string, atCoordinator bool) (*string, error) {
+	show := boardPlace(given).notes("show")
+	if atCoordinator {
+		show = coordinatorPlace(given).notes("show")
+	}
 	switch {
 	case !cmd.Flags().Changed("expect"):
 		return nil, &Error{
@@ -345,14 +401,14 @@ func (a *app) sessionOfThisClaim(s *session, board string) (string, error) {
 // coordinatorNotesFailure adds to a refused write what an agent needs to
 // merge: the notes as they stand, as the data of the error and printed for a
 // person.
-func (a *app) coordinatorNotesFailure(e *Error, err error, board string) *Error {
+func (a *app) coordinatorNotesFailure(e *Error, err error, place consolePlace) *Error {
 	current, conflict := notesInConflict(e, err)
 	if !conflict {
 		return e
 	}
 	e.Message = "the coordination notes were written since they were read, nothing was written"
 	e.Data = current
-	e.Hint = "Merge your text into the notes as they stand and send it again: minka boards coordinator notes set " + board + " - --expect " + expectationOfCoordinatorNotes(current)
+	e.Hint = "Merge your text into the notes as they stand and send it again: " + place.notes("set") + " - --expect " + expectationOfCoordinatorNotes(current)
 	e.Text = func(w io.Writer) {
 		fmt.Fprintln(a.stderr, "The notes as they stand:")
 		fmt.Fprintln(a.stderr)
@@ -366,21 +422,21 @@ func (a *app) coordinatorNotesFailure(e *Error, err error, board string) *Error 
 // the way on. The notes hang on the console, so what the console refuses is
 // told as the console tells it; only a host that knows no address of the
 // notes is told as one without notes.
-func coordinatorNotesRefusal(s *session, err error, board string) *Error {
+func coordinatorNotesRefusal(s *session, err error, place consolePlace) *Error {
 	var apiErr *api.Error
-	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound && apiErr.Body == nil {
+	if !place.coordinator && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound && apiErr.Body == nil {
 		e := s.fail(err)
 		e.Message = s.host + " does not know the coordination notes yet"
 		e.Hint = coordinatorNotesUnknownHint
 		return e
 	}
-	e := consoleRefusal(s, err, board)
-	show := "minka boards coordinator notes show " + board
+	e := consoleRefusal(s, err, place)
+	board, show := place.id, place.notes("show")
 	switch e.APICode {
 	case apiCodeCoordinatorNotesClaimMissing:
 		e.Hint = "Nothing was written. Only the session that holds the board writes its coordination notes, under the name it claimed the board with. Where another session of your account took the board over, the notes are that session's to write: read them with " + show + ". Where your claim lapsed or was made under another name, claim the board and write again with that name: minka boards coordinator claim " + board + " --session <name>."
 	case apiCodeCoordinatorNotesNotAllowed:
-		e.Hint = "Nothing was written. Only an agent that coordinates the board writes its coordination notes; the person it acts for reads them: " + show + ". To tell the coordinator something, write into the console: minka boards console write " + board + " <text|->."
+		e.Hint = "Nothing was written. Only an agent that coordinates the board writes its coordination notes; the person it acts for reads them: " + show + ". To tell the coordinator something, write into the console: " + place.console("write") + " <text|->."
 	case apiCodeCoordinatorNotesEmpty:
 		e.Hint = "Nothing was written. Empty notes are written only when asked for: give --allow-empty."
 	case "coordinatorNotesTooLong":
@@ -466,13 +522,17 @@ func expectationOfCoordinatorNotes(notes api.CoordinatorNotes) string {
 	return *notes.UpdatedAt
 }
 
-func coordinatorNotesBreadcrumbs(board string, notes api.CoordinatorNotes) []Breadcrumb {
+func coordinatorNotesBreadcrumbs(place consolePlace, notes api.CoordinatorNotes) []Breadcrumb {
+	writer := "only the session that holds the board"
+	if place.coordinator {
+		writer = "only the coordinator's agent while it holds a board"
+	}
 	return []Breadcrumb{
-		{Action: "section", Cmd: "minka boards coordinator notes section set " + board + " <heading> -", Description: "Replace one section and leave the rest as it stands; the way for running updates"},
-		{Action: "outline", Cmd: "minka boards coordinator notes show " + board + " --outline --json", Description: "Read the headings of the notes, with the size of each section"},
-		{Action: "set", Cmd: "minka boards coordinator notes set " + board + " - --expect " + expectationOfCoordinatorNotes(notes), Description: "Replace the notes, unless they were written since; only the session that holds the board"},
-		{Action: "show", Cmd: "minka boards coordinator notes show " + board + " --json", Description: "Read the notes in force"},
-		{Action: "history", Cmd: "minka boards coordinator notes history " + board + " --json", Description: "Read the versions that are kept"},
+		{Action: "section", Cmd: place.notes("section set") + " <heading> -", Description: "Replace one section and leave the rest as it stands; the way for running updates"},
+		{Action: "outline", Cmd: place.notes("show") + " --outline --json", Description: "Read the headings of the notes, with the size of each section"},
+		{Action: "set", Cmd: place.notes("set") + " - --expect " + expectationOfCoordinatorNotes(notes), Description: "Replace the notes, unless they were written since; " + writer},
+		{Action: "show", Cmd: place.notes("show") + " --json", Description: "Read the notes in force"},
+		{Action: "history", Cmd: place.notes("history") + " --json", Description: "Read the versions that are kept"},
 	}
 }
 
