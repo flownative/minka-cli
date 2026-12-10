@@ -390,7 +390,8 @@ func (s *Server) decisionByShortIdentifier(w http.ResponseWriter, r *http.Reques
 }
 
 // decisionGoingBy finds the decision a person is shown under a short
-// identifier in any case, its tool's prefix or a former one.
+// identifier in any case, its tool's prefix or a former one, its number
+// also with leading zeros.
 func (s *Server) decisionGoingBy(identifier string, person *Person) (*DecisionsTool, *Decision) {
 	prefix, number, found := strings.Cut(strings.ToUpper(strings.TrimSpace(identifier)), "-")
 	if !found || prefix == "" || number == "" {
@@ -401,7 +402,8 @@ func (s *Server) decisionGoingBy(identifier string, person *Person) (*DecisionsT
 			continue
 		}
 		for _, decision := range tool.Decisions {
-			if decision.ShortID == "" || !strings.HasSuffix(decision.ShortID, "-"+number) {
+			_, own, _ := strings.Cut(decision.ShortID, "-")
+			if decision.ShortID == "" || !sameNumber(own, number) {
 				continue
 			}
 			if visibleTool, visible := s.visibleDecision(decision.ID, person); visible != nil {
@@ -410,6 +412,12 @@ func (s *Server) decisionGoingBy(identifier string, person *Person) (*DecisionsT
 		}
 	}
 	return nil, nil
+}
+
+// sameNumber says whether two spellings of a number are the same number,
+// leading zeros aside, as Minka reads them.
+func sameNumber(a, b string) bool {
+	return strings.TrimLeft(strings.ToUpper(a), "0") == strings.TrimLeft(strings.ToUpper(b), "0")
 }
 
 // setByAnAgent says whether an agent set the status of a decision by hand,
