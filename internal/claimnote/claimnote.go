@@ -234,11 +234,12 @@ func Wrote(ctx context.Context, path, account, board, session, reader string) (b
 // session: the turn the session wrote in is over, and the next one speaks
 // for itself again, whatever it says. What was mirrored last is forgotten
 // with the mark, since a turn that was passed over stands between that text
-// and the next, which is then no repeat of it.
+// and the next, which is then no repeat of it. The mirror calls it for every
+// board of a coordinator the session wrote into through one of them.
 func TurnEnded(ctx context.Context, path, account, board, session string) error {
 	return change(ctx, path, false, func(file *File) bool {
 		note := file.Accounts[account][board]
-		if note == nil || note.Session != session || !note.Wrote {
+		if note == nil || note.Session != session || !note.Wrote && note.Mirrored == "" {
 			return false
 		}
 		note.Wrote, note.Mirrored = false, ""

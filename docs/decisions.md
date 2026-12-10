@@ -3199,7 +3199,7 @@ of C-108 stays. **Implemented as:** `mod.MirrorCommand`, `mod.Files`.
 <a id="c-217"></a>
 ## C-217 — A turn that wrote into the console itself is not mirrored
 
-*Applies to: `boards console write`, `boards console mirror`*
+*Applies to: `boards console write`, `boards console mirror`* · *Changed by [C-236](#c-236): per coordinator*
 
 A write that succeeded inside the session and with the token of a board's note
 marks the note; the mirror at the end of the turn takes the mark away and
@@ -3428,3 +3428,23 @@ decision up for the few lines that hold, and an envelope, addresses and
 comments cost it tokens without telling it more. **Implemented as:**
 `app.showDecisions`, `renderDecisionBrief`, `session.decisionsFound`,
 `app.textUnlessAsked`.
+
+<a id="c-236"></a>
+## C-236 — A closing message is mirrored once per coordinator
+
+*Applies to: `boards console mirror`, `boards console write`, `coordinators console write`*
+
+The mirror groups a session's notes by account and claim name, a note without
+a name alone, and writes each group once through the board route of its first
+board, passing over a board Minka refuses for certain, with a 4xx and a body,
+and stopping at a write whose outcome is unknown, any 5xx among them, since
+Minka may answer 500 after it took the text; the digest goes to every note of
+the group. A 404 right after Minka took the text, the entry gone before it was
+read back, would be taken as a stale note and a certain refusal; that is rare.
+The identifier of a retry is kept per board, so a text whose first try went
+out unknown through one board and is later sent through another may stand
+twice. A write through any board of the group, or at the
+coordinator under its name, keeps the turn's text out of its console. **Why:**
+the console is the coordinator's (minka E-623), and a write per board put the
+same status into it once per board. **Implemented as:** `cli.byCoordinator`,
+`cli.app.mirrorInto`, `cli.app.noteTheWriteOf`, `claimnote.TurnEnded`.
