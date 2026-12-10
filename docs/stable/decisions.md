@@ -2,28 +2,25 @@
 
 A Decisions tool holds **decisions**: the sentence that holds, its reason, a
 body, a status of the tool and who set it, who decided, when and in which
-event, the votes, what it applies to, the days Minka acts on, the earlier
-decision it supersedes or revokes, its history and consequences, labels,
-comments and a short identifier such as ENT-14.
+event, the votes, the day of its review, the earlier decision it supersedes
+or revokes, labels, comments and a short identifier such as ENT-14.
 `decisions tools`, `tool`, `statuses`, `list`, `show` and `versions …` read;
 `decisions create`, `edit`, `status`, `supersede`, `revoke`, `delete`,
-`label`, `unlabel`, `history add`, `consequences add` and `entries …` write;
+`label` and `unlabel` write;
 `decisions comments …` reads and writes the comments under one;
 `decisions search` searches one tool.
 
 Everything here was read in Minka's code — `DecisionsApiController`, its resources, the decision handlers
 (`AddDecisionsHandler` and `DecisionLines` for several at once),
 `DbalDecisionRepository`, `DecisionStatusSetBy`, `LabelsApiController` and
-`SearchTool` — and in `ApiDecisionsTest`, `ApiDecisionEntriesTest` and
-`ApiDecisionCommentsTest`; none of it has been seen live. Several decisions at
+`SearchTool` — and in `ApiDecisionsTest` and `ApiDecisionCommentsTest`; none of it has been seen live. Several decisions at
 once and `agendaNumber` are on Minka's `main` (119d5ca71) and in no release
 yet.
 
 ## What is not there
 
 Archiving a decision and taking it back out, taking one out of the trash,
-writing the statuses of a tool, changing an entry of the history or the
-consequences, labels on one new decision (`POST …/decisions` reads no
+writing the statuses of a tool, labels on one new decision (`POST …/decisions` reads no
 `labelIds`), and several decisions with fields of their own in one request
 have no address in the API, nor have the prefix and the next number of a
 tool, which the team sets on the web.
@@ -31,13 +28,13 @@ tool, which the team sets on the web.
 ## Naming a decision
 
 Every argument and flag that names a decision — `show`, `edit`, `status`,
-`supersede`, `revoke`, `delete`, `label`, `unlabel`, `versions …`, `history
-add`, `consequences add`, `entries …`, `comments …`, `--supersedes`,
+`supersede`, `revoke`, `delete`, `label`, `unlabel`, `versions …`,
+`comments …`, `--supersedes`,
 `--revokes` and `supersedes`/`revokes` of `--from` — takes its ID or its short
 identifier, `shortId`. A short identifier is looked up in capitals with `GET
 decisions/by-short-id/{identifier}`, which also knows a former prefix of the
-tool, and the command goes on with the ID; `show`, `supersede`/`revoke` and
-`entries move --bottom` take the decision that answer gives. A draft for a
+tool, and the command goes on with the ID; `show` and `supersede`/`revoke`
+take the decision that answer gives. A draft for a
 client, an unknown name and a name of the wrong shape are the same 404, which
 the CLI words as no decision you can see going by that name. A short
 identifier is a prefix of one to ten letters and digits, the first a letter,
@@ -52,11 +49,9 @@ written.
 `shortId` is null for a decision its tool has not numbered yet, and so is
 `shortUrl`, its `/go/decision/…` address. Both stand on the list, on a
 decision, on `supersedes`, `revokes`, `supersededBy` and `revokedBy` (`shortId`
-only) and on an entry naming a card or a decision. A `#ENT-14` and a
-`shortUrl` given to `history add` are read by Minka, like `#MNK-1A`, and so
-they are in a text; the CLI passes them on as they stand. A decision is no
-consequence: `consequences add` refuses both with `entryTargetUnknown`.
-`show`, `edit`, `status` and `entries move --bottom` read a decision named
+only). A `#ENT-14` and a `shortUrl` in a text are read by Minka, like
+`#MNK-1A`; the CLI passes them on as they stand.
+`show`, `edit` and `status` read a decision named
 by its short identifier once and take what they need from that read.
 
 The text views lead with the short identifier: a line of the list with it in
@@ -92,15 +87,14 @@ without an ID, which holds. A client is offered no draft.
 day decided on last first and one without a day by the day it was written,
 not paged. The text names each decision by its short identifier and ID,
 sentence, status, day and labels, with its reason below, so that what holds is looked up at a glance;
-a status an agent set by hand says "set by an agent", one Minka moved "set by
-Minka".
+a status an agent set by hand says "set by an agent".
 Every status is listed unless `--status` names one; `--holds` is `--status
 holds`. A status is named by its ID or by its role, in any case; it goes
 out in lowercase, the form Minka keeps both in and compares them in
 ([C-165](../decisions.md#c-165)). `--label` takes an ID or the name of a label
 of the area, looked up before the list is read
-([C-171](../decisions.md#c-171)); `--applies-to-card` and `--applies-to-event`
-narrow to one subject, `--set-by-agent` (`?setBy=agent`) to the decisions
+([C-171](../decisions.md#c-171)); `--set-by-agent` (`?setBy=agent`) narrows
+to the decisions
 whose status an agent set. That includes an earlier decision an agent
 superseded or revoked: Minka records the move as the writer's of the later
 decision, not as its own. Minka refuses any other value of `setBy` with
@@ -114,20 +108,17 @@ alone. The list gives it as `agenda item 2`, `show` as an `Agenda item:`
 line.
 
 `statusSetBy` stands on the list and on a decision: `person` (null once
-purged), `agent`, true where an agent set the status by hand, `minka`, true
-where Minka moved it and `person` is whom its line names, and `at`; null where
+purged), `agent`, true where an agent set the status by hand, and `at`; null where
 nobody is known. The writer sets it on adding, whoever changes the status
 afterwards, and the writer of a later decision whose coming into force moved
 the earlier one. A save that keeps the status keeps who set it. `show` gives it
-as `Status set: <when> by <who>`, an agent marked as such, Minka as "Minka, on
-behalf of" the person.
+as `Status set: <when> by <who>`, an agent marked as such.
 
 `decisions show` gives the decision with `body` and `bodySource`, its files,
 labels, comments (oldest first), `statusSetBy`, `decidedBy` (each `{person,
 name}`), `decidedIn`, `votes` (the note) with the counts `votesFor`,
 `votesAgainst` and `abstentions`, `supersedes` or `revokes` and `supersededBy` and
-`revokedBy`, `history` and `consequences` with `consequencesDone`,
-`appliesTo`, `validUntil` and `reviewOn`. The text converts the body to
+`revokedBy` and `reviewOn`. The text converts the body to
 Markdown. A decision of the archive is read and says so. A client meets only
 a decision shown to clients, never a draft, and no version.
 
@@ -150,10 +141,8 @@ given. The body is Markdown, converted here, or HTML with `--body-format
 html`. `--decided-by` is repeatable: an ID or `me` names a member, anything
 else is a name given freely ([C-167](../decisions.md#c-167)). `--event` is
 `decidedInEventId`; Minka takes its day where `--decided-on` is not given and
-the event does not repeat. What the decision applies to is named by
-`--applies-to-card`, a card by its ID or short identifier, or
-`--applies-to-event` ([C-166](../decisions.md#c-166)). `--visible-to-clients`
-goes with a new decision only.
+the event does not repeat. `--visible-to-clients` goes with a new decision
+only.
 
 `--label`, repeatable, takes an ID or the name of a label of the area.
 Every one is looked up among the area's labels before anything is
@@ -179,8 +168,7 @@ API nor the CLI does ([C-177](../decisions.md#c-177)). `--title` and
 `--titles-from` exclude each other; `--titles-from -` beside `--body -` is
 exit 1, since both would read stdin. One sentence, of a file too, is the single create and
 takes every flag. Two or more share `--decided-on`, `--decided-by`,
-`--event`, `--status`, `--applies-to-card`/`--applies-to-event`,
-`--audience`/`--notify`, `--visible-to-clients` and `--label`; any other flag
+`--event`, `--status`, `--audience`/`--notify`, `--visible-to-clients` and `--label`; any other flag
 beside them is exit 1 before any request ([C-176](../decisions.md#c-176)).
 Success hands over `data` as the list of the decisions in their order.
 
@@ -250,39 +238,26 @@ another status draws a `notice` saying so ([C-169](../decisions.md#c-169)).
 their own. `decisions label` and `unlabel` work as for a card, with the labels
 of the decision's tool and area (see [Labels](labels.md)).
 
-`decisions history add <decisionId> <address>` and `consequences add` append
-an entry: an address of this Minka, a `#` card name, or for the history a
-decision by its `#` name or its `shortUrl` and a web address with
-`--description`; a consequence is a to-do or a card. Naming one
-there already answers with that entry. `decisions entries move` puts an entry
-first, last, after or before another of its part; `--bottom` reads the
-decision for the last entry of the part. `decisions entries delete` takes one
-off.
-
 ## The order of the refusals
 
 On a new decision: 415 and 400, the tool (404), then the title, the reason,
 the body, the day, the status, who decided, the event and the votes, then the
-earlier decision named twice or malformed, the shape of `appliesTo`,
-`validUntil` and `reviewOn`, then the audience (its word, the shape of
+earlier decision named twice or malformed and `reviewOn`, then the audience (its word, the shape of
 `notifyIds`, a value that is no ID, then the people missing or without
-`chosen`), then the archived area, then a subject and an earlier decision
-that are unknown, then the people chosen. Several at once: 415 and 400, the
+`chosen`), then the archived area, then an earlier decision that is unknown,
+then the people chosen. Several at once: 415 and 400, the
 tool (404), `titles` (400 no list of strings, `decisionsMissing`,
 `decisionsTooMany`, then `decisionLinesRefused` with every refused sentence),
-the day, the status, who decided, the event, the shape of `appliesTo`, the
-audience, then `labelIds` (400, a client 404, `labelUnknown`), then the
-archived area, an unknown subject, `labelsShareAScope` and the people
-chosen. A change follows the same order
+the day, the status, who decided, the event, the audience, then `labelIds`
+(400, a client 404, `labelUnknown`), then the archived area,
+`labelsShareAScope` and the people chosen. A change follows the same order
 after the decision (404), except that it meets the people chosen right after
-the archived area, before an unknown earlier decision, which it meets
-before an unknown subject. A change of a decision of the archive is 422
+the archived area, before an unknown earlier decision. A change of a decision of the archive is 422
 `decisionArchived` once the area is known to take writes, before the
 people chosen; exit 9, with a hint that it is read and comes out of the
 archive on the web only. The
 people chosen are met in the order given, the writer and anybody met before
 passed over, and only where the decision is announced; the first who cannot
 be told decides: `personCannotSeeIt` for a client the decision is not shown
-to, `personNotAnAreaMember` for anybody else. An entry, a
-label and a move of an entry meet the archived area, then
-`decisionArchived`.
+to, `personNotAnAreaMember` for anybody else. A label meets the archived
+area, then `decisionArchived`.

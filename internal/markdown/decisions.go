@@ -24,12 +24,12 @@ const (
 
 	// DecisionsMarkerForm is how a decisions marker is written, for a
 	// refusal and the help.
-	DecisionsMarkerForm = `<!-- minka:decisions tool="<id>" label="<id>" status="<id>" decided-in="<id>" applies-to="<id>" -->`
+	DecisionsMarkerForm = `<!-- minka:decisions tool="<id>" label="<id>" status="<id>" decided-in="<id>" -->`
 )
 
 // DecisionsAttributes are the attributes of a decisions block in the order
 // the marker is written in: the tool, which is required, then every filter.
-var DecisionsAttributes = []string{"tool", "label", "status", "decided-in", "applies-to"}
+var DecisionsAttributes = []string{"tool", "label", "status", "decided-in"}
 
 // RefusalReadOutRows is the refusal of a text that holds the rows a reading
 // view printed: they can only have come in by copying.

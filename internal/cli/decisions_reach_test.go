@@ -99,9 +99,6 @@ func TestARefusedAudienceSaysWhatToChange(t *testing.T) {
 func TestADecisionIsNamedByItsShortIdentifierEverywhere(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
-	f.CardInDoing.ShortID = "MNK-9"
-	withTwoDecisionEntries(e)
-	entry := f.Decision.History[0].ID
 	id := f.Decision.ID
 
 	for _, c := range []struct {
@@ -112,10 +109,6 @@ func TestADecisionIsNamedByItsShortIdentifierEverywhere(t *testing.T) {
 		{[]string{"decisions", "edit", "dec-2", "--votes", "5 : 1"}, "/api/v1/decisions/" + id},
 		{[]string{"decisions", "versions", "list", "DEC-2"}, "/api/v1/decisions/" + id + "/versions"},
 		{[]string{"decisions", "versions", "show", "DEC-2", f.Decision.Versions[0].ID}, "/api/v1/decisions/" + id + "/versions/" + f.Decision.Versions[0].ID},
-		{[]string{"decisions", "history", "add", "DEC-2", "#DEC-1"}, "/api/v1/decisions/" + id + "/history"},
-		{[]string{"decisions", "consequences", "add", "DEC-2", "#" + f.CardInDoing.ShortID}, "/api/v1/decisions/" + id + "/consequences"},
-		{[]string{"decisions", "entries", "move", "DEC-2", entry, "--bottom"}, "/api/v1/decisions/" + id + "/entries/" + entry + "/moves"},
-		{[]string{"decisions", "entries", "delete", "DEC-2", entry}, "/api/v1/decisions/" + id + "/entries/" + entry},
 		{[]string{"decisions", "comments", "list", "DEC-2"}, "/api/v1/decisions/" + id + "/comments"},
 		{[]string{"decisions", "comments", "create", "DEC-2", "Agreed."}, "/api/v1/decisions/" + id + "/comments"},
 		{[]string{"decisions", "status", "DEC-2", "holds"}, "/api/v1/decisions/" + id},
@@ -138,10 +131,6 @@ func TestADecisionIsNamedByItsShortIdentifierEverywhere(t *testing.T) {
 	runOK(t, e, "decisions", "edit", "DEC-3", "--supersedes", "DEC-2")
 	if body := lastWrite(t, e); body["supersedes"] != f.Decision.ID {
 		t.Errorf("--supersedes of a change went out as %v", body["supersedes"])
-	}
-	history := f.Decision.History
-	if len(history) == 0 || history[len(history)-1].Kind != "decision" {
-		t.Errorf("#DEC-1 was not passed through to Minka: %+v", history)
 	}
 
 	env, r := e.runJSON("", "decisions", "show", "DEC-99")
@@ -193,9 +182,7 @@ func TestADecisionNamedByItsShortIdentifierIsReadOnce(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
-	withTwoDecisionEntries(e)
 	for _, args := range [][]string{
-		{"decisions", "entries", "move", "DEC-2", f.Decision.History[0].ID, "--bottom"},
 		{"decisions", "edit", "DEC-3", "--status", "holds", "--audience", "chosen", "--notify", f.Anke.Name, "--body", "Green, with **poles**."},
 		{"decisions", "status", "DEC-3", "proposed", "--audience", "chosen", "--notify", f.Anke.Name},
 	} {
@@ -361,16 +348,6 @@ func TestTheTextNamesADecisionByItsShortIdentifierAndWhoSetItsStatus(t *testing.
 		if !strings.Contains(text.stdout, want) {
 			t.Errorf("the decision lacks %q:\n%s", want, text.stdout)
 		}
-	}
-
-	f.Decision.StatusSetBy.Minka = true
-	text = e.run("", "decisions", "list", f.Decisions.ID, "--styled")
-	if !strings.Contains(text.stdout, "We meet on Mondays (In force, decided 2026-11-02, set by Minka)") {
-		t.Errorf("the list does not say Minka set the status:\n%s", text.stdout)
-	}
-	text = e.run("", "decisions", "show", "DEC-2", "--styled")
-	if !strings.Contains(text.stdout, "by Minka, on behalf of "+f.Bruno.Name) {
-		t.Errorf("Minka's move is not said:\n%s", text.stdout)
 	}
 
 	f.ArchivedDecision.Archived = false

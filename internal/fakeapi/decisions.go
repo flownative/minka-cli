@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"net/http"
-	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -28,8 +27,8 @@ const (
 // decisionRoles are the roles a status of a Decisions tool goes by, in the
 // order a new tool lists them, with the English name each is shown by.
 var decisionRoles = []struct{ role, name string }{
-	{"draft", "Draft"}, {"proposed", "Proposed"}, {"deferred", "Deferred"}, {"holds", "In force"}, {"done", "Done"},
-	{"superseded", "Superseded"}, {"revoked", "Revoked"}, {"rejected", "Rejected"},
+	{"draft", "Draft"}, {"proposed", "Proposed"}, {"holds", "In force"}, {"superseded", "Superseded"},
+	{"revoked", "Revoked"}, {"rejected", "Rejected"},
 }
 
 // dayForm is a day as a decision takes one, checked against the calendar
@@ -92,16 +91,6 @@ type DecisionVersion struct {
 	WrittenAt    time.Time
 }
 
-// DecisionEntry is one entry of the history or the consequences of a
-// decision: a record of the instance, or a link with its description.
-type DecisionEntry struct {
-	ID       string
-	Kind     string // card, todo, post or link
-	TargetID string // empty for a link
-	URL      string // a link's address
-	Title    string // a link's description
-}
-
 // Decision is one decision of a tool. StatusID is empty for a decision from
 // before its tool had statuses, which holds.
 type Decision struct {
@@ -121,16 +110,11 @@ type Decision struct {
 	VotesAgainst *int
 	Abstentions  *int
 
-	ValidUntil string
-	ReviewOn   string
+	ReviewOn string
 
 	// EarlierID is the decision this one supersedes or revokes, by Relation.
 	EarlierID string
 	Relation  string // "supersedes" or "revokes"
-
-	// AppliesToKind is "event" or "card", empty for nothing.
-	AppliesToKind string
-	AppliesToID   string
 
 	ShownToClients bool
 	Archived       bool
@@ -156,17 +140,13 @@ type Decision struct {
 	CreatorID string
 	Comments  []*Comment
 
-	History      []*DecisionEntry
-	Consequences []*DecisionEntry
-	Versions     []*DecisionVersion
+	Versions []*DecisionVersion
 }
 
-// DecisionStatusSetBy is who set the status of a decision and when. With
-// Minka true, Minka moved it, and PersonID is the one its line names; an
+// DecisionStatusSetBy is who set the status of a decision and when; an
 // empty PersonID is a person purged since.
 type DecisionStatusSetBy struct {
 	PersonID string
-	Minka    bool
 	At       time.Time
 }
 
@@ -217,10 +197,6 @@ func (s *Server) registerDecisionsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/decisions/{decisionId}", s.authenticated(s.removeDecision))
 	mux.HandleFunc("GET /api/v1/decisions/{decisionId}/versions", s.authenticated(s.decisionVersions))
 	mux.HandleFunc("GET /api/v1/decisions/{decisionId}/versions/{versionId}", s.authenticated(s.decisionVersion))
-	mux.HandleFunc("POST /api/v1/decisions/{decisionId}/history", s.authenticated(s.addDecisionHistoryEntry))
-	mux.HandleFunc("POST /api/v1/decisions/{decisionId}/consequences", s.authenticated(s.addDecisionConsequence))
-	mux.HandleFunc("POST /api/v1/decisions/{decisionId}/entries/{entryId}/moves", s.authenticated(s.moveDecisionEntry))
-	mux.HandleFunc("DELETE /api/v1/decisions/{decisionId}/entries/{entryId}", s.authenticated(s.removeDecisionEntry))
 
 	s.registerCommentRoutes(mux, "decisions/{decisionId}")
 }
@@ -266,9 +242,8 @@ func (s *Server) decisionStatuses(w http.ResponseWriter, r *http.Request, person
 
 // decisionsList lists the decisions of a tool out of its archive, the day
 // decided on last first and one without a day by the day it was written, in
-// every status unless one is named; "label" and "appliesTo" narrow it by an
-// identifier each, "setBy" "agent" to the decisions whose status an agent set
-// by hand.
+// every status unless one is named; "label" narrows it by an identifier,
+// "setBy" "agent" to the decisions whose status an agent set by hand.
 func (s *Server) decisionsList(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool := s.visibleDecisionsTool(r.PathValue("toolId"), person)
 	if tool == nil {
@@ -279,11 +254,6 @@ func (s *Server) decisionsList(w http.ResponseWriter, r *http.Request, person *P
 	label := query.Get("label")
 	if label != "" && !uuidPattern.MatchString(label) {
 		unprocessable(w, "decisionLabelUnknown", "The label is named by its identifier.")
-		return
-	}
-	appliesTo := query.Get("appliesTo")
-	if appliesTo != "" && !uuidPattern.MatchString(appliesTo) {
-		unprocessable(w, "decisionAppliesToUnknown", "The event or card is named by its identifier.")
 		return
 	}
 	statusID := ""
@@ -310,9 +280,6 @@ func (s *Server) decisionsList(w http.ResponseWriter, r *http.Request, person *P
 			continue
 		}
 		if label != "" && !slices.Contains(s.ItemLabels[decision.ID], strings.ToLower(label)) {
-			continue
-		}
-		if appliesTo != "" && decision.AppliesToID != strings.ToLower(appliesTo) {
 			continue
 		}
 		if setBy != "" && !s.setByAnAgent(decision) {
@@ -420,11 +387,10 @@ func sameNumber(a, b string) bool {
 	return strings.TrimLeft(strings.ToUpper(a), "0") == strings.TrimLeft(strings.ToUpper(b), "0")
 }
 
-// setByAnAgent says whether an agent set the status of a decision by hand,
-// not Minka on its behalf.
+// setByAnAgent says whether an agent set the status of a decision by hand.
 func (s *Server) setByAnAgent(decision *Decision) bool {
 	setBy := decision.StatusSetBy
-	if setBy == nil || setBy.Minka || s.People[setBy.PersonID] == nil {
+	if setBy == nil || s.People[setBy.PersonID] == nil {
 		return false
 	}
 	return kindOf(s.People[setBy.PersonID]) == "agent"
@@ -438,8 +404,7 @@ type decisionFields struct {
 	eventID                        *string
 	votes                          *string
 	earlier                        *struct{ id, relation string }
-	appliesTo                      *struct{ kind, id string }
-	validUntil, reviewOn           *string
+	reviewOn                       *string
 
 	// audience is whom a status of role proposed or holds reaches, named or
 	// not; notifyIDs the people of "chosen".
@@ -449,7 +414,7 @@ type decisionFields struct {
 
 // addDecision writes a decision down, refusing in the order the controller
 // refuses: the tool, then each field, then the area, and last what the
-// write meets of the subject and the earlier decision.
+// write meets of the earlier decision.
 func (s *Server) addDecision(w http.ResponseWriter, r *http.Request, person *Person) {
 	fields, ok := readBody(w, r)
 	if !ok {
@@ -473,7 +438,7 @@ func (s *Server) addDecision(w http.ResponseWriter, r *http.Request, person *Per
 	}
 	decision := &Decision{ID: newID(), CreatedAt: s.now, UpdatedAt: s.now, CreatorID: person.ID,
 		ShownToClients: visible != nil && *visible || s.isAClient(person.ID), StatusID: tool.StatusOfRole("holds").ID}
-	if !s.subjectAndEarlierKnown(w, tool, decision, read, person, false) {
+	if !s.earlierKnown(w, tool, decision, read, person) {
 		return
 	}
 	if read.statusID != nil {
@@ -513,13 +478,13 @@ func (s *Server) numberAndKeep(tool *DecisionsTool, decision *Decision, person *
 // decisionsSharedFields are the fields the decisions written down at once
 // share, each read as for one decision; the batch reads no other.
 var decisionsSharedFields = []string{
-	"decidedOn", "decidedBy", "decidedInEventId", "status", "appliesTo", "audience", "notifyIds", "visibleToClients", "labelIds",
+	"decidedOn", "decidedBy", "decidedInEventId", "status", "audience", "notifyIds", "visibleToClients", "labelIds",
 }
 
 // addDecisions writes several decisions down at once, all or none, refusing
 // in the order the controller refuses: the tool, the sentences, the shared
-// fields, the labels, then what the first decision meets: its subject, the
-// scopes of its labels and the people chosen. They share one moment and
+// fields, the labels, then what the first decision meets: the scopes of its
+// labels and the people chosen. They share one moment and
 // are numbered and listed in their order.
 func (s *Server) addDecisions(w http.ResponseWriter, r *http.Request, person *Person) {
 	fields, ok := readBody(w, r)
@@ -563,9 +528,6 @@ func (s *Server) addDecisions(w http.ResponseWriter, r *http.Request, person *Pe
 		statusID = *read.statusID
 	}
 	shownToClients := visible != nil && *visible || s.isAClient(person.ID)
-	if !s.subjectKnown(w, tool, read, person) {
-		return
-	}
 	if labelsShareAScope(labels) {
 		unprocessable(w, "labelsShareAScope", "Decisions take only one label of each scope.")
 		return
@@ -702,7 +664,7 @@ func (s *Server) updateDecision(w http.ResponseWriter, r *http.Request, person *
 	// Only a status newly set announces itself; a save that keeps it ignores
 	// the audience, which was checked all the same. The handler enrols the
 	// people chosen right after the text, before it relates the earlier
-	// decision and the subject.
+	// decision.
 	statusChanged := read.statusID != nil && *read.statusID != decision.StatusID
 	var announcement *DecisionAnnouncement
 	if statusChanged {
@@ -710,7 +672,7 @@ func (s *Server) updateDecision(w http.ResponseWriter, r *http.Request, person *
 			return
 		}
 	}
-	if !s.subjectAndEarlierKnown(w, tool, decision, read, person, true) {
+	if !s.earlierKnown(w, tool, decision, read, person) {
 		return
 	}
 	before := decision.snapshot("", time.Time{})
@@ -893,41 +855,12 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 		earlier.id = strings.ToLower(earlier.id)
 		read.earlier = earlier
 	}
-	if current == nil || given("appliesTo") {
-		subject := &struct{ kind, id string }{}
-		switch value := fields["appliesTo"].(type) {
-		case nil:
-		case string:
-			if value != "" {
-				malformed(w, `The field "appliesTo" has to be {"kind": "event" or "card", "id"} or null.`)
-				return read, false
-			}
-		case map[string]any:
-			kind, _ := value["kind"].(string)
-			id, _ := value["id"].(string)
-			if kind != "event" && kind != "card" || !uuidPattern.MatchString(id) {
-				malformed(w, `The field "appliesTo" has to be {"kind": "event" or "card", "id"} or null.`)
-				return read, false
-			}
-			subject.kind, subject.id = kind, strings.ToLower(id)
-		default:
-			malformed(w, `The field "appliesTo" has to be {"kind": "event" or "card", "id"} or null.`)
-			return read, false
-		}
-		read.appliesTo = subject
-	}
-	for _, day := range []struct {
-		name, code string
-		into       **string
-	}{{"validUntil", "decisionValidUntilNotADay", &read.validUntil}, {"reviewOn", "decisionReviewOnNotADay", &read.reviewOn}} {
-		if current != nil && !given(day.name) {
-			continue
-		}
-		value, ok := s.dayField(w, fields, day.name, day.code)
+	if current == nil || given("reviewOn") {
+		value, ok := s.dayField(w, fields, "reviewOn", "decisionReviewOnNotADay")
 		if !ok {
 			return read, false
 		}
-		*day.into = &value
+		read.reviewOn = &value
 	}
 	audience, ok := stringField(w, fields, "audience")
 	if !ok {
@@ -1082,36 +1015,8 @@ func appendDistinct(deciders []Decider, decider Decider) []Decider {
 	return append(deciders, decider)
 }
 
-// subjectAndEarlierKnown checks what the write meets: the subject, an event
-// of the area or a card the writer sees, and the earlier decision, an
-// active one of the same tool that does not come after this one. A new
-// decision meets the subject first, a change the earlier decision, as their
-// handlers ask.
-func (s *Server) subjectAndEarlierKnown(w http.ResponseWriter, tool *DecisionsTool, decision *Decision, read decisionFields, person *Person, earlierFirst bool) bool {
-	if earlierFirst {
-		return s.earlierKnown(w, tool, decision, read, person) && s.subjectKnown(w, tool, read, person)
-	}
-	return s.subjectKnown(w, tool, read, person) && s.earlierKnown(w, tool, decision, read, person)
-}
-
-func (s *Server) subjectKnown(w http.ResponseWriter, tool *DecisionsTool, read decisionFields, person *Person) bool {
-	if read.appliesTo != nil && read.appliesTo.id != "" {
-		known := false
-		if read.appliesTo.kind == "event" {
-			eventTool, event := s.visibleEvent(read.appliesTo.id, person)
-			known = event != nil && eventTool.AreaID == tool.AreaID
-		} else {
-			_, _, card := s.visibleCard(read.appliesTo.id, person)
-			known = card != nil
-		}
-		if !known {
-			unprocessable(w, "decisionAppliesToUnknown", "A decision applies to an event of its area or a card the writer sees.")
-			return false
-		}
-	}
-	return true
-}
-
+// earlierKnown checks the earlier decision a write names: an active one of
+// the same tool that does not come after this one.
 func (s *Server) earlierKnown(w http.ResponseWriter, tool *DecisionsTool, decision *Decision, read decisionFields, person *Person) bool {
 	if read.earlier != nil && read.earlier.id != "" {
 		earlier := s.decisionOfTool(tool, read.earlier.id)
@@ -1150,16 +1055,12 @@ func (read decisionFields) applyTo(decision *Decision) {
 	set(&decision.StatusID, read.statusID)
 	set(&decision.EventID, read.eventID)
 	set(&decision.Votes, read.votes)
-	set(&decision.ValidUntil, read.validUntil)
 	set(&decision.ReviewOn, read.reviewOn)
 	if read.decidedBy != nil {
 		decision.DecidedBy = *read.decidedBy
 	}
 	if read.earlier != nil {
 		decision.EarlierID, decision.Relation = read.earlier.id, read.earlier.relation
-	}
-	if read.appliesTo != nil {
-		decision.AppliesToKind, decision.AppliesToID = read.appliesTo.kind, read.appliesTo.id
 	}
 }
 
@@ -1260,272 +1161,6 @@ func (s *Server) decisionVersion(w http.ResponseWriter, r *http.Request, person 
 		return
 	}
 	notFound(w)
-}
-
-func (s *Server) addDecisionHistoryEntry(w http.ResponseWriter, r *http.Request, person *Person) {
-	s.addDecisionEntry(w, r, person, false)
-}
-
-func (s *Server) addDecisionConsequence(w http.ResponseWriter, r *http.Request, person *Person) {
-	s.addDecisionEntry(w, r, person, true)
-}
-
-// cardAddress, todoAddress, postAddress and decisionAddress are the pages of
-// the fake an entry may name, ending in the identifier of what they show.
-var (
-	decisionAddress = regexp.MustCompile(`^/areas/[0-9a-f-]{36}/decisions/[0-9a-f-]{36}/([0-9a-f-]{36})/?$`)
-	cardAddress     = regexp.MustCompile(`^/areas/[0-9a-f-]{36}/boards/[0-9a-f-]{36}/cards/([0-9a-f-]{36})$`)
-	todoAddress     = regexp.MustCompile(`^/areas/[0-9a-f-]{36}/todos/[0-9a-f-]{36}/todos/([0-9a-f-]{36})$`)
-	postAddress     = regexp.MustCompile(`^/areas/[0-9a-f-]{36}/posts/[0-9a-f-]{36}/([0-9a-f-]{36})$`)
-)
-
-// addDecisionEntry appends what an address names to the history or the
-// consequences. The fake reads the pages of a card, a to-do and a post, a
-// "#" card name and, for the history, a decision by its "#" name or its short
-// address and a web address with its description; naming the same again
-// answers with the entry there.
-func (s *Server) addDecisionEntry(w http.ResponseWriter, r *http.Request, person *Person, consequence bool) {
-	fields, ok := readBody(w, r)
-	if !ok {
-		return
-	}
-	_, decision, ok := s.decisionToChange(w, r, person)
-	if !ok {
-		return
-	}
-	address, ok := stringField(w, fields, "address")
-	if !ok {
-		return
-	}
-	description, ok := stringField(w, fields, "description")
-	if !ok {
-		return
-	}
-	entry, ok := s.entryNamed(w, phpTrim(deref(address)), phpTrim(deref(description)), consequence, person)
-	if !ok {
-		return
-	}
-	part := &decision.History
-	if consequence {
-		part = &decision.Consequences
-	}
-	for _, there := range *part {
-		if there.Kind == entry.Kind && there.TargetID == entry.TargetID && there.URL == entry.URL {
-			writeJSON(w, http.StatusCreated, s.decisionEntryResource(there, consequence, person))
-			return
-		}
-	}
-	*part = append(*part, entry)
-	writeJSON(w, http.StatusCreated, s.decisionEntryResource(entry, consequence, person))
-}
-
-func (s *Server) entryNamed(w http.ResponseWriter, address, description string, consequence bool, person *Person) (*DecisionEntry, bool) {
-	targetUnknown := func() (*DecisionEntry, bool) {
-		unprocessable(w, "entryTargetUnknown", "The address names nothing this person sees, or nothing this part of the decision takes: a consequence is a to-do or a card.")
-		return nil, false
-	}
-	if strings.HasPrefix(address, "#") {
-		for _, board := range s.Boards {
-			for _, column := range board.Columns {
-				for _, card := range column.Cards {
-					if card.ShortID != "" && strings.EqualFold(card.ShortID, address[1:]) && s.visibleArea(board.AreaID, person) != nil {
-						return &DecisionEntry{ID: newID(), Kind: "card", TargetID: card.ID}, true
-					}
-				}
-			}
-		}
-		if _, decision := s.decisionGoingBy(address[1:], person); decision != nil && !consequence {
-			return &DecisionEntry{ID: newID(), Kind: "decision", TargetID: decision.ID}, true
-		}
-		return targetUnknown()
-	}
-	parsed, err := url.Parse(address)
-	if err != nil || address == "" || parsed.Scheme == "" && !strings.HasPrefix(address, "/") {
-		unprocessable(w, "entryAddressMalformed", `An entry is an address of this instance, a "#" card name or a web address.`)
-		return nil, false
-	}
-	own, _ := url.Parse(s.URL)
-	if parsed.Scheme != "" && parsed.Host != own.Host {
-		if parsed.Scheme != "http" && parsed.Scheme != "https" {
-			unprocessable(w, "entryAddressMalformed", `An entry is an address of this instance, a "#" card name or a web address.`)
-			return nil, false
-		}
-		if consequence {
-			return targetUnknown()
-		}
-		switch {
-		case description == "":
-			unprocessable(w, "linkDescriptionMissing", "A link outside Minka needs a few words that describe it.")
-			return nil, false
-		case utf8.RuneCountInString(description) > maxLinkDescription || strings.IndexFunc(description, unicode.IsControl) >= 0:
-			unprocessable(w, "linkDescriptionTooLong", "The description of a link is at most 200 characters, without control characters.")
-			return nil, false
-		}
-		return &DecisionEntry{ID: newID(), Kind: "link", URL: address, Title: description}, true
-	}
-	if identifier, isShort := strings.CutPrefix(strings.TrimSuffix(parsed.Path, "/"), "/go/decision/"); isShort && !consequence {
-		if _, decision := s.decisionGoingBy(identifier, person); decision != nil {
-			return &DecisionEntry{ID: newID(), Kind: "decision", TargetID: decision.ID}, true
-		}
-	}
-	path := strings.ToLower(parsed.Path)
-	if match := cardAddress.FindStringSubmatch(path); match != nil {
-		if _, _, card := s.visibleCard(match[1], person); card != nil {
-			return &DecisionEntry{ID: newID(), Kind: "card", TargetID: card.ID}, true
-		}
-	}
-	if match := todoAddress.FindStringSubmatch(path); match != nil {
-		if _, _, todo := s.visibleTodo(match[1], person); todo != nil {
-			return &DecisionEntry{ID: newID(), Kind: "todo", TargetID: todo.ID}, true
-		}
-	}
-	if match := decisionAddress.FindStringSubmatch(path); match != nil && !consequence {
-		if _, decision := s.visibleDecision(match[1], person); decision != nil {
-			return &DecisionEntry{ID: newID(), Kind: "decision", TargetID: decision.ID}, true
-		}
-	}
-	if match := postAddress.FindStringSubmatch(path); match != nil && !consequence {
-		if _, post := s.visiblePost(match[1], person); post != nil {
-			return &DecisionEntry{ID: newID(), Kind: "post", TargetID: post.ID}, true
-		}
-	}
-	return targetUnknown()
-}
-
-// moveDecisionEntry puts an entry between two others of its part: behind
-// previousEntryId, else in front of nextEntryId, else on top.
-func (s *Server) moveDecisionEntry(w http.ResponseWriter, r *http.Request, person *Person) {
-	fields, ok := readBody(w, r)
-	if !ok {
-		return
-	}
-	tool, decision, ok := s.decisionToChange(w, r, person)
-	if !ok {
-		return
-	}
-	part, moved := decision.entryWithID(r.PathValue("entryId"))
-	if moved == nil {
-		notFound(w)
-		return
-	}
-	neighbours := map[string]*DecisionEntry{}
-	for _, name := range []string{"previousEntryId", "nextEntryId"} {
-		value, ok := stringField(w, fields, name)
-		if !ok {
-			return
-		}
-		if deref(value) == "" {
-			continue
-		}
-		_, neighbour := decision.entryWithID(strings.ToLower(*value))
-		if neighbour == nil || neighbour == moved {
-			unprocessable(w, "entryPlaceUnknown", "The neighbours named are no other entries of this decision.")
-			return
-		}
-		neighbours[name] = neighbour
-	}
-	rest := slices.DeleteFunc(slices.Clone(*part), func(entry *DecisionEntry) bool { return entry == moved })
-	at := 0
-	if previous := neighbours["previousEntryId"]; previous != nil {
-		at = slices.Index(rest, previous) + 1
-	} else if next := neighbours["nextEntryId"]; next != nil {
-		at = max(slices.Index(rest, next), 0)
-	}
-	*part = slices.Insert(rest, at, moved)
-	writeJSON(w, http.StatusOK, s.decisionResource(tool, decision, person))
-}
-
-func (s *Server) removeDecisionEntry(w http.ResponseWriter, r *http.Request, person *Person) {
-	_, decision, ok := s.decisionToChange(w, r, person)
-	if !ok {
-		return
-	}
-	part, removed := decision.entryWithID(r.PathValue("entryId"))
-	if removed == nil {
-		notFound(w)
-		return
-	}
-	*part = slices.DeleteFunc(*part, func(entry *DecisionEntry) bool { return entry == removed })
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// decisionToChange finds a decision whose entries change: neither it nor
-// its area in the archive.
-func (s *Server) decisionToChange(w http.ResponseWriter, r *http.Request, person *Person) (*DecisionsTool, *Decision, bool) {
-	tool, decision := s.visibleDecision(r.PathValue("decisionId"), person)
-	if decision == nil {
-		notFound(w)
-		return nil, nil, false
-	}
-	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
-		return nil, nil, false
-	}
-	if decision.Archived {
-		unprocessable(w, "decisionArchived", "An archived decision takes no change.")
-		return nil, nil, false
-	}
-	return tool, decision, true
-}
-
-func (decision *Decision) entryWithID(id string) (*[]*DecisionEntry, *DecisionEntry) {
-	for _, part := range []*[]*DecisionEntry{&decision.History, &decision.Consequences} {
-		for _, entry := range *part {
-			if entry.ID == id {
-				return part, entry
-			}
-		}
-	}
-	return nil, nil
-}
-
-// decisionEntryResource is an entry as the API shows it, with what it names now.
-func (s *Server) decisionEntryResource(entry *DecisionEntry, consequence bool, person *Person) map[string]any {
-	resource := map[string]any{"id": entry.ID, "kind": entry.Kind, "title": entry.Title, "targetId": nullable(entry.TargetID),
-		"commentId": nil, "areaId": nil, "appUrl": entry.URL, "done": nil, "shortId": nil}
-	switch entry.Kind {
-	case "card":
-		if board, column, card := s.visibleCard(entry.TargetID, person); card != nil {
-			resource["title"], resource["areaId"], resource["appUrl"] = card.Title, board.AreaID, s.cardURL(board, card)
-			resource["shortId"] = nullable(card.ShortID)
-			if consequence {
-				resource["done"] = column.Type == "done"
-			}
-		}
-	case "decision":
-		if tool, decision := s.visibleDecision(entry.TargetID, person); decision != nil {
-			resource["title"], resource["areaId"], resource["appUrl"] = decision.Title, tool.AreaID, s.decisionURL(tool, decision)
-			resource["shortId"] = nullable(decision.ShortID)
-		}
-	case "todo":
-		if tool, _, todo := s.visibleTodo(entry.TargetID, person); todo != nil {
-			resource["title"], resource["areaId"], resource["appUrl"] = todo.Title, tool.AreaID, s.todoURL(tool, todo)
-			if consequence {
-				resource["done"] = todo.CompletedAt != nil
-			}
-		}
-	case "post":
-		if tool, post := s.visiblePost(entry.TargetID, person); post != nil {
-			resource["title"], resource["areaId"], resource["appUrl"] = post.Title, tool.AreaID, s.postURL(tool, post)
-		}
-	}
-	return resource
-}
-
-func (s *Server) decisionEntryResources(entries []*DecisionEntry, consequence bool, person *Person) ([]any, int) {
-	list := []any{}
-	done := 0
-	for _, entry := range entries {
-		resource := s.decisionEntryResource(entry, consequence, person)
-		if resource["areaId"] == nil && entry.Kind != "link" {
-			continue
-		}
-		if resource["done"] == true {
-			done++
-		}
-		list = append(list, resource)
-	}
-	return list, done
 }
 
 // statusesOfferedTo are the statuses of a tool a person may name: a client
@@ -1681,22 +1316,6 @@ func (s *Server) eventReferenceOf(tool *DecisionsTool, eventID string, person *P
 		"startsOn": s.firstDayOf(event, person), "appUrl": s.eventURL(calendar, event)}
 }
 
-func (s *Server) subjectReferenceOf(decision *Decision, person *Person) any {
-	switch decision.AppliesToKind {
-	case "event":
-		if calendar, event := s.visibleEvent(decision.AppliesToID, person); event != nil {
-			return map[string]any{"kind": "event", "id": event.ID, "areaId": calendar.AreaID, "toolId": calendar.ID,
-				"title": event.Title, "inTrash": false, "appUrl": s.eventURL(calendar, event)}
-		}
-	case "card":
-		if board, _, card := s.visibleCard(decision.AppliesToID, person); card != nil {
-			return map[string]any{"kind": "card", "id": card.ID, "areaId": board.AreaID, "toolId": board.ID,
-				"title": card.Title, "inTrash": false, "appUrl": s.cardURL(board, card)}
-		}
-	}
-	return nil
-}
-
 // linkResource is another decision of the same tool as a decision names it.
 func (s *Server) linkResource(tool *DecisionsTool, decision *Decision) map[string]any {
 	return map[string]any{"id": decision.ID, "title": decision.Title, "status": s.statusResourceOf(tool, decision.StatusID),
@@ -1714,7 +1333,7 @@ func (s *Server) statusSetByResource(decision *Decision) any {
 	if s.People[setBy.PersonID] != nil {
 		person = s.personReference(setBy.PersonID)
 	}
-	return map[string]any{"person": person, "agent": s.setByAnAgent(decision), "minka": setBy.Minka, "at": timestamp(setBy.At)}
+	return map[string]any{"person": person, "agent": s.setByAnAgent(decision), "at": timestamp(setBy.At)}
 }
 
 // shortDecisionURL is the go/decision address of a decision, null before its
@@ -1733,7 +1352,7 @@ func (s *Server) decisionListItemResource(tool *DecisionsTool, decision *Decisio
 		"labels": s.labelResources(s.LabelsOn(decision.ID)), "commentCount": len(decision.Comments),
 		"createdAt": timestamp(decision.CreatedAt), "creator": s.personReference(decision.CreatorID),
 		"appUrl": s.decisionURL(tool, decision), "decidedBy": s.deciderResources(decision.DecidedBy),
-		"validUntil": nullable(decision.ValidUntil), "reviewOn": nullable(decision.ReviewOn),
+		"reviewOn":    nullable(decision.ReviewOn),
 		"statusSetBy": s.statusSetByResource(decision), "shortId": nullable(decision.ShortID), "shortUrl": s.shortDecisionURL(decision),
 		"agendaNumber": agendaNumberOf(decision),
 	}
@@ -1761,8 +1380,6 @@ func (s *Server) decisionResource(tool *DecisionsTool, decision *Decision, perso
 			revokedBy = append(revokedBy, s.linkResource(tool, other))
 		}
 	}
-	history, _ := s.decisionEntryResources(decision.History, false, person)
-	consequences, done := s.decisionEntryResources(decision.Consequences, true, person)
 	return map[string]any{
 		"id": decision.ID, "areaId": tool.AreaID, "toolId": tool.ID,
 		"area": s.areaReference(tool.AreaID), "tool": map[string]any{"id": tool.ID, "title": tool.Title},
@@ -1776,9 +1393,7 @@ func (s *Server) decisionResource(tool *DecisionsTool, decision *Decision, perso
 		"decidedBy": s.deciderResources(decision.DecidedBy), "decidedIn": s.eventReferenceOf(tool, decision.EventID, person),
 		"votes": nullable(decision.Votes), "votesFor": countOrNil(decision.VotesFor), "votesAgainst": countOrNil(decision.VotesAgainst),
 		"abstentions": countOrNil(decision.Abstentions), "supersedes": supersedes, "revokes": revokes,
-		"supersededBy": supersededBy, "revokedBy": revokedBy, "history": history, "consequences": consequences,
-		"consequencesDone": done, "appliesTo": s.subjectReferenceOf(decision, person),
-		"validUntil": nullable(decision.ValidUntil), "reviewOn": nullable(decision.ReviewOn),
+		"supersededBy": supersededBy, "revokedBy": revokedBy, "reviewOn": nullable(decision.ReviewOn),
 		"statusSetBy": s.statusSetByResource(decision), "shortId": nullable(decision.ShortID), "shortUrl": s.shortDecisionURL(decision),
 		"agendaNumber": agendaNumberOf(decision),
 	}

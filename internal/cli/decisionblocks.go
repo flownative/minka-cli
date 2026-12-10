@@ -60,7 +60,7 @@ func renderDecisionBlocks(w io.Writer, blocks []api.DecisionBlock) {
 // decisionBlockAttributes names a block as its marker does, so that a reader
 // finds the marker it belongs to.
 func decisionBlockAttributes(block api.DecisionBlock) string {
-	values := map[string]*string{"tool": &block.ToolID, "label": block.LabelID, "status": block.StatusID, "decided-in": block.DecidedInID, "applies-to": block.AppliesToID}
+	values := map[string]*string{"tool": &block.ToolID, "label": block.LabelID, "status": block.StatusID, "decided-in": block.DecidedInID}
 	var attributes []string
 	for _, name := range markdown.DecisionsAttributes {
 		if value := values[name]; value != nil && *value != "" {

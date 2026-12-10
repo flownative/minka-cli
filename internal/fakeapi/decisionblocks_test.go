@@ -67,10 +67,10 @@ func TestBlocksAreCheckedInMinkasOrder(t *testing.T) {
 		{"an unknown status", blockOf(f.Decisions.ID, ` status="`+unknown+`"`), "422 decisionBlockInvalid"},
 		{"an unknown label", blockOf(f.Decisions.ID, ` label="`+unknown+`"`), "422 decisionBlockInvalid"},
 		{"an event of another area", blockOf(f.Decisions.ID, ` decided-in="`+f.OtherEvent.ID+`"`), "422 decisionBlockInvalid"},
-		{"a card of another area", blockOf(f.Decisions.ID, ` applies-to="`+f.OtherCard.ID+`"`), "422 decisionBlockInvalid"},
+		{"an attribute the block no longer knows", blockOf(f.Decisions.ID, ` applies-to="`+f.OtherCard.ID+`"`), "200"},
 		{"twenty-one blocks", strings.Repeat(blockOf(f.Decisions.ID, ""), 21), "422 decisionBlockInvalid"},
 		{"twenty blocks", strings.Repeat(blockOf(f.Decisions.ID, ""), 20), "200"},
-		{"an event and a card of the area", blockOf(f.Decisions.ID, ` status="`+statusID+`" decided-in="`+f.OnceEvent.ID+`" applies-to="`+f.CardInDoing.ID+`"`), "200"},
+		{"a status and an event of the area", blockOf(f.Decisions.ID, ` status="`+statusID+`" decided-in="`+f.OnceEvent.ID+`"`), "200"},
 	}
 	for _, c := range cases {
 		if got, answer := answerTo(t, s, f.Token, "PATCH", address, bodyField(c.body)); got != c.want {

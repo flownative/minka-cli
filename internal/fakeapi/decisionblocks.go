@@ -25,7 +25,7 @@ const (
 
 // decisionBlockAttributes are the attributes Minka keeps on the element, the
 // tool first.
-var decisionBlockAttributes = []string{"tool", "label", "status", "decided-in", "applies-to"}
+var decisionBlockAttributes = []string{"tool", "label", "status", "decided-in"}
 
 var (
 	decisionsElementForm   = regexp.MustCompile(`(?is)<minka-decisions\b([^>]*)>(.*?)</minka-decisions\s*>`)
@@ -60,11 +60,11 @@ type FrozenDecision struct {
 
 // decisionBlockQuery is what one element asks for; an empty filter is none.
 type decisionBlockQuery struct {
-	tool, label, status, decidedIn, appliesTo string
+	tool, label, status, decidedIn string
 }
 
 func (q decisionBlockQuery) key() string {
-	return strings.Join([]string{q.tool, q.label, q.status, q.decidedIn, q.appliesTo}, "/")
+	return strings.Join([]string{q.tool, q.label, q.status, q.decidedIn}, "/")
 }
 
 // decisionsElements are the elements of a text in their order, each with
@@ -107,7 +107,7 @@ func queryOf(attributes map[string]string) *decisionBlockQuery {
 		}
 		return ""
 	}
-	query := &decisionBlockQuery{tool: value("tool"), label: value("label"), status: value("status"), decidedIn: value("decided-in"), appliesTo: value("applies-to")}
+	query := &decisionBlockQuery{tool: value("tool"), label: value("label"), status: value("status"), decidedIn: value("decided-in")}
 	if query.tool == "" {
 		return nil
 	}
@@ -197,9 +197,6 @@ func (s *Server) decisionQueryRefusal(areaID string, query decisionBlockQuery, p
 	if query.decidedIn != "" && s.eventOfBlock(areaID, query.decidedIn, person) == nil {
 		return `The "decided-in" of a decisions block has to be an event of this area.`
 	}
-	if query.appliesTo != "" && s.subjectTitleOfBlock(areaID, query.appliesTo, person) == "" {
-		return `The "applies-to" of a decisions block has to be an event or a card of this area.`
-	}
 	return ""
 }
 
@@ -218,18 +215,6 @@ func (s *Server) eventOfBlock(areaID, eventID string, person *Person) *CalendarE
 		return nil
 	}
 	return event
-}
-
-// subjectTitleOfBlock is the title of the event or card a block's decisions
-// apply to, empty for one that is no such thing of the area.
-func (s *Server) subjectTitleOfBlock(areaID, itemID string, person *Person) string {
-	if event := s.eventOfBlock(areaID, itemID, person); event != nil {
-		return event.Title
-	}
-	if board, _, card := s.visibleCard(itemID, person); card != nil && board.AreaID == areaID {
-		return card.Title
-	}
-	return ""
 }
 
 // decisionBlockResources are the blocks of a text as its reader sees them,
@@ -261,8 +246,8 @@ func (s *Server) decisionBlockResources(areaID, text string, lock *DocumentLock,
 		list = append(list, map[string]any{
 			"position": position, "toolId": query.tool,
 			"labelId": nullable(query.label), "statusId": nullable(query.status),
-			"decidedInId": nullable(query.decidedIn), "appliesToId": nullable(query.appliesTo),
-			"tool": toolReference, "summary": summary,
+			"decidedInId": nullable(query.decidedIn),
+			"tool":        toolReference, "summary": summary,
 			"frozen": lock != nil, "decisions": decisions,
 			"markdown": decisionBlockMarkdown(summary, lock != nil, decisions),
 		})
@@ -358,7 +343,6 @@ func (s *Server) decisionsOfBlock(tool *DecisionsTool, query decisionBlockQuery,
 		case query.status != "" && s.statusIDOf(tool, decision) != query.status:
 		case query.label != "" && !slices.Contains(s.ItemLabels[decision.ID], query.label):
 		case query.decidedIn != "" && decision.EventID != query.decidedIn:
-		case query.appliesTo != "" && decision.AppliesToID != query.appliesTo:
 		default:
 			listed = append(listed, decision)
 		}
@@ -461,9 +445,6 @@ func (s *Server) decisionBlockSummary(areaID string, tool *DecisionsTool, query 
 			title = event.Title
 		}
 		parts = append(parts, "decided in "+orHidden(title))
-	}
-	if query.appliesTo != "" {
-		parts = append(parts, "applies to "+orHidden(s.subjectTitleOfBlock(areaID, query.appliesTo, person)))
 	}
 	if query.label != "" {
 		name := ""

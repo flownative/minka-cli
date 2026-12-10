@@ -21,11 +21,11 @@ func pointer[T any](value T) *T {
 // A block reads as its marker, its attributes in the order the way back
 // writes them, so reading, editing and writing back keeps the element.
 func TestADecisionsBlockComesBackAsTheSameElement(t *testing.T) {
-	stored := `<p>It holds:</p><minka-decisions applies-to="` + blockEvent + `" tool="` + blockTool + `" status="` + blockStatus + `"></minka-decisions><p>More</p>`
-	canonical := `<minka-decisions tool="` + blockTool + `" status="` + blockStatus + `" applies-to="` + blockEvent + `"></minka-decisions>`
+	stored := `<p>It holds:</p><minka-decisions decided-in="` + blockEvent + `" tool="` + blockTool + `" status="` + blockStatus + `"></minka-decisions><p>More</p>`
+	canonical := `<minka-decisions tool="` + blockTool + `" status="` + blockStatus + `" decided-in="` + blockEvent + `"></minka-decisions>`
 
 	read := ToMarkdown(stored)
-	want := "It holds:\n\n<!-- minka:decisions tool=\"" + blockTool + "\" status=\"" + blockStatus + "\" applies-to=\"" + blockEvent + "\" -->\n\nMore"
+	want := "It holds:\n\n<!-- minka:decisions tool=\"" + blockTool + "\" status=\"" + blockStatus + "\" decided-in=\"" + blockEvent + "\" -->\n\nMore"
 	if read != want {
 		t.Fatalf("Markdown\n%s\nwant\n%s", read, want)
 	}

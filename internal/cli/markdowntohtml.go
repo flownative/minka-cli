@@ -8,7 +8,7 @@ import (
 
 // decisionsMarkerHint says how a decisions block is written and where its
 // identifiers come from, for a marker refused here and a block Minka refuses.
-const decisionsMarkerHint = `A decisions block is a line of its own: ` + markdown.DecisionsMarkerForm + `, "tool" required and every filter optional. The identifiers come from: minka decisions tools <areaId> (tool), minka decisions statuses <toolId> (status), minka labels list --area <areaId> (label of the area; a label of the Decisions tool counts too), minka events tools <areaId> and minka events list <toolId> --from <day> --to <day> (decided-in, an event; applies-to, an event or a card), minka cards show <cardId> (applies-to, a card by its ID).`
+const decisionsMarkerHint = `A decisions block is a line of its own: ` + markdown.DecisionsMarkerForm + `, "tool" required and every filter optional. The identifiers come from: minka decisions tools <areaId> (tool), minka decisions statuses <toolId> (status), minka labels list --area <areaId> (label of the area; a label of the Decisions tool counts too), minka events tools <areaId> and minka events list <toolId> --from <day> --to <day> (decided-in, an event).`
 
 // readOutRowsHint answers a text that took in the rows of a reading view.
 const readOutRowsHint = "The rows of a decisions block are read out by docs show, posts show and docs export, never written: Minka lists them afresh. Keep the block's marker line and take the quote out. docs show --body and posts show --body print the body alone, as it is sent back."

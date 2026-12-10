@@ -37,12 +37,11 @@ func TestADecisionWithoutAStatusIsListedAsInForce(t *testing.T) {
 }
 
 // A new decision is refused in the order the controller asks: the tool, each
-// field in turn, the area, and last the subject before the earlier one.
+// field in turn, the area, and last the earlier one.
 func TestANewDecisionIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 	s, f := newSpeakingArea(t)
 	tool := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
 	nowhere := "/api/v1/decisions-tools/" + newID() + "/decisions"
-	unknownCard := `{"kind":"card","id":"` + newID() + `"}`
 
 	for _, c := range []struct{ name, path, body, want string }{
 		{"no JSON for a tool never made", nowhere, `{`, "400 malformedBody"},
@@ -50,9 +49,9 @@ func TestANewDecisionIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 		{"no sentence and no status", tool, `{"title":"","status":"decided"}`, "422 decisionTitleMissing"},
 		{"a status that is none beside a stranger", tool, `{"title":"T","status":"In force","decidedBy":[{"personId":"` + f.Stranger.ID + `"}]}`, "422 decisionStatusUnknown"},
 		{"a stranger beside votes too long", tool, `{"title":"T","decidedBy":[{"personId":"` + f.Stranger.ID + `"}],"votes":"` + strings.Repeat("x", 101) + `"}`, "422 personNotAnAreaMember"},
-		{"both relations beside a subject of no shape", tool, `{"title":"T","supersedes":"` + f.Decision.ID + `","revokes":"` + f.Decision.ID + `","appliesTo":{"kind":"todo"}}`, "422 decisionEarlierTwice"},
-		{"a subject of no shape beside a day that is none", tool, `{"title":"T","appliesTo":{"kind":"todo"},"validUntil":"soon"}`, "400 malformedBody"},
-		{"an unknown subject beside an unknown earlier one", tool, `{"title":"T","appliesTo":` + unknownCard + `,"supersedes":"` + newID() + `"}`, "422 decisionAppliesToUnknown"},
+		{"both relations beside a review day that is none", tool, `{"title":"T","supersedes":"` + f.Decision.ID + `","revokes":"` + f.Decision.ID + `","reviewOn":"soon"}`, "422 decisionEarlierTwice"},
+		{"a review day that is none", tool, `{"title":"T","reviewOn":"soon"}`, "422 decisionReviewOnNotADay"},
+		{"an unknown earlier one", tool, `{"title":"T","supersedes":"` + newID() + `"}`, "422 decisionEarlierUnknown"},
 		{"an earlier one of the archive", tool, `{"title":"T","supersedes":"` + f.ArchivedDecision.ID + `"}`, "422 decisionEarlierUnknown"},
 	} {
 		if got, _ := answerTo(t, s, f.Token, http.MethodPost, c.path, c.body); got != c.want {
@@ -61,8 +60,8 @@ func TestANewDecisionIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 	}
 
 	f.Area.Archived = true
-	if got, _ := answerTo(t, s, f.Token, http.MethodPost, tool, `{"title":"T","appliesTo":`+unknownCard+`}`); got != "422 areaArchived" {
-		t.Errorf("an unknown subject in an archived area: %s", got)
+	if got, _ := answerTo(t, s, f.Token, http.MethodPost, tool, `{"title":"T","supersedes":"`+newID()+`"}`); got != "422 areaArchived" {
+		t.Errorf("an unknown earlier one in an archived area: %s", got)
 	}
 }
 
@@ -128,16 +127,14 @@ func TestAnEarlierDecisionOfTheArchiveDoesNotFollow(t *testing.T) {
 	}
 }
 
-// A change meets an unknown earlier decision before an unknown subject, and
-// an empty relation beside the other is both named.
+// An empty relation beside the other is both named.
 func TestAChangeIsRefusedInTheOrderMinkaAsks(t *testing.T) {
 	s, f := newSpeakingArea(t)
 	address := "/api/v1/decisions/" + f.ProposedDecision.ID
-	unknownCard := `{"kind":"card","id":"` + newID() + `"}`
 
 	for _, c := range []struct{ name, body, want string }{
 		{"an empty relation beside the other", `{"supersedes":"","revokes":"` + f.Decision.ID + `"}`, "422 decisionEarlierTwice"},
-		{"an unknown subject beside an unknown earlier one", `{"appliesTo":` + unknownCard + `,"supersedes":"` + newID() + `"}`, "422 decisionEarlierUnknown"},
+		{"an unknown earlier one", `{"supersedes":"` + newID() + `"}`, "422 decisionEarlierUnknown"},
 	} {
 		if got, _ := answerTo(t, s, f.Token, http.MethodPatch, address, c.body); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
@@ -275,20 +272,16 @@ func TestADecisionKeepsWhoSetItsStatus(t *testing.T) {
 	if got := setByAnAgent(); !slices.Equal(got, []string{f.ProposedDecision.ID}) {
 		t.Fatalf("set by an agent: %v", got)
 	}
-	f.ProposedDecision.StatusSetBy.Minka = true
-	if got := setByAnAgent(); len(got) != 0 {
-		t.Fatalf("a status Minka moved counts as set by an agent: %v", got)
-	}
 
 	address := "/api/v1/decisions/" + f.Decision.ID
 	if got, _ := answerTo(t, s, f.AgentToken, http.MethodPatch, address, `{"title":"We meet on Mondays at six","status":"holds"}`); got != "200" || f.Decision.StatusSetBy.PersonID != f.Bruno.ID {
 		t.Fatalf("%s: a save that keeps the status changed who set it", got)
 	}
-	if got, answer := answerTo(t, s, f.AgentToken, http.MethodPatch, address, `{"status":"done"}`); got != "200" || answer["statusSetBy"].(map[string]any)["agent"] != true {
+	if got, answer := answerTo(t, s, f.AgentToken, http.MethodPatch, address, `{"status":"rejected"}`); got != "200" || answer["statusSetBy"].(map[string]any)["agent"] != true {
 		t.Fatalf("%s: %v", got, answer["statusSetBy"])
 	}
 	got, later := answerTo(t, s, f.Token, http.MethodPost, list, `{"title":"Tuesdays","supersedes":"`+f.ProposedDecision.ID+`"}`)
-	if got != "201" || f.ProposedDecision.StatusSetBy.PersonID != f.Bruno.ID || f.ProposedDecision.StatusSetBy.Minka {
+	if got != "201" || f.ProposedDecision.StatusSetBy.PersonID != f.Bruno.ID {
 		t.Fatalf("%s: the earlier one was moved by %+v", got, f.ProposedDecision.StatusSetBy)
 	}
 	if later["shortId"] != "DEC-5" {
@@ -321,36 +314,6 @@ func TestThePeopleChosenAreRefusedWhereTheHandlerMeetsThem(t *testing.T) {
 	} {
 		if got, _ := answerTo(t, s, f.Token, c.method, c.path, c.body); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
-		}
-	}
-}
-
-// A decision goes into the history by its "#" name or its short address,
-// never into the consequences, and an entry naming a card or a decision
-// carries its short identifier.
-func TestAnEntryNamesADecisionByItsShortIdentifier(t *testing.T) {
-	s, f := newSpeakingArea(t)
-	f.CardInDoing.ShortID = "MNK-9"
-	history := "/api/v1/decisions/" + f.ProposedDecision.ID + "/history"
-	consequences := "/api/v1/decisions/" + f.ProposedDecision.ID + "/consequences"
-
-	for _, c := range []struct{ name, path, address, want string }{
-		{"a # name", history, "#dec-2", "DEC-2"},
-		{"a short address", history, s.URL + "/go/decision/DEC-1", "DEC-1"},
-		{"a card", consequences, "#MNK-9", "MNK-9"},
-	} {
-		got, entry := answerTo(t, s, f.Token, http.MethodPost, c.path, `{"address":"`+c.address+`"}`)
-		if got != "201" || entry["shortId"] != c.want {
-			t.Errorf("%s: %s %v", c.name, got, entry)
-		}
-	}
-	decisionPage := "/areas/" + f.Area.ID + "/decisions/" + f.Decisions.ID + "/" + f.Decision.ID
-	if got, entry := answerTo(t, s, f.Token, http.MethodPost, history, `{"address":"`+s.URL+decisionPage+`"}`); got != "201" || entry["kind"] != "decision" || entry["shortId"] != "DEC-2" {
-		t.Errorf("the page of a decision: %s %v", got, entry)
-	}
-	for _, address := range []string{"#DEC-2", s.URL + "/go/decision/DEC-2", s.URL + decisionPage} {
-		if got, _ := answerTo(t, s, f.Token, http.MethodPost, consequences, `{"address":"`+address+`"}`); got != "422 entryTargetUnknown" {
-			t.Errorf("%s as a consequence: %s", address, got)
 		}
 	}
 }
@@ -472,7 +435,6 @@ func TestSeveralDecisionsAreRefusedAsAWhole(t *testing.T) {
 	high := s.AddLabel(f.Area.ID, "", "Priority::High", "red")
 	low := s.AddLabel(f.Area.ID, "", "Priority::Low", "blue")
 	boardLabel := s.AddLabel(f.Area.ID, f.Board.ID, "Board only", "red")
-	unknownCard := `{"kind":"card","id":"` + newID() + `"}`
 	before := len(f.Decisions.Decisions)
 
 	for _, c := range []struct{ name, path, body, want string }{
@@ -483,9 +445,8 @@ func TestSeveralDecisionsAreRefusedAsAWhole(t *testing.T) {
 		{"too many", batch, `{"titles":[` + strings.TrimSuffix(strings.Repeat(`"x",`, 101), ",") + `]}`, "422 decisionsTooMany"},
 		{"a refused sentence beside a status that is none", batch, `{"titles":["Good","  "],"status":"nope"}`, "422 decisionLinesRefused"},
 		{"a status that is none beside a label never made", batch, `{"titles":["Good"],"status":"nope","labelIds":["` + newID() + `"]}`, "422 decisionStatusUnknown"},
-		{"labels of no list beside an unknown subject", batch, `{"titles":["Good"],"labelIds":"x","appliesTo":` + unknownCard + `}`, "400 malformedBody"},
+		{"labels of no list", batch, `{"titles":["Good"],"labelIds":"x"}`, "400 malformedBody"},
 		{"a label of a board", batch, `{"titles":["Good"],"labelIds":["` + boardLabel.ID + `"]}`, "422 labelUnknown"},
-		{"an unknown subject beside two of a scope", batch, `{"titles":["Good"],"appliesTo":` + unknownCard + `,"labelIds":["` + high.ID + `","` + low.ID + `"]}`, "422 decisionAppliesToUnknown"},
 		{"two of a scope beside a stranger", batch, `{"titles":["Good"],"labelIds":["` + high.ID + `","` + low.ID + `"],"audience":"chosen","notifyIds":["` + f.Stranger.ID + `"]}`, "422 labelsShareAScope"},
 		{"a stranger to tell", batch, `{"titles":["Good"],"audience":"chosen","notifyIds":["` + f.Stranger.ID + `"]}`, "422 personNotAnAreaMember"},
 	} {

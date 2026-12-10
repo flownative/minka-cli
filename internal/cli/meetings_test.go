@@ -203,7 +203,7 @@ func TestDecisionsGoOnTheAgendaInOneRequest(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	f.ProposedDecision.ShortID = "DEC-2"
-	second := &fakeapi.Decision{ID: newTestID(), Title: "We move the party", StatusID: f.Decisions.StatusOfRole("deferred").ID,
+	second := &fakeapi.Decision{ID: newTestID(), Title: "We move the party", StatusID: f.Decisions.StatusOfRole("proposed").ID,
 		CreatedAt: f.ProposedDecision.CreatedAt, UpdatedAt: f.ProposedDecision.CreatedAt, CreatorID: f.Bruno.ID, ShortID: "DEC-9"}
 	f.Decisions.Decisions = append(f.Decisions.Decisions, second)
 	event := f.OnceEvent.ID

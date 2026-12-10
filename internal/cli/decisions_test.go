@@ -11,14 +11,6 @@ import (
 	"github.com/flownative/minka-cli/internal/fakeapi"
 )
 
-// withTwoDecisionEntries puts two links into the history of the decision in
-// force.
-func withTwoDecisionEntries(e *testEnv) {
-	for _, link := range []string{"https://example.org/one", "https://example.org/two"} {
-		runOK(e.t, e, "decisions", "history", "add", e.fixture.Decision.ID, link, "--description", "A link")
-	}
-}
-
 func asTheClient(e *testEnv) {
 	e.server.Tokens["minka_pat_client"] = e.fixture.Client.ID
 	e.vars["MINKA_TOKEN"] = "minka_pat_client"
@@ -47,7 +39,7 @@ func TestTheDecisionsOfAToolAreListedTheLastDecidedFirst(t *testing.T) {
 		t.Fatalf("tools %v", tools)
 	}
 	statuses := listOfObjects(t, runOK(t, e, "decisions", "statuses", f.Decisions.ID).Data)
-	if len(statuses) != 8 || statuses[2]["role"] != "deferred" || statuses[3]["role"] != "holds" || statuses[3]["name"] != "In force" {
+	if len(statuses) != 6 || statuses[1]["role"] != "proposed" || statuses[2]["role"] != "holds" || statuses[2]["name"] != "In force" {
 		t.Fatalf("statuses %v", statuses)
 	}
 
@@ -155,25 +147,6 @@ func TestALabelNamedForTheListIsLookedUpInTheArea(t *testing.T) {
 			t.Fatal("the list was read for a label that is none")
 		}
 	}
-}
-
-func TestADecisionAppliesToACardNamedByItsShortIdentifier(t *testing.T) {
-	e := newTestEnv(t)
-	f := e.fixture
-	f.CardInDoing.ShortID = "MNK-9"
-
-	env := runOK(t, e, "decisions", "create", "--tool", f.Decisions.ID, "--title", "The stage stands left", "--applies-to-card", "mnk-9")
-	subject := decode(t, rawOf(t, decode(t, env.Data), "appliesTo"))
-	if subject["kind"] != "card" || subject["id"] != f.CardInDoing.ID {
-		t.Fatalf("appliesTo %v", subject)
-	}
-	runOK(t, e, "decisions", "list", f.Decisions.ID, "--applies-to-card", "MNK-9")
-	if e.lastRequestQuery() != "appliesTo="+f.CardInDoing.ID {
-		t.Fatalf("query %q", e.lastRequestQuery())
-	}
-
-	_, r := e.runJSON("", "decisions", "list", f.Decisions.ID, "--applies-to-card", "MNK-9", "--applies-to-event", f.OnceEvent.ID)
-	expectCode(t, r, ExitUsage)
 }
 
 func TestADecisionIsShownWithWhatHoldsAndWhy(t *testing.T) {
@@ -291,9 +264,9 @@ func TestAChangeSendsOnlyWhatIsGivenAndNullForWhatIsCleared(t *testing.T) {
 	f := e.fixture
 	runOK(t, e, "decisions", "edit", f.ProposedDecision.ID, "--supersedes", f.Decision.ID, "--votes", "3 : 0")
 
-	runOK(t, e, "decisions", "edit", f.ProposedDecision.ID, "--no-reason", "--no-earlier", "--no-votes", "--no-applies-to")
+	runOK(t, e, "decisions", "edit", f.ProposedDecision.ID, "--no-reason", "--no-earlier", "--no-votes", "--no-review-on")
 	body := lastWrite(t, e)
-	for _, field := range []string{"reason", "supersedes", "revokes", "votes", "appliesTo"} {
+	for _, field := range []string{"reason", "supersedes", "revokes", "votes", "reviewOn"} {
 		if value, sent := body[field]; !sent || value != nil {
 			t.Errorf("%s: %v, sent %v; want null", field, value, sent)
 		}
@@ -362,7 +335,7 @@ func TestTheVersionsOfADecisionAreRead(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	runOK(t, e, "decisions", "edit", f.Decision.ID, "--reason", "The hall is free then.")
-	runOK(t, e, "decisions", "status", f.Decision.ID, "done")
+	runOK(t, e, "decisions", "status", f.Decision.ID, "rejected")
 
 	versions := listOfObjects(t, runOK(t, e, "decisions", "versions", "list", f.Decision.ID).Data)
 	if len(versions) != 2 || versions[1]["current"] != true {
@@ -371,40 +344,6 @@ func TestTheVersionsOfADecisionAreRead(t *testing.T) {
 	first := decode(t, runOK(t, e, "decisions", "versions", "show", f.Decision.ID, versions[0]["id"].(string)).Data)
 	if first["reason"] != "Then everybody has time." {
 		t.Fatalf("first version %v", first)
-	}
-}
-
-func TestTheHistoryAndTheConsequencesOfADecision(t *testing.T) {
-	e := newTestEnv(t)
-	f := e.fixture
-	f.CardInDoing.ShortID = "MNK-9"
-
-	env, r := e.runJSON("", "decisions", "history", "add", f.Decision.ID, "https://example.org/halls")
-	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodeLinkDescriptionMissing || !strings.Contains(env.Hint, "--description") {
-		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
-	}
-	withTwoDecisionEntries(e)
-	card := decode(t, runOK(t, e, "decisions", "consequences", "add", f.Decision.ID, "#MNK-9").Data)
-	if card["kind"] != "card" || card["done"] != false {
-		t.Fatalf("consequence %v", card)
-	}
-	_, r = e.runJSON("", "decisions", "consequences", "add", f.Decision.ID, "https://example.org/halls")
-	expectCode(t, r, ExitValidation)
-
-	first, second := f.Decision.History[0].ID, f.Decision.History[1].ID
-	runOK(t, e, "decisions", "entries", "move", f.Decision.ID, first, "--bottom")
-	if f.Decision.History[1].ID != first || lastWrite(t, e)["previousEntryId"] != second {
-		t.Fatalf("the entry is not last: %v", lastWrite(t, e))
-	}
-	runOK(t, e, "decisions", "entries", "delete", f.Decision.ID, first)
-	if len(f.Decision.History) != 1 {
-		t.Fatalf("history %v", f.Decision.History)
-	}
-
-	text := e.run("", "decisions", "show", f.Decision.ID, "--styled")
-	if !strings.Contains(text.stdout, "## Consequences (1)") || !strings.Contains(text.stdout, "[ ] ") {
-		t.Fatalf("the text lacks the consequences:\n%s", text.stdout)
 	}
 }
 
@@ -493,8 +432,8 @@ func TestFlagsThatExcludeEachOtherSendNothing(t *testing.T) {
 
 	for _, args := range [][]string{
 		{"decisions", "list", f.Decisions.ID, "--holds", "--status", "proposed"},
-		{"decisions", "create", "--tool", f.Decisions.ID, "--title", "T", "--applies-to-card", f.CardInDoing.ID, "--applies-to-event", f.OnceEvent.ID},
-		{"decisions", "edit", f.Decision.ID, "--applies-to-card", f.CardInDoing.ID, "--applies-to-event", f.OnceEvent.ID},
+		{"decisions", "create", "--tool", f.Decisions.ID, "--title", "T", "--supersedes", f.Decision.ID, "--revokes", f.Decision.ID},
+		{"decisions", "edit", f.Decision.ID, "--review-on", "2027-01-01", "--no-review-on"},
 	} {
 		_, r := e.runJSON("", args...)
 		expectCode(t, r, ExitUsage)
@@ -510,7 +449,7 @@ func TestAChangeOfADecisionOfTheArchiveNamesTheArchive(t *testing.T) {
 	e := newTestEnv(t)
 	for _, args := range [][]string{
 		{"decisions", "edit", e.fixture.ArchivedDecision.ID, "--title", "Renamed"},
-		{"decisions", "status", e.fixture.ArchivedDecision.ID, "done"},
+		{"decisions", "status", e.fixture.ArchivedDecision.ID, "rejected"},
 	} {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
@@ -521,7 +460,7 @@ func TestAChangeOfADecisionOfTheArchiveNamesTheArchive(t *testing.T) {
 	// A decision nobody can see is no longer said to be maybe in the archive.
 	for _, args := range [][]string{
 		{"decisions", "edit", e.fixture.OtherDecision.ID, "--title", "Renamed"},
-		{"decisions", "status", e.fixture.OtherDecision.ID, "done"},
+		{"decisions", "status", e.fixture.OtherDecision.ID, "rejected"},
 	} {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitNotFound)

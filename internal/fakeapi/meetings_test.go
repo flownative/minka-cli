@@ -463,7 +463,7 @@ func TestAToolIsGivenTheStatusesAnOutcomeNeeds(t *testing.T) {
 	if got, _ := answerTo(t, s, f.Token, "PUT", path+items[0].ID+"/outcome", `{"outcome":"deferred"}`); got != "200" {
 		t.Fatalf("a tool without the deferred status: %s", got)
 	}
-	if roles := rolesOf(f.Decisions); len(roles) != 8 || roles[1] != "proposed" || roles[2] != "deferred" {
+	if roles := rolesOf(f.Decisions); len(roles) != 7 || roles[1] != "proposed" || roles[2] != "deferred" {
 		t.Errorf("the statuses are %v", roles)
 	}
 
@@ -485,7 +485,7 @@ func TestAToolIsGivenTheStatusesAnOutcomeNeeds(t *testing.T) {
 	}
 
 	f.Decisions.Statuses = nil
-	if got, _ := answerTo(t, s, f.Token, "PUT", path+items[1].ID+"/outcome", `{"outcome":"rejected"}`); got != "200" || len(f.Decisions.Statuses) != 8 || s.statusRole(f.Decisions, second.StatusID) != "rejected" {
+	if got, _ := answerTo(t, s, f.Token, "PUT", path+items[1].ID+"/outcome", `{"outcome":"rejected"}`); got != "200" || len(f.Decisions.Statuses) != 7 || s.statusRole(f.Decisions, second.StatusID) != "rejected" {
 		t.Errorf("a tool without statuses: %s, %v", got, rolesOf(f.Decisions))
 	}
 }
