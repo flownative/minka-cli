@@ -10,6 +10,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/flownative/minka-cli/internal/api"
+	"github.com/flownative/minka-cli/internal/markdown"
 	"github.com/flownative/minka-cli/internal/richtext"
 	"github.com/spf13/cobra"
 )
@@ -53,8 +54,10 @@ quotes, code blocks with their language, tables and horizontal rules, and the
 shapes of a document: a callout as "> [!NOTE] Title" or "> [!WARNING]", a
 Mermaid diagram as a code block of the language mermaid, link tiles as a list
 under "<!-- minka:tiles -->" and a block of variables as a table under
-"<!-- minka:variables -->". Images become links and links Minka does not keep
-become plain text, each with a warning. Use --body - to read it from stdin.
+"<!-- minka:variables -->". Links Minka does not keep become plain text, with a
+warning. Use --body - to read it from stdin.
+
+` + picturesHelp + `
 
 --body-format html sends HTML as it is. Minka refuses no body: one that
 carries no element it serves is kept as the characters it consists of, so
@@ -273,7 +276,7 @@ A draft is at no address, its author included: it exits 2 (not_found).`,
 }
 
 func (a *app) newDocsCreateCmd() *cobra.Command {
-	var toolID, title, body, bodyFormat, folderID, audience string
+	var toolID, title, body, bodyFormat, picturesDir, folderID, audience string
 	var notify []string
 
 	cmd := &cobra.Command{
@@ -304,23 +307,27 @@ func (a *app) newDocsCreateCmd() *cobra.Command {
 			}
 
 			input := api.CreateDocumentInput{Title: title, Audience: audience, FolderID: folderID}
-			var notices []string
+			var written writtenBody
 			if cmd.Flags().Changed("body") {
-				html, warnings, err := a.documentBody(body, bodyFormat)
-				if err != nil {
+				var err error
+				if written, err = a.documentBody(body, bodyFormat); err != nil {
 					return err
 				}
-				input.Body, notices = html, warnings
 			}
 
 			s, err := a.session()
 			if err != nil {
 				return err
 			}
-			input.NotifyIDs, err = a.peopleOfATool(s, a.areaOfFilesTool(s, toolID), notify)
-			if err != nil {
+			areaID := a.areaOfFilesTool(s, toolID)
+			if input.NotifyIDs, err = a.peopleOfATool(s, areaID, notify); err != nil {
 				return err
 			}
+			if err := a.placePicturesOf(s, &written, textPictures{areaID: areaID, dir: picturesDir}); err != nil {
+				return err
+			}
+			input.Body = written.html
+			notices := written.notices
 
 			document, err := s.client.CreateDocument(a.ctx, toolID, input)
 			if err != nil {
@@ -345,6 +352,7 @@ func (a *app) newDocsCreateCmd() *cobra.Command {
 	flags.StringVar(&title, "title", "", "Title of the document")
 	flags.StringVar(&body, "body", "", "Body of the document, - to read it from stdin")
 	flags.StringVar(&bodyFormat, "body-format", "markdown", "Format of the body: markdown or html")
+	flags.StringVar(&picturesDir, "pictures-dir", "", "Directory the relative paths of pictures in the body start from; the working directory without it")
 	flags.StringVar(&folderID, "folder", "", "ID of the folder to write in; the top of the tool without it")
 	flags.StringVar(&audience, "audience", "", "Whom the document reaches: everybody, chosen or nobody")
 	flags.StringArrayVar(&notify, "notify", nil, "Person to tell about the document, with --audience chosen: ID, me, e-mail address or name (repeatable)")
@@ -353,7 +361,7 @@ func (a *app) newDocsCreateCmd() *cobra.Command {
 }
 
 func (a *app) newDocsEditCmd() *cobra.Command {
-	var title, body, bodyFormat, expect string
+	var title, body, bodyFormat, picturesDir, expect string
 	var force, dropAttachments, inNavigation, notInNavigation bool
 
 	cmd := &cobra.Command{
@@ -392,10 +400,11 @@ The guard reaches only as far as Minka's own clock: the moment of a document is
 kept to the whole second, so a change made in the same second as your read is
 not noticed. After a write that matters, read the document back.
 
-Files and mentions stand in a body as action-text-attachment elements, which
-Markdown cannot hold. To keep them, take the bodySource from docs show --json,
-change it and send it back with --body-format html. A new body that would drop
-them is refused unless --drop-attachments is given.
+Files and mentions stand in a body as action-text-attachment elements. Markdown
+holds a file only as an image naming a copy of it, as docs export writes a
+picture beside the page; to keep any other, take the bodySource from docs show
+--json, change it and send it back with --body-format html. A new body that
+would drop them is refused unless --drop-attachments is given.
 
 --not-in-navigation leaves the document out of the navigation of the book it
 stands in: it stays in the book and is reached by link, reference and search,
@@ -443,12 +452,13 @@ navigation, as from a Minka that does not know books, is exit 7 (api_error).`,
 			if cmd.Flags().Changed("title") {
 				input.Title = &title
 			}
+			var written *writtenBody
 			if cmd.Flags().Changed("body") {
-				html, warnings, err := a.documentBody(body, bodyFormat)
+				read, err := a.documentBody(body, bodyFormat)
 				if err != nil {
 					return err
 				}
-				input.Body, notices = &html, warnings
+				written = &read
 			}
 			if inNavigation || notInNavigation {
 				input.InNavigation = &inNavigation
@@ -458,7 +468,7 @@ navigation, as from a Minka that does not know books, is exit 7 (api_error).`,
 			if err != nil {
 				return err
 			}
-			if input.Body != nil {
+			if written != nil {
 				// The document is read for the one thing the new body has to be
 				// held against, not for the guard: an expectation stands for what
 				// the writer read before it began to write, and one filled in here
@@ -467,9 +477,24 @@ navigation, as from a Minka that does not know books, is exit 7 (api_error).`,
 				if err != nil {
 					return documentRefusal(s, err)
 				}
+				standing := firstNonEmpty(current.Value.BodySource, current.Value.Body)
+				// A document closed to a new body sends no picture: Minka's
+				// refusal of the write says why.
+				closed := current.Value.Archived || current.Value.Locked
+				if closed {
+					written.pictures = nil
+				}
+				if err := a.placePicturesOf(s, written, textPictures{
+					areaID: func() (string, error) { return current.Value.AreaID, nil },
+					dir:    picturesDir, source: standing, attachments: current.Value.Attachments,
+				}); err != nil {
+					return err
+				}
+				input.Body = &written.html
+				notices = append(notices, written.notices...)
 				// A document of the archive, or one below an archived folder,
 				// takes no body at all.
-				dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(current.Value.Archived), firstNonEmpty(current.Value.BodySource, current.Value.Body), *input.Body, dropAttachments,
+				dropped, err := a.guardOverFiles(s, current.Value.AreaID, closedIf(closed), standing, *input.Body, dropAttachments,
 					"the document has %s, and the new body would drop them",
 					"Change the bodySource from docs show --json and send it back with --body-format html, or give --drop-attachments.")
 				if err != nil {
@@ -526,6 +551,7 @@ navigation, as from a Minka that does not know books, is exit 7 (api_error).`,
 	flags.StringVar(&title, "title", "", "New title; an empty one is refused, a title cannot be removed")
 	flags.StringVar(&body, "body", "", "New body, - to read it from stdin, empty to empty the body")
 	flags.StringVar(&bodyFormat, "body-format", "markdown", "Format of the body: markdown or html")
+	flags.StringVar(&picturesDir, "pictures-dir", "", "Directory the relative paths of pictures in the body start from; the working directory without it")
 	flags.StringVar(&expect, "expect", "", "The updatedAt of the document you read")
 	flags.BoolVar(&force, "force", false, "Write over the document whatever stands")
 	flags.BoolVar(&dropAttachments, "drop-attachments", false, "Replace a body that has attachments, mentions or references, which drops them")
@@ -762,14 +788,19 @@ Without --title the upload is named after the file. A title cannot be empty:
 // left.
 const phpWhitespace = " \t\n\r\x00\x0b"
 
-// areaOfFilesTool reads a tool for the area it stands in.
+// areaOfFilesTool reads a tool, once, for the area it stands in.
 func (a *app) areaOfFilesTool(s *session, toolID string) func() (string, error) {
+	areaID := ""
 	return func() (string, error) {
+		if areaID != "" {
+			return areaID, nil
+		}
 		tool, err := s.client.FilesTool(a.ctx, toolID)
 		if err != nil {
 			return "", toolRefusal(s, err, filesToolNotFoundHint)
 		}
-		return tool.Value.AreaID, nil
+		areaID = tool.Value.AreaID
+		return areaID, nil
 	}
 }
 
@@ -1367,27 +1398,51 @@ func checkBodyFormat(cmd *cobra.Command, format string) error {
 // element it serves is kept as the characters it consists of, and the answer is
 // the same 201 or 200 as any other. Where somebody sends HTML themselves, the
 // notice is the only word anybody gets about it.
-func (a *app) documentBody(value, format string) (string, []string, error) {
+func (a *app) documentBody(value, format string) (writtenBody, error) {
 	text, err := a.readValue("the body", value)
 	if err != nil {
-		return "", nil, err
+		return writtenBody{}, err
 	}
 	if format == "html" {
-		return text, markupNotice(text), nil
+		return writtenBody{html: text, notices: markupNotice(text)}, nil
 	}
 
 	result, err := markdownToHTML(text, "the body", "--body-format")
 	if err != nil {
-		return "", nil, err
+		return writtenBody{}, err
 	}
 	if result.HTML == "" && strings.TrimSpace(text) != "" {
-		return "", nil, &Error{
+		return writtenBody{}, &Error{
 			Code:    CodeUsage,
 			Message: "the body has nothing Minka keeps and would empty the body",
 			Hint:    `To empty the body on purpose, give --body "".`,
 		}
 	}
-	return result.HTML, result.Warnings, nil
+	return writtenBody{markdown: text, html: result.HTML, notices: result.Warnings, pictures: markdown.LocalPictures(text)}, nil
+}
+
+// writtenBody is a body as it is sent, and the files of this machine its
+// images name, which are placed once Minka can be asked.
+type writtenBody struct {
+	markdown string
+	html     string
+	notices  []string
+	pictures []string
+}
+
+// placePicturesOf brings the files the images name into Minka and converts the
+// body again with them in their places.
+func (a *app) placePicturesOf(s *session, body *writtenBody, text textPictures) error {
+	if len(body.pictures) == 0 {
+		return nil
+	}
+	placed, err := a.placePictures(s, text, body.pictures)
+	if err != nil {
+		return err
+	}
+	result := markdown.ToHTML(body.markdown, markdown.PlacePictures(placed))
+	body.html, body.notices = result.HTML, result.Warnings
+	return nil
 }
 
 // entryGuard turns --expect and --force into what a write on a document or an

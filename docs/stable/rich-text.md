@@ -34,7 +34,10 @@ Minka code decides, not this list:
 - Tables come out the way the editor writes them:
   `figure.lexxy-content__table-wrapper > table > tbody`, header cells
   `th.lexxy-content__table-cell--header`. Column alignment is lost.
-- Images become links; an image inside a link becomes its label.
+- An image becomes a link, and one inside a link its label. Where the command
+  places pictures (`docs create`, `docs edit`), an image naming a picture of
+  this machine becomes the `action-text-attachment` of that file, its words the
+  caption ([C-233](../decisions.md#c-233)).
 - Raw HTML in the Markdown becomes visible text, in a code block, except the
   two markers of the shapes below. A text that is mostly HTML is refused
   instead, see [HTML given as Markdown](#html-given-as-markdown).
