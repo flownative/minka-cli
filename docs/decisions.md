@@ -3374,3 +3374,21 @@ the dark variant, and a download without `-o` is written as
 `<kind>[-dark][-<variant>]` with the extension of its type. **Why:** the
 light place is the one usually meant, and a picture has no file name of its
 own. **Implemented as:** `cli.pictureKind`, `cli.pictureFileName`.
+
+<a id="c-233"></a>
+## C-233 — A Markdown body brings the pictures it names along
+
+*Applies to: `docs create`, `docs edit`*
+
+An image whose destination has no scheme names a file of this machine; the
+command uploads it into the area and places it as an attachment with the
+image's words as caption. Only pictures come along: a file whose bytes are no
+JPEG, PNG, GIF, WebP or AVIF is refused, and so is an absolute path or one that
+leads out of `--pictures-dir` (else the working directory), with nothing sent.
+Files of the same bytes are stored once. A file whose bytes equal the `original` of a file the
+document holds is placed again with its handle and not uploaded; words equal to
+the file's name keep its caption. **Why:** an export written back unchanged then
+changes nothing about its pictures, and Minka rewrites a picture on the way in,
+so only the bytes of a download identify it; the bounds keep a text from
+elsewhere from sending files of this machine nobody meant to share. **Implemented as:**
+`cli.placePictures`, `markdown.PlacePictures`.

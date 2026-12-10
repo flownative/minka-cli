@@ -125,6 +125,18 @@ in the body of `docs show`, the section is the heading named in
 - A body can hold callouts, Mermaid diagrams, link tiles and a block of
   variables, each in a Markdown convention of its own: see "The shapes of a
   document" in the reference on texts.
+- **Pictures come along from Markdown.** In the body of `docs create` and
+  `docs edit`, `![Caption](pictures/stage.png)` with a path on this machine
+  uploads the picture into the area and shows it there, the words as its
+  caption; the path is relative and starts from `--pictures-dir <dir>` or the
+  working directory. A path that names nothing, an absolute path, one leading
+  out of that directory, or a file that is no JPEG, PNG, GIF, WebP or AVIF
+  exits 1 and sends nothing; store other files with `docs uploads create`. A file the document
+  holds already, as `docs export` writes it into `<page>.assets/`, is kept and
+  not uploaded again, so an exported page sent back with
+  `--pictures-dir <directory of the page>` keeps its pictures; words that are
+  only the file name keep the caption it has. An image at an address stays a
+  link. No `uploads create` and no `attachmentSource` are needed for this.
 - `docs edit <documentId>` changes the title, the body or both. `--body ""`
   empties the body. **`--title ""` does not empty the title:** a document needs
   one, so it exits 9 with `documentTitleMissing`. A title can only be replaced.

@@ -81,6 +81,25 @@ body and its rows in a section after it, read out and never sent back;
 `--json` carries the rows in `decisionBlocks`; `docs edit` and `docs create`
 write the marker. How, and
 which views print rows, is in [Decisions blocks](rich-text.md#decisions-blocks).
+
+A body brings its pictures along ([C-233](../decisions.md#c-233)): in the
+Markdown of `docs create` and `docs edit`, an image whose destination has no
+scheme names a file of this machine, relative to `--pictures-dir` or else the
+working directory. Every such file is opened before anything is sent, so a
+path that names nothing exits 1 with nothing stored, and so does an absolute
+path, a path that leads out of that directory, and a file whose bytes are no
+JPEG, PNG, GIF, WebP or AVIF picture. Files of the same bytes are stored once.
+A caption longer than 1000 characters, which Minka drops, is warned about.
+`docs create` resolves `--notify` first, and `docs edit` of an archived or
+locked document sends no picture, so a write Minka refuses stores nothing. A file of the area's
+document whose `original` has the same bytes, as `docs export` writes it into
+`<page>.assets/`, is placed again with the handle the `bodySource` carries; any
+other is stored with `POST /areas/{areaId}/uploads` and placed with the handle
+of its `attachmentSource`. The element written is the one the server keeps,
+`sgid`, `presentation="gallery"` for a picture and `caption` from the image's
+words; words equal to the file's name keep the caption the file has, none for
+a new one, since that is how an export writes a file without a caption. An
+image at an address stays a link.
 A locked document (`locked`, E-413) takes no new title, no new body and no
 restored version (`docs versions restore`), and its blocks show the copies of
 the lock; `docs show` says `Locked: yes`. `docs lock` and `docs unlock` set

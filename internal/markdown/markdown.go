@@ -29,43 +29,44 @@ import (
 // AllowedElements are the elements the server keeps in rich text, each with
 // the attributes it may carry.
 var AllowedElements = map[string][]string{
-	"a":          {"href", "title"},
-	"aside":      {"data-callout", "data-variables"},
-	"blockquote": nil,
-	"br":         nil,
-	"code":       nil,
-	"dd":         nil,
-	"del":        nil,
-	"div":        nil,
-	"dl":         {"data-tiles"},
-	"dt":         nil,
-	"em":         nil,
-	"figure":     {"class"},
-	"h1":         nil,
-	"h2":         nil,
-	"h3":         nil,
-	"h4":         nil,
-	"h5":         nil,
-	"h6":         nil,
-	"header":     nil,
-	"hr":         nil,
-	"i":          nil,
-	"li":         {"value"},
-	"mark":       {"style"},
-	"ol":         {"start"},
-	"p":          nil,
-	"pre":        {"data-language", "data-highlight-language"},
-	"s":          nil,
-	"strong":     nil,
-	"sub":        nil,
-	"sup":        nil,
-	"table":      nil,
-	"tbody":      nil,
-	"td":         nil,
-	"th":         {"class"},
-	"tr":         nil,
-	"u":          nil,
-	"ul":         nil,
+	"a":                      {"href", "title"},
+	"action-text-attachment": {"sgid", "caption", "presentation"},
+	"aside":                  {"data-callout", "data-variables"},
+	"blockquote":             nil,
+	"br":                     nil,
+	"code":                   nil,
+	"dd":                     nil,
+	"del":                    nil,
+	"div":                    nil,
+	"dl":                     {"data-tiles"},
+	"dt":                     nil,
+	"em":                     nil,
+	"figure":                 {"class"},
+	"h1":                     nil,
+	"h2":                     nil,
+	"h3":                     nil,
+	"h4":                     nil,
+	"h5":                     nil,
+	"h6":                     nil,
+	"header":                 nil,
+	"hr":                     nil,
+	"i":                      nil,
+	"li":                     {"value"},
+	"mark":                   {"style"},
+	"ol":                     {"start"},
+	"p":                      nil,
+	"pre":                    {"data-language", "data-highlight-language"},
+	"s":                      nil,
+	"strong":                 nil,
+	"sub":                    nil,
+	"sup":                    nil,
+	"table":                  nil,
+	"tbody":                  nil,
+	"td":                     nil,
+	"th":                     {"class"},
+	"tr":                     nil,
+	"u":                      nil,
+	"ul":                     nil,
 }
 
 // AttributePatterns are the values the server accepts for the attributes that
@@ -177,6 +178,7 @@ type converter struct {
 	refusal   string
 
 	keepLineBreaks bool
+	pictures       map[string]Picture // by the destination of the image that stands for it
 }
 
 func (c *converter) visit(node ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -461,6 +463,9 @@ func (c *converter) autoLink(n *ast.AutoLink) {
 }
 
 func (c *converter) image(n *ast.Image) {
+	if c.placePicture(n) {
+		return
+	}
 	c.warn(WarningImages)
 	label := plainText(n, c.source)
 	if len(bytes.TrimSpace(label)) == 0 {

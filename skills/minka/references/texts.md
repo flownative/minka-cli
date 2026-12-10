@@ -6,7 +6,8 @@
   heading level, bold, italic, strikethrough, inline code, links with titles,
   lists (numbered ones also from another start), quotes, code blocks with
   their language, tables, horizontal rules and the shapes of a document (see
-  below). Images become links, links
+  below). Images become links (in a document, an image naming a file of this
+  machine brings the file along, see the reference on Docs & Files), links
   other than http, https, mailto, tel and relative ones become plain text.
   These changes are reported in `notice`, and on stderr for text output and
   `--quiet`.
