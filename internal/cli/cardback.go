@@ -318,13 +318,9 @@ no room for.
   minka cards notes attachments download MNK-3T 0199... -o - > plan.png`,
 		Args: requireArgs("cardId", "attachment"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// The bytes are the answer here, as with uploads download.
-			toStandardOutput := out == "-"
-			if toStandardOutput {
-				if a.jsonFlag || a.quietFlag {
-					return usageErrorf(cmd, "-o - puts the bytes on standard output, where --json and --quiet put their own answer")
-				}
-				a.bytesAreTheOutput = true
+			toStandardOutput, err := a.bytesToStandardOutput(cmd, out)
+			if err != nil {
+				return err
 			}
 
 			s, err := a.session()
