@@ -25,6 +25,9 @@ minka docs order <toolId> automatic|manual [--folder <folderId>] --json
 minka docs versions list <documentId> --json
 minka docs versions show <documentId> <versionId> --json
 minka docs versions restore <documentId> <versionId> --json
+minka docs pictures list <documentId> --json
+minka docs pictures key <documentId> <blobId|filename> <key> --json
+minka docs pictures replace <documentId> <key> <file> [--density 1|2] --json
 minka docs delete <documentId> --json
 minka docs restore <documentId> --json
 minka docs archive <documentId> --json
@@ -252,6 +255,35 @@ in the body of `docs show`, the section is the heading named in
   because the file the upload showed stays as a version. With it a change since
   your read exits 9 `uploadChanged` with the upload in `data`, blind for one
   second as every guard on an entry.
+
+## Pictures by key
+
+For a script that keeps the screenshots of a guide fresh without touching its
+text.
+
+- `docs pictures list <documentId>` lists the pictures the current text
+  shows, in the order of their first place: `key` (`null` until given),
+  `blobId`, `filename`, `caption`, `width`, `height`, `pixelDensity`,
+  `byteSize`, `contentType`, `checksum` (MD5 of the file as sent, Base64) and
+  `places`.
+- `docs pictures key <documentId> <blobId|filename> <key>` gives a picture a
+  key; an argument shaped like an ID names the blob, anything else the file
+  name. A key is 1 to 200 of `A-Za-z0-9._:/-` and names one picture of the
+  document (`pictureKeyTaken`, exit 9). It keeps no version, and a lock leaves
+  it open. Two pictures of the same file name are `pictureAmbiguous`: name it
+  by blob ID.
+- `docs pictures replace <documentId> <key> <file>` gives the picture carrying
+  the key a new file at every place, caption and text untouched, as one silent
+  edit with a version. It lists the pictures first: **a file whose MD5 equals
+  the listed `checksum` is not sent** (`changed: false`, `version: null`), and
+  a key no picture carries exits 2 `pictureKeyUnknown` before the file
+  travels (a malformed key exits 9 `pictureKeyMalformed` before any request). The answer is `{changed, picture, version}`. `--density 2` marks a
+  screenshot at device scale 2, `1` says it is not; without it Minka goes by
+  the file.
+- **`beingEdited` (exit 9)**: somebody writes in the document on its page and
+  has not saved; nothing was written, run it again once it is saved.
+  **`notAPicture` (exit 9)**: Minka cannot read the file as a picture; nothing
+  was stored. A locked document is `documentLocked`.
 
 ## The body, and the trap under it
 
@@ -513,7 +545,9 @@ removing anything for good. All of it is done in Minka on the web.
 `documentTitleMissing`, `documentTitleTooLong`,
 `documentTitleHasControlCharacters`, `documentBodyTooLong`,
 `documentBodyNotReadable`, `decisionBlockInvalid`, `documentLocked`,
-`documentNotLocked`,
+`documentNotLocked`, `beingEdited`, `notAPicture`, `pictureKeyUnknown`,
+`pictureKeyTaken`, `pictureKeyMalformed`, `pictureNotInText`,
+`pictureAmbiguous`, `densityUnknown`,
 `documentAudienceMissing`, `personNotAnAreaMember`,
 `personCannotSeeIt` (a person to replace, not input to fix), `notifyIdsMissing`,
 `notifyIdsWithoutChosenAudience`,
