@@ -113,6 +113,14 @@ minka cards unsubscribe <cardId> <person> --json
   `areaCategoryUnknown`: the categories are kept on the web, and those your
   areas are filed under show in `areas list`. `areas list` carries
   `category`, null for none and always null for a client. Start an area only when you were asked to.
+- `areas pictures show <areaId>` shows the logo, dark logo, banner and dark
+  banner with their picture IDs and renderings. `areas pictures set <areaId>
+  logo|banner <file> [--dark]` puts a JPEG, PNG, GIF, WebP or HEIC in (no
+  SVG; `notAnImage`, `tooLarge` past 10 MB), `areas pictures remove <areaId>
+  logo|banner [--dark]` takes it out, and `areas pictures download <areaId>
+  logo|banner [--dark] [--variant <name>] [-o <path>|-]` fetches its bytes.
+  Only the team changes them; a client reads them. Change them only when you
+  were asked to.
 
 ## Members and tools of an area
 

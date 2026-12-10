@@ -159,6 +159,10 @@ type Area struct {
 	// added or moved over the API; a tool it does not name follows the ones
 	// it names, in the order of its type.
 	ToolOrder []string
+
+	// Pictures are the places of the area's look that hold a picture, by
+	// the name the API gives the place: logo, darkLogo, banner, darkBanner.
+	Pictures map[string]*AreaPicture
 }
 
 type Board struct {
@@ -1274,6 +1278,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 	s.registerPostsRoutes(mux)
 	s.registerDecisionsRoutes(mux)
 	s.registerCalendarRoutes(mux)
+	s.registerAreaPicturesRoutes(mux)
 	s.registerReminderRoutes(mux)
 	s.registerNotificationsRoutes(mux)
 	s.registerConventionsRoutes(mux)
@@ -1707,7 +1712,7 @@ func (s *Server) areaResource(p *Area, person *Person) map[string]any {
 	if p.Category != "" && !s.isAClient(person.ID) {
 		category = p.Category
 	}
-	return map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "status": areaStatus(p), "appUrl": s.URL + "/areas/" + p.ID, "category": category}
+	return map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "status": areaStatus(p), "appUrl": s.URL + "/areas/" + p.ID, "category": category, "pictures": s.pictureAddresses(p)}
 }
 
 // editArea renames or describes an area. Only the team may write, so a

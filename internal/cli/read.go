@@ -57,7 +57,8 @@ is the person the agent acts for.`,
 }
 
 func (a *app) newAreasCmd() *cobra.Command {
-	areas := group("areas", "List and start areas, rename and describe them", a.newAreasListCmd(), a.newAreasCreateCmd(), a.newAreasEditCmd())
+	areas := group("areas", "List and start areas, rename and describe them, and keep their logo and banner",
+		a.newAreasListCmd(), a.newAreasCreateCmd(), a.newAreasEditCmd(), a.newAreasPicturesCmd())
 	// An older Minka calls an area a project, and a script written for it
 	// calls the group by that name.
 	areas.Aliases = []string{"projects"}

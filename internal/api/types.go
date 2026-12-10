@@ -40,6 +40,8 @@ type Area struct {
 	// Category is the name the area is filed under, nil for none; a
 	// client of the area is always told none.
 	Category *string `json:"category"`
+	// Pictures is nil from a Minka that names no pictures in its list.
+	Pictures *AreaPictureAddresses `json:"pictures"`
 }
 
 type BoardListItem struct {
