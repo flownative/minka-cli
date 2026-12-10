@@ -1,7 +1,6 @@
 package fakeapi
 
 import (
-	"encoding/json"
 	"html"
 	"net/http"
 	"regexp"
@@ -51,6 +50,7 @@ type ConsoleEntry struct {
 	Text          string // light Markdown, line breaks as "\n"
 	ClientEntryID string
 	CreatedAt     time.Time
+	RefBoardID    string // the board the entry refers to; empty for none
 }
 
 func (s *Server) registerConsoleRoutes(mux *http.ServeMux) {
@@ -60,6 +60,7 @@ func (s *Server) registerConsoleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/boards/{boardId}/coordinator/notes", s.authenticated(s.coordinatorNotes))
 	mux.HandleFunc("PUT /api/v1/boards/{boardId}/coordinator/notes", s.authenticated(s.writeCoordinatorNotes))
 	mux.HandleFunc("GET /api/v1/boards/{boardId}/coordinator/notes/history", s.authenticated(s.coordinatorNotesHistory))
+	s.registerCoordinatorRoutes(mux)
 }
 
 // OpenConsole opens the console of a person on a board as the first claim of
@@ -161,8 +162,21 @@ func (s *Server) consoleEntries(w http.ResponseWriter, r *http.Request, person *
 		unprocessable(w, code, message)
 	}
 
+	after, before, limit, ok := readConsoleQuery(r, refuse)
+	if !ok {
+		return
+	}
+	if console == nil {
+		consoleNotOpened(w)
+		return
+	}
+	s.writeConsolePage(w, person, console.Entries, console.LastSeq, console.OwnerReadSeq, console.AgentReadSeq, after, before, limit)
+}
+
+// readConsoleQuery reads "after", "before" and "limit" of a page; refuse
+// answers a mistake in them.
+func readConsoleQuery(r *http.Request, refuse func(code, message string)) (after, before *int, limit int, ok bool) {
 	query := r.URL.Query()
-	var after, before *int
 	for name, target := range map[string]**int{"after": &after, "before": &before} {
 		value := query.Get(name)
 		if value == "" {
@@ -170,26 +184,28 @@ func (s *Server) consoleEntries(w http.ResponseWriter, r *http.Request, person *
 		}
 		if !consoleNumber.MatchString(value) {
 			refuse("consoleSeqNotANumber", `"after" and "before" have to be whole numbers of at least zero.`)
-			return
+			return nil, nil, 0, false
 		}
 		number, _ := strconv.Atoi(value)
 		*target = &number
 	}
-	limit := ConsoleEntriesOnAPage
+	limit = ConsoleEntriesOnAPage
 	if value := query.Get("limit"); value != "" {
 		number, _ := strconv.Atoi(value)
 		if !consoleNumber.MatchString(value) || number < 1 {
 			refuse("consoleLimitNotANumber", "The number of entries asked for has to be a whole number of at least one.")
-			return
+			return nil, nil, 0, false
 		}
 		limit = min(number, MostConsoleEntriesOnAPage)
 	}
-	if console == nil {
-		consoleNotOpened(w)
-		return
-	}
+	return after, before, limit, true
+}
 
-	above, below := 0, console.LastSeq+1
+// writeConsolePage answers the page of a stream of entries numbered from 1:
+// without "after" the last entries below "before", or below the end; with
+// "after" the first ones above it. Either way the oldest stands first.
+func (s *Server) writeConsolePage(w http.ResponseWriter, reader *Person, all []*ConsoleEntry, lastSeq, ownerReadSeq, agentReadSeq int, after, before *int, limit int) {
+	above, below := 0, lastSeq+1
 	if after != nil {
 		above = *after
 	}
@@ -197,7 +213,7 @@ func (s *Server) consoleEntries(w http.ResponseWriter, r *http.Request, person *
 		below = *before
 	}
 	var between []*ConsoleEntry
-	for _, entry := range console.Entries {
+	for _, entry := range all {
 		if entry.Seq > above && entry.Seq < below {
 			between = append(between, entry)
 		}
@@ -217,14 +233,14 @@ func (s *Server) consoleEntries(w http.ResponseWriter, r *http.Request, person *
 	if len(between) > 0 {
 		first = between[0].Seq
 	}
-	hasEarlier := slices.ContainsFunc(console.Entries, func(entry *ConsoleEntry) bool { return entry.Seq < first })
+	hasEarlier := slices.ContainsFunc(all, func(entry *ConsoleEntry) bool { return entry.Seq < first })
 
 	entries := []any{}
 	for _, entry := range between {
-		entries = append(entries, s.consoleEntryResource(entry))
+		entries = append(entries, s.consoleEntryResource(entry, reader))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"entries": entries, "lastSeq": console.LastSeq, "ownerReadSeq": console.OwnerReadSeq, "agentReadSeq": console.AgentReadSeq,
+		"entries": entries, "lastSeq": lastSeq, "ownerReadSeq": ownerReadSeq, "agentReadSeq": agentReadSeq,
 		"hasEarlier": hasEarlier,
 	})
 }
@@ -247,49 +263,8 @@ func (s *Server) writeConsoleEntry(w http.ResponseWriter, r *http.Request, perso
 	if !ok {
 		return
 	}
-	// Each field is read and judged before the next one is looked at, so a
-	// later field that is no string is told only once the earlier ones hold.
-	given, ok := stringField(w, fields, "text")
+	text, kind, clientEntryID, ok := readConsoleEntry(w, fields)
 	if !ok {
-		return
-	}
-	text := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(deref(given))
-	switch {
-	case phpTrim(text) == "":
-		unprocessable(w, "consoleEntryMissing", `An entry of the console needs a "text".`)
-		return
-	case !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool { return unicode.Is(unicode.Cc, r) && r != '\t' && r != '\n' }):
-		unprocessable(w, "consoleEntryHasControlCharacters", "An entry of the console must not contain control characters other than line breaks and tabs.")
-		return
-	case hasInvisibleCharacters(text):
-		unprocessable(w, "consoleEntryHasInvisibleCharacters", "An entry of the console must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
-		return
-	case utf8.RuneCountInString(text) > maxConsoleEntryLength:
-		unprocessable(w, "consoleEntryTooLong", "An entry of the console must not be longer than 20000 characters.")
-		return
-	}
-	kindGiven, ok := stringField(w, fields, "kind")
-	if !ok {
-		return
-	}
-	kind := "free"
-	if deref(kindGiven) != "" {
-		kind = *kindGiven
-	}
-	if !slices.Contains(consoleEntryKinds, kind) {
-		unprocessable(w, "consoleEntryKindUnknown", "The kind of an entry is one of free, status, observation, question, waiting and urgent.")
-		return
-	}
-	idGiven, ok := stringField(w, fields, "clientEntryId")
-	if !ok {
-		return
-	}
-	clientEntryID := strings.ToLower(deref(idGiven))
-	if clientEntryID == "" {
-		clientEntryID = newID()
-	}
-	if !uuidPattern.MatchString(clientEntryID) {
-		unprocessable(w, "consoleEntryDraftNotAnIdentifier", `The field "clientEntryId" has to be a UUID.`)
 		return
 	}
 
@@ -305,18 +280,74 @@ func (s *Server) writeConsoleEntry(w http.ResponseWriter, r *http.Request, perso
 
 	for _, entry := range console.Entries {
 		if entry.AuthorID == person.ID && entry.ClientEntryID == clientEntryID {
-			writeJSON(w, http.StatusOK, s.consoleEntryResource(entry))
+			writeJSON(w, http.StatusOK, s.consoleEntryResource(entry, person))
 			return
 		}
 	}
 	console.LastSeq++
-	entry := &ConsoleEntry{Seq: console.LastSeq, Kind: kind, AuthorID: person.ID, Text: text, ClientEntryID: clientEntryID, CreatedAt: s.now}
+	entry := &ConsoleEntry{Seq: console.LastSeq, Kind: kind, AuthorID: person.ID, Text: text, ClientEntryID: clientEntryID, CreatedAt: s.now, RefBoardID: board.ID}
 	if isAgent {
 		entry.Session = held.Session
 	}
 	console.Entries = append(console.Entries, entry)
-	s.tellOfAConsoleEntry(board, person, entry)
-	writeJSON(w, http.StatusCreated, s.consoleEntryResource(entry))
+	coordinator := s.coordinatorWritingFor(board, person)
+	if coordinator != nil {
+		s.addToTheCoordinator(coordinator, entry)
+	}
+	s.tellOfAConsoleEntry(board, person, entry, coordinator)
+	writeJSON(w, http.StatusCreated, s.consoleEntryResource(entry, person))
+}
+
+// readConsoleEntry reads the fields of an entry one by one, each judged
+// before the next one is looked at, so a later field that is no string is
+// told only once the earlier ones hold. It has answered where it gives none.
+func readConsoleEntry(w http.ResponseWriter, fields map[string]any) (text, kind, clientEntryID string, ok bool) {
+	// Each field is read and judged before the next one is looked at, so a
+	// later field that is no string is told only once the earlier ones hold.
+	given, ok := stringField(w, fields, "text")
+	if !ok {
+		return "", "", "", false
+	}
+	text = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(deref(given))
+	switch {
+	case phpTrim(text) == "":
+		unprocessable(w, "consoleEntryMissing", `An entry of the console needs a "text".`)
+		return "", "", "", false
+	case !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool { return unicode.Is(unicode.Cc, r) && r != '\t' && r != '\n' }):
+		unprocessable(w, "consoleEntryHasControlCharacters", "An entry of the console must not contain control characters other than line breaks and tabs.")
+		return "", "", "", false
+	case hasInvisibleCharacters(text):
+		unprocessable(w, "consoleEntryHasInvisibleCharacters", "An entry of the console must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
+		return "", "", "", false
+	case utf8.RuneCountInString(text) > maxConsoleEntryLength:
+		unprocessable(w, "consoleEntryTooLong", "An entry of the console must not be longer than 20000 characters.")
+		return "", "", "", false
+	}
+	kindGiven, ok := stringField(w, fields, "kind")
+	if !ok {
+		return "", "", "", false
+	}
+	kind = "free"
+	if deref(kindGiven) != "" {
+		kind = *kindGiven
+	}
+	if !slices.Contains(consoleEntryKinds, kind) {
+		unprocessable(w, "consoleEntryKindUnknown", "The kind of an entry is one of free, status, observation, question, waiting and urgent.")
+		return "", "", "", false
+	}
+	idGiven, ok := stringField(w, fields, "clientEntryId")
+	if !ok {
+		return "", "", "", false
+	}
+	clientEntryID = strings.ToLower(deref(idGiven))
+	if clientEntryID == "" {
+		clientEntryID = newID()
+	}
+	if !uuidPattern.MatchString(clientEntryID) {
+		unprocessable(w, "consoleEntryDraftNotAnIdentifier", `The field "clientEntryId" has to be a UUID.`)
+		return "", "", "", false
+	}
+	return text, kind, clientEntryID, true
 }
 
 // markConsoleRead moves the mark of the caller's side, the owner's or the
@@ -328,17 +359,8 @@ func (s *Server) markConsoleRead(w http.ResponseWriter, r *http.Request, person 
 	if console == nil {
 		return
 	}
-	fields, ok := readBodyWith(w, r, true)
+	upTo, ok := readUpTo(w, r)
 	if !ok {
-		return
-	}
-	// Any whole number of at least zero that a machine integer holds counts,
-	// however many digits it has; one written as a fraction or with an
-	// exponent does not.
-	number, isNumber := fields["upTo"].(json.Number)
-	upTo, err := strconv.Atoi(number.String())
-	if !isNumber || !wholeNumberWritten.MatchString(number.String()) || err != nil {
-		unprocessable(w, "consoleReadUpToMissing", "The number the console has been read up to has to be a whole number of at least zero.")
 		return
 	}
 
@@ -374,10 +396,15 @@ func isAboutAConsole(occasion string) bool {
 // tellOfAConsoleEntry writes the bell lines of an entry at once: the owner's
 // entry reaches each of their agents that holds the board now, an agent's
 // entry of the kind waiting its owner, and no other entry anybody; whoever is
-// no member of the board's area is told nothing. The line is about the
-// board and carries neither the entry nor a mark.
-func (s *Server) tellOfAConsoleEntry(board *Board, author *Person, entry *ConsoleEntry) {
+// no member of the board's area is told nothing. Where the entry went to a
+// coordinator as well, the owner's entry reaches its agent alone. The line
+// is about the board and carries neither the entry nor a mark.
+func (s *Server) tellOfAConsoleEntry(board *Board, author *Person, entry *ConsoleEntry, coordinator *SessionCoordinator) {
 	members := s.areaOf(board).MemberIDs
+	coordinatorID := ""
+	if coordinator != nil {
+		coordinatorID = coordinator.ID
+	}
 	line := func(personID, occasion, summary string) {
 		// Only a member of the board's area is told.
 		if !slices.Contains(members, personID) {
@@ -386,11 +413,18 @@ func (s *Server) tellOfAConsoleEntry(board *Board, author *Person, entry *Consol
 		s.notify(&Notification{
 			PersonID: personID, Occasion: occasion, ActorID: author.ID, AreaID: board.AreaID,
 			SubjectType: "board", SubjectID: board.ID, SubjectTitle: board.Title, Summary: summary + board.Title,
+			CoordinatorID: coordinatorID,
 		})
 	}
 	if kindOf(author) == "agent" {
 		if entry.Kind == "waiting" {
 			line(author.PrincipalID, "console.waiting", "Waiting for you in the coordinator console of ")
+		}
+		return
+	}
+	if coordinator != nil {
+		if agent := s.People[coordinator.AgentID]; agent != nil && !agent.Retired {
+			line(agent.ID, "console.message", "New in the coordinator console of ")
 		}
 		return
 	}
@@ -406,13 +440,29 @@ func (s *Server) tellOfAConsoleEntry(board *Board, author *Person, entry *Consol
 	}
 }
 
-func (s *Server) consoleEntryResource(entry *ConsoleEntry) map[string]any {
+func (s *Server) consoleEntryResource(entry *ConsoleEntry, reader *Person) map[string]any {
 	author := s.People[entry.AuthorID]
-	return map[string]any{
+	resource := map[string]any{
 		"seq": entry.Seq, "kind": entry.Kind,
 		"author":  map[string]any{"id": author.ID, "name": author.Name, "kind": kindOf(author)},
 		"session": nullable(entry.Session), "text": entry.Text, "html": consoleHTML(entry.Text), "createdAt": timestamp(entry.CreatedAt),
 	}
+	if !s.KnowsNoCoordinators {
+		resource["ref"] = nil
+		if entry.RefBoardID != "" {
+			resource["ref"] = s.consoleRefResource(s.boardByID(entry.RefBoardID), reader)
+		}
+	}
+	return resource
+}
+
+func (s *Server) boardByID(id string) *Board {
+	for _, board := range s.Boards {
+		if board.ID == id {
+			return board
+		}
+	}
+	return nil
 }
 
 var consoleBold = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)

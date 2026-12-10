@@ -148,5 +148,13 @@ func (s *Server) claimResource(board *Board, person *Person) any {
 	if !s.knowsNoCoordinatorNotes() {
 		entry["notes"] = s.coordinatorNotesSummary(board, person)
 	}
+	if !s.KnowsNoCoordinators {
+		entry["coordinator"] = nil
+		if c := s.coordinatorOf(board, person); c != nil {
+			if coordinator := s.coordinatorOfTheClaim(person, c.Session); coordinator != nil {
+				entry["coordinator"] = s.sessionCoordinatorResource(coordinator, person)
+			}
+		}
+	}
 	return entry
 }

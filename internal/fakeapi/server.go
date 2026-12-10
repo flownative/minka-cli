@@ -633,6 +633,15 @@ type Server struct {
 	// none.
 	KnowsNoConsole bool
 
+	// KnowsNoCoordinators makes the server answer like a Minka from before a
+	// coordinator kept the console across its boards: its addresses are
+	// unknown, a claim names none and an entry no board.
+	KnowsNoCoordinators bool
+
+	// SessionCoordinators are the coordinators of all people, in the order
+	// they were made.
+	SessionCoordinators []*SessionCoordinator
+
 	// KnowsNoCoordinatorNotes makes the server answer like a Minka from
 	// before the coordination notes: their addresses are unknown, a claim
 	// names no notes, and a session that takes a board over leaves no entry
@@ -704,6 +713,11 @@ type Server struct {
 	// lets a test write the notes between the read and the write, as another
 	// session would.
 	BeforeWritingCoordinatorNotes func(*Console)
+
+	// BeforeWritingNotesOfACoordinator is called with the coordinator of
+	// every write of its notes, as BeforeWritingCoordinatorNotes is for a
+	// board.
+	BeforeWritingNotesOfACoordinator func(*SessionCoordinator)
 
 	// NewerMeetingFields are fields a newer Minka might add to a meeting,
 	// which every answer with a meeting then carries beside its own.

@@ -316,6 +316,9 @@ func consoleLinesOf(s *Server, person *Person) []string {
 // agent of the owner at once.
 func TestTheFakeRingsTheOtherSideAndSettlesItsLinesWithTheMark(t *testing.T) {
 	s, f := newSpeakingArea(t)
+	// Every agent holding the board is rung only where no coordinator takes
+	// the entry.
+	s.KnowsNoCoordinators = true
 	second := &Person{ID: newID(), Name: "Claude 2 (Bruno)", PrincipalID: f.Bruno.ID}
 	idle := &Person{ID: newID(), Name: "Claude 3 (Bruno)", PrincipalID: f.Bruno.ID}
 	ankes := &Person{ID: newID(), Name: "Claude (Anke) 2", PrincipalID: f.Anke.ID}
