@@ -51,8 +51,7 @@ type EventTime struct {
 
 // EventOccurrence is one time an event takes place at in a span. Day is the
 // day the schedule of a series gives for it, which stays the same where the
-// occurrence was moved and is what names its meeting; it is nil for an event
-// that does not repeat, and from a Minka that knows no meetings.
+// occurrence was moved; it is nil for an event that does not repeat.
 type EventOccurrence struct {
 	EventTime
 	Day *string `json:"day"`

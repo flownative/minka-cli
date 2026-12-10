@@ -127,11 +127,11 @@ sentence, reason, body, day, who decided, event and votes, the counts
 included. A change of the
 status or of the earlier decision makes none. They are the team's alone.
 
-The three counts are whole numbers, each null where nobody counted. The
-outcome of a meeting writes them ([Meetings](meetings.md#the-outcome)); the
+The three counts are whole numbers, each null where nobody counted. Only the
+meetings of an earlier Minka wrote them ([C-238](../decisions.md#c-238)); the
 `decisions` commands read them and have no flag for them. The text view of
-`show` and of a version gives the counts and the note in one line, as the
-outcome of a meeting does: `Votes: 7 for, 2 against, Show of hands`.
+`show` and of a version gives the counts and the note in one line:
+`Votes: 7 for, 2 against, Show of hands`.
 
 ## Writing
 

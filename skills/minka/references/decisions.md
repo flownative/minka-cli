@@ -48,11 +48,10 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
 - Before you work in an area, read what holds: `decisions tools
   <areaId>` names the tools, `decisions list <toolId> --holds` the
   decisions in force, each with its ID, sentence and reason. Nothing is paged.
-  `decisions show <decisionId>` gives the whole decision, with the votes a
-  meeting counted: `votesFor`, `votesAgainst`, `abstentions` (each null where
-  nobody counted) beside the note `votes`; a version carries them too. Only
-  `events meeting outcome` writes the counts: `decisions create` and `edit`
-  have no flag for them.
+  `decisions show <decisionId>` gives the whole decision, with the votes
+  counted: `votesFor`, `votesAgainst`, `abstentions` (each null where
+  nobody counted) beside the note `votes`; a version carries them too.
+  `decisions create` and `edit` have no flag for the counts.
 - Every status is listed unless `--status` names one. A status is named by
   its ID or by its **role**, in any case: `draft`, `proposed`, `holds`,
   `superseded`, `revoked`, `rejected`. "In force" is no role (exit 9
@@ -113,8 +112,8 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   one fail, the error carries `data.created`, `data.labelled` and
   `data.notLabelled` — the decision is written, put the rest on with
   `decisions label`.
-- Several decisions that share their fields, such as the votes of one
-  meeting: `--title` more than once, or `--titles-from <file|->` with one
+- Several decisions that share their fields, such as several taken in
+  one session: `--title` more than once, or `--titles-from <file|->` with one
   sentence per line (empty lines are left out, everything else goes as
   typed: the CLI strips no list markers as the web form does, so leave them
   off; `--titles-from -` beside `--body -` exits 1). They go in one request, all or none, in

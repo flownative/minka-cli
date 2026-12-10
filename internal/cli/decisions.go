@@ -290,8 +290,8 @@ func (a *app) newDecisionsShowCmd() *cobra.Command {
 		Use:   "show <decisionId> [<decisionId>...]",
 		Short: "Show decisions with their body and comments, or in brief",
 		Long: `Shows a decision: its sentence, reason and status, who decided, when and in
-which event, the votes (votesFor, votesAgainst and abstentions as a meeting
-counted them, and the note votes), the day of its review, the earlier decision
+which event, the votes (the counts votesFor, votesAgainst and abstentions,
+and the note votes), the day of its review, the earlier decision
 it supersedes or revokes and the later ones that took its place, its labels,
 its body and its comments. In text
 output the body is converted to Markdown, which decisions edit --body turns
@@ -1895,4 +1895,22 @@ func statusSetByLine(setBy *api.DecisionStatusSetBy) string {
 		who += ", an agent"
 	}
 	return fmt.Sprintf("Status set: %s by %s", formatTime(setBy.At), who)
+}
+
+// describeVotes says how a vote went: the counts that were counted, then the
+// note; empty where there is neither.
+func describeVotes(votesFor, votesAgainst, abstentions *int, note *string) string {
+	var parts []string
+	for _, count := range []struct {
+		value *int
+		what  string
+	}{{votesFor, "for"}, {votesAgainst, "against"}, {abstentions, "abstained"}} {
+		if count.value != nil {
+			parts = append(parts, fmt.Sprintf("%d %s", *count.value, count.what))
+		}
+	}
+	if note != nil {
+		parts = append(parts, *note)
+	}
+	return strings.Join(parts, ", ")
 }

@@ -110,10 +110,13 @@ type CalendarEvent struct {
 	// the schedule gives.
 	CancelledDays []string
 	MovedDays     map[string]EventMove
+}
 
-	// Meetings are the agendas of the event by the day it meets on; an event
-	// that does not repeat keeps its one under the empty day.
-	Meetings map[string]*Meeting
+// EventMove is the time one occurrence of a series takes place at instead of
+// the one its schedule gives.
+type EventMove struct {
+	StartsAt, EndsAt  *time.Time
+	FirstDay, LastDay string
 }
 
 // EventRepetition is how an event repeats: its schedule, and for a timed
@@ -150,7 +153,6 @@ func (s *Server) registerCalendarRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/events/{eventId}", s.authenticated(s.event))
 	mux.HandleFunc("PATCH /api/v1/events/{eventId}", s.authenticated(s.updateEvent))
 	mux.HandleFunc("DELETE /api/v1/events/{eventId}", s.authenticated(s.removeEvent))
-	s.registerMeetingRoutes(mux)
 	s.registerCommentRoutes(mux, "events/{eventId}")
 }
 
@@ -988,9 +990,7 @@ func (s *Server) eventLineResource(tool *CalendarTool, event *CalendarEvent, occ
 	times := []any{}
 	for _, occurrence := range occurrences {
 		resource := occurrenceResource(occurrence)
-		if !s.KnowsNoMeetings {
-			resource["day"] = nullable(occurrence.day)
-		}
+		resource["day"] = nullable(occurrence.day)
 		times = append(times, resource)
 	}
 	line["occurrences"] = times

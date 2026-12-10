@@ -104,8 +104,8 @@ type Decision struct {
 	EventID   string // the event it was taken in, empty for none
 	Votes     string // the note beside the counts
 
-	// The votes counted, each nil where nobody counted. Only the outcome of
-	// a meeting writes them.
+	// The votes counted, each nil where nobody counted. Only a meeting of an
+	// earlier Minka wrote them.
 	VotesFor     *int
 	VotesAgainst *int
 	Abstentions  *int
@@ -1414,4 +1414,11 @@ func agendaNumberOf(decision *Decision) any {
 		return nil
 	}
 	return decision.AgendaNumber
+}
+
+func countOrNil(count *int) any {
+	if count == nil {
+		return nil
+	}
+	return *count
 }

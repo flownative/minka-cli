@@ -78,7 +78,7 @@ var notificationKinds = []string{
 	"comment.written", "post.added", "checkinAnswer.added", "checkinQuestion.asked",
 	"calendarEvent.participantAdded", "calendarEvent.moved", "calendarEvent.dayMoved", "calendarEvent.dayCanceled",
 	"calendarEvent.startsSoon", "reminder.due", "person.mentioned", "person.mentionedPrivately",
-	"board.conventionsChanged", "meeting.closed", "console.message", "console.waiting",
+	"board.conventionsChanged", "console.message", "console.waiting",
 }
 
 // reactionKind is the occasion of a reaction, which the bell rolls up into one
