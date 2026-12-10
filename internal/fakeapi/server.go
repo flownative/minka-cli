@@ -350,6 +350,8 @@ type Upload struct {
 	// every other file. Nothing here reads a picture, so it is a shorter run
 	// of bytes of its own rather than a rendering of the original.
 	Display []byte
+	// PixelDensity is 2 for a picture shown at half its pixels; 0 counts as 1.
+	PixelDensity int
 
 	// UploaderID is who stored the file. Only they can put it into an upload
 	// of a Docs & Files tool, and only while it stands nowhere yet.
@@ -1272,6 +1274,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 	mux.HandleFunc("GET /api/v1/uploads/{blobId}/{variant}", s.answeringInBytes(s.fileBytes))
 	s.registerFilesRoutes(mux)
 	s.registerFilesLockRoutes(mux)
+	s.registerDocumentPictureRoutes(mux)
 	s.registerSearchRoutes(mux)
 	s.registerTodosRoutes(mux)
 	s.registerCheckinsRoutes(mux)

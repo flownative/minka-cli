@@ -108,6 +108,10 @@ type Document struct {
 	// CoEditing is set while the document has a co-editing log from its page,
 	// nil otherwise.
 	CoEditing *CoEditing
+
+	// PictureKeys are the keys its pictures were given, by blob ID; a file
+	// keeps its key after another took its place.
+	PictureKeys map[string]string
 	EntryState
 }
 

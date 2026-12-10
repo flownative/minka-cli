@@ -39,6 +39,8 @@ func TestIdentifiersAreEscapedInThePath(t *testing.T) {
 	_, _ = client.Trash(context.Background(), "p/t")
 	_, _ = client.UploadToArea(context.Background(), "p/q", "../plan.png", "image/png", strings.NewReader("x"), 1)
 	_, _ = client.NextCard(context.Background(), "../b")
+	_, _ = client.KeyDocumentPicture(context.Background(), "d", "guide/stage.png", "", "stage.png")
+	_, _ = client.ReplaceDocumentPicture(context.Background(), "../d", "a/b?c", "stage.png", "image/png", 2, strings.NewReader("x"), 1)
 
 	want := []string{
 		"/api/v1/cards/..%2Fme",
@@ -59,6 +61,8 @@ func TestIdentifiersAreEscapedInThePath(t *testing.T) {
 		"/api/v1/areas/p%2Ft/trash",
 		"/api/v1/areas/p%2Fq/uploads",
 		"/api/v1/boards/..%2Fb/next-card",
+		"/api/v1/documents/d/pictures/guide%2Fstage.png",
+		"/api/v1/documents/..%2Fd/pictures/a%2Fb%3Fc/replacement",
 	}
 	if !slices.Equal(paths, want) {
 		t.Errorf("paths\n got: %q\nwant: %q", paths, want)
