@@ -3409,3 +3409,22 @@ not. **Why:** the coordinator holds one console across its boards, and a line
 per board, or a mark the board commands never move, would show the same
 entries as new again and again. **Implemented as:** `newsWait.foldConsoleLines`,
 `newsWait.coordinatorOf`, `newsFilter.lets`, `app.markTheCoordinatorsAlong`.
+
+<a id="c-235"></a>
+## C-235 — Decisions are looked up in brief, and searched within one tool
+
+*Applies to: `decisions show`, `decisions search`*
+
+`decisions show` takes several decisions and reads them all before it shows
+one; `--brief` gives each as a line of short identifier, status and sentence,
+then the reason, who decided by name and the decisions that took its place,
+`--body` adds the body. `decisions search <toolId> <term>` searches the tool's
+area with Minka's search for decisions, keeps those of the tool once each and
+reads each kept one for its status, up to `--limit`, at most 100. Both brief forms write
+their text also where standard output is no terminal; `--json` and `--quiet`
+give the data. A short identifier is looked up by Minka alone, without tool,
+under a former prefix and with leading zeros. **Why:** an agent looks a
+decision up for the few lines that hold, and an envelope, addresses and
+comments cost it tokens without telling it more. **Implemented as:**
+`app.showDecisions`, `renderDecisionBrief`, `session.decisionsFound`,
+`app.textUnlessAsked`.

@@ -14,6 +14,8 @@ minka decisions tool <toolId> --json
 minka decisions statuses <toolId> --json
 minka decisions list <toolId> [--holds | --status <id|role|all>] [--label <label>] [--applies-to-card <card> | --applies-to-event <eventId>] [--set-by-agent] --json
 minka decisions show <decision> --json
+minka decisions show <decision>... --brief [--body]
+minka decisions search <toolId> <term>... [--limit <n>]
 minka decisions create --tool <toolId> --title "The sentence" [--reason "Why."] [--body - < more.md] [--status <id|role>] [--decided-on YYYY-MM-DD] [--decided-by <id|me|name>]... [--event <eventId>] [--votes "5 : 1"] [--applies-to-card <card> | --applies-to-event <eventId>] [--valid-until YYYY-MM-DD] [--review-on YYYY-MM-DD] [--supersedes <decision> | --revokes <decision>] [--audience everybody|chosen|nobody] [--notify <person>]... [--visible-to-clients] [--label <label>]... --json
 minka decisions create --tool <toolId> (--title "First" --title "Second"... | --titles-from <file|->) [--decided-on …] [--decided-by …]... [--event …] [--status …] [--applies-to-card … | --applies-to-event …] [--audience … [--notify …]...] [--visible-to-clients] [--label <label>]... --json
 minka decisions create --tool <toolId> --from decisions.json --json
@@ -39,6 +41,13 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
 ```
 
 ## Looking up what holds
+
+- To look a decision up, `decisions show ENT-14 E-003 --brief` prints for
+  each one line of identifier, status and sentence, then reason, who decided
+  and what took its place; `--body` adds the body. The short identifier is
+  enough, under a former prefix and with leading zeros as well. `decisions
+  search <toolId> <term>` prints one line per decision found in that tool.
+  Both print plain text even when piped; add `--json` for every field.
 
 - Before you work in an area, read what holds: `decisions tools
   <areaId>` names the tools, `decisions list <toolId> --holds` the

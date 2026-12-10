@@ -464,7 +464,8 @@ the fake, not live.
 
 The decisions of a Decisions tool are read with `decisions tools`, `tool`,
 `statuses`, `list` (`--holds`, `--status`, `--label`, `--applies-to-card`,
-`--applies-to-event`), `show` and `versions list`/`show`, and written with
+`--applies-to-event`), `show` (several at once, `--brief` with `--body`),
+`search` within one tool and `versions list`/`show`, and written with
 `decisions create` (several at once, all or none, with `--title` more than
 once or `--titles-from`, labels with `--label`; several with fields of their
 own with `--from`), `edit`, `status`,
