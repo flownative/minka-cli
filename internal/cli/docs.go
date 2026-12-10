@@ -714,7 +714,7 @@ Without --title the upload is named after the file. A title cannot be empty:
 			var file *fileToStore
 			if storing {
 				var err error
-				if file, err = openFileToStore(args[0], name, contentType); err != nil {
+				if file, err = openFileToStore(args[0], name, contentType, fileLimit); err != nil {
 					return err
 				}
 				defer file.close()

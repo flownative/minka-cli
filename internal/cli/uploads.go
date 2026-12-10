@@ -25,6 +25,10 @@ const maxUploadBytes = 100 << 20
 // reader to work out what would fit.
 const maxUploadSize = "100 MiB"
 
+// fileLimit says what Minka takes for a file; a refusal of a file that is
+// certainly too big ends with the limit of what was being stored.
+const fileLimit = "Minka takes at most " + maxUploadSize + " for one file"
+
 func (a *app) newUploadsCmd() *cobra.Command {
 	return group("uploads", "Put files into an area or a conversation and hang them in texts",
 		a.newUploadsCreateCmd(),
@@ -344,7 +348,7 @@ without an error, so read the text back after saving if you want to be sure.
 				return err
 			}
 
-			file, err := openFileToStore(args[0], name, contentType)
+			file, err := openFileToStore(args[0], name, contentType, fileLimit)
 			if err != nil {
 				return err
 			}
@@ -419,8 +423,9 @@ func (f *fileToStore) close() {
 }
 
 // openFileToStore opens a file for storing. A file that is certainly too big
-// is refused here, where it costs nothing, rather than after it travelled.
-func openFileToStore(path, name, contentType string) (*fileToStore, error) {
+// is refused here, where it costs nothing, rather than after it travelled,
+// and limit says what Minka takes for this kind of file.
+func openFileToStore(path, name, contentType, limit string) (*fileToStore, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, &Error{Code: CodeUsage, Message: fmt.Sprintf("cannot read %s: %v", path, err)}
@@ -433,7 +438,7 @@ func openFileToStore(path, name, contentType string) (*fileToStore, error) {
 	case info.IsDir():
 		refusal = &Error{Code: CodeUsage, Message: fmt.Sprintf("%s is a directory, not a file", path)}
 	case info.Size() > maxUploadBytes:
-		refusal = &Error{Code: CodeUsage, Message: fmt.Sprintf("%s is %s, and Minka takes at most %s", path, fileSize(info.Size()), maxUploadSize)}
+		refusal = &Error{Code: CodeUsage, Message: fmt.Sprintf("%s is %s, and %s", path, fileSize(info.Size()), limit)}
 	}
 	if refusal != nil {
 		_ = file.Close()
@@ -464,7 +469,7 @@ func storeRefusal(s *session, err error) *Error {
 	case "contentTypeMismatch":
 		e.Hint = "The bytes and the media type disagree, and one of the two is a picture Minka shows. Give the right type with --content-type."
 	case "tooLarge":
-		e.Hint = "Minka takes at most " + maxUploadSize + " for one file."
+		e.Hint = fileLimit + "."
 	}
 	return e
 }

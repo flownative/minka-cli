@@ -20,6 +20,10 @@ const picturePlaceHelp = `<kind> is logo or banner; --dark names the variant for
 shows a lone dark picture in both themes and a lone light one in dark mode,
 so the dark variant is only needed where it differs.`
 
+// areaPictureLimit says what Minka takes for a picture of an area, which is
+// less than for a file.
+const areaPictureLimit = "Minka takes a picture of at most 10 MB by default; its installation may set another limit"
+
 func (a *app) newAreasPicturesCmd() *cobra.Command {
 	return group("pictures", "Read, put in and take out the logo and the banner of an area",
 		a.newAreasPicturesShowCmd(),
@@ -94,7 +98,7 @@ them.`,
 			if err != nil {
 				return err
 			}
-			file, err := openFileToStore(args[2], "", "")
+			file, err := openFileToStore(args[2], "", "", areaPictureLimit)
 			if err != nil {
 				return err
 			}
@@ -382,7 +386,7 @@ func areaPicturesRefusal(s *session, err error) *Error {
 	}
 	switch e.APICode {
 	case "tooLarge":
-		e.Hint = "Minka takes a picture of at most 10 MB by default; its installation may set another limit."
+		e.Hint = areaPictureLimit + "."
 	case "notAnImage":
 		e.Hint = "Minka takes JPEG, PNG, GIF, WebP and HEIC, and no SVG."
 	}
