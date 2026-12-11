@@ -65,3 +65,23 @@ func TestADecisionTakesAFreeNumber(t *testing.T) {
 		t.Errorf("a batch numbered %v and %v, want DEC-30 below the counter and DEC-41 behind 40", first, second)
 	}
 }
+
+// A number of twelve digits leaves the sequence no room to count on and is
+// refused, leading zeros aside, in base 32 and in decimal alike.
+func TestAChosenNumberLeavesTheSequenceRoom(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	f.Board.Prefix = "MNK"
+	cards := "/api/v1/boards/" + f.Board.ID + "/cards"
+	decisions := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
+	for _, c := range []struct{ name, path, body, want string }{
+		{"eleven digits in base 32", cards, `{"title":"Room","number":"ZZZZZZZZZZZ"}`, "201"},
+		{"twelve digits in base 32", cards, `{"title":"Full","number":"100000000000"}`, "422 cardNumberInvalid"},
+		{"eleven digits under a leading zero", cards, `{"title":"Zero","number":"0YYYYYYYYYYY"}`, "201"},
+		{"eleven digits in decimal", decisions, `{"title":"Room","number":"99999999999"}`, "201"},
+		{"twelve digits in decimal", decisions, `{"title":"Full","number":100000000000}`, "422 decisionNumberInvalid"},
+	} {
+		if got, _ := answerTo(t, s, f.Token, http.MethodPost, c.path, c.body); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}
