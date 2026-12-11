@@ -88,6 +88,21 @@ func (s *Server) cardShortIDsOf(board *Board) []string {
 	return shortIDs
 }
 
+// sequenceCardShortIDsOf are the short identifiers of the cards on every board
+// that shares the board's number sequence.
+func (s *Server) sequenceCardShortIDsOf(board *Board) []string {
+	if board.Prefix == "" {
+		return s.cardShortIDsOf(board)
+	}
+	var shortIDs []string
+	for _, other := range s.Boards {
+		if other.Prefix == board.Prefix {
+			shortIDs = append(shortIDs, s.cardShortIDsOf(other)...)
+		}
+	}
+	return shortIDs
+}
+
 // decisionShortIDsOf are the short identifiers of a tool's decisions.
 func decisionShortIDsOf(tool *DecisionsTool) []string {
 	shortIDs := make([]string, len(tool.Decisions))
