@@ -302,9 +302,13 @@ func labelNamedOnABoard(labels []api.Label, boardID, name string) (api.Label, er
 		Hint:    "Give the label's ID. Candidates: " + strings.Join(candidates, ", ")}
 }
 
-// newCardLabelRefusal names the way on where Minka refused the labels of a
-// new card, and leaves every other refusal as it is.
-func newCardLabelRefusal(e *Error, boardID string) *Error {
+// newCardRefusal names the way on where Minka refused the labels or the
+// number of a new card, and leaves every other refusal as it is.
+func newCardRefusal(e *Error, boardID string) *Error {
+	if hint, ok := chosenNumberHint(e.APICode); ok {
+		e.Hint = hint
+		return e
+	}
 	switch e.APICode {
 	case apiCodeLabelsShareAScope:
 		e.Hint = "A card takes one label of each scope, the part before \"::\": give only one of them. The scopes of the board's labels show in: minka labels list --board " + boardID

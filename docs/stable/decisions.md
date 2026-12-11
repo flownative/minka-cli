@@ -181,8 +181,21 @@ counted in the file with the empty ones. `decisionsMissing` and
 `decisionsTooMany` (beyond 100, left to Minka) and `labelsShareAScope` get a
 hint; a client sending labels is 404.
 
+## Chosen numbers
+
+`--number` sends `number` for one decision, and `numbers` for several: one
+per sentence in their order, `null` for one given as `-`. Another count than
+the sentences', or an empty value, is exit 1 before any request; Minka's own
+`decisionNumbersMismatch` gets a hint all the same. `cards create --number`
+sends a card's `number` the same way. A taken number is 422
+`decisionNumberTaken` or `cardNumberTaken`, an unreadable one
+`decisionNumberInvalid` or `cardNumberInvalid`, each exit 9 with a hint and
+nothing written. The CLI leaves the spelling to Minka, which alone knows the
+notation of the sequence ([C-239](../decisions.md#c-239)).
+
 `--from <file|->` writes several: a JSON list of objects in Minka's names of
-the fields of a new decision, a body as Markdown unless `--body-format html`,
+the fields of a new decision, `labelIds` and `number` among them, a body as
+Markdown unless `--body-format html`,
 taken as written: a body of `-` is no call for stdin.
 A field Minka does not take is exit 1 before any request; IDs and the
 status go out in lowercase. `--from` is for decisions with fields of their

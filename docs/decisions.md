@@ -3484,3 +3484,20 @@ of an occurrence stays, and the vote counts a meeting wrote are still read.
 such command would meet an address that no longer exists.
 **Implemented as:** `cli.newEventsCmd`, `fakeapi.Server`, see
 [Calendars and events](stable/calendar.md).
+
+<a id="c-239"></a>
+## C-239 — A new card or decision may choose its number, and a search may stay in a Decisions tool
+
+*Applies to: `cards create`, `decisions create`, `search`*
+
+`--number` chooses a free number for a new card or decision; several
+decisions take it once per sentence in their order, `-` for one left to the
+next, and a `--from` entry takes `number` and `labelIds`. The spelling is
+left to Minka; the four refusals get a hint each. `search --tool` takes a
+Decisions tool as well, `--kind` there has to name `files` or `decisions`,
+and a decision hit shows its status. Decided by Robert on #MNK-196.
+**Why:** the decision register moves into Minka keeping its numbers (minka
+E-630 on #MNK-18Z, script import on #MNK-191).
+**Implemented as:** `cli.chosenDecisionNumbers`, `cli.chosenNumberHint`,
+`cli.renderSearchHits`, `fakeapi.chosenNumber`, see
+[Decisions](stable/decisions.md) and [Search](stable/search.md).

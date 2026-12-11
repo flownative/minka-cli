@@ -94,8 +94,8 @@ the documentation says what holds; how it came about is in git.
   the order set by hand, the export of a book into files and what a run never
   touches — before any work on `docs`.
 - [Search](stable/search.md): What a search finds across Minka and what never,
-  the kinds and the area it is narrowed to, the search within a tool or a
-  folder, what is checked before a request, its pages and the stop at offset
+  the kinds and the area it is narrowed to, the search within a Docs & Files
+  or Decisions tool or a folder, what is checked before a request, its pages and the stop at offset
   500, what a hit names and leads to, what an older Minka answers — before any
   work on `search`.
 - [Labels](stable/labels.md): Where a label is kept and reached, its name
@@ -147,8 +147,8 @@ the documentation says what holds; how it came about is in git.
   when, a status named by its ID or its role in any case, who decided, several
   written from a file and where such a run stops, the fields cleared by
   `--no-…`, the earlier decision that moves only while the new one holds, what
-  the API offers no address for, the order of the refusals — before any work
-  on `decisions`.
+  the API offers no address for, the order of the refusals, a number chosen
+  for a new decision or card — before any work on `decisions`.
 - [Calendars and events](stable/calendar.md): What a span hands over and whose
   days it reads, the series that stands in it once with its occurrences, the
   time given as moments or days, the zone a series keeps its clock time in,

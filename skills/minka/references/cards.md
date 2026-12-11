@@ -344,6 +344,12 @@ minka cards unsubscribe <cardId> <person> --json
 - `cards create --label <label>` (repeatable) gives the card labels of its
   board or area, by ID or name; see [Labels](labels.md).
 - New cards go to the top of their column.
+- `cards create --number <n>` gives the card that number instead of the next,
+  spelled as the board's sequence spells it, such as `196` or `18Z`. A number
+  a card on the board's number sequence bears (a shared sequence spans
+  boards), in the archive too, exits 9 with
+  `cardNumberTaken`, one that is no number `cardNumberInvalid`; nothing is
+  created. One at or above the next number moves the sequence behind it.
 - A card read by itself carries `subscribers` as `{id, name}`, sorted by
   name: the people it notifies about comments, its due date and completion.
   Minka subscribes people by itself when they create a card, are assigned or

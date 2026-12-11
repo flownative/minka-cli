@@ -304,7 +304,7 @@ minka boards show <boardId> --json
 minka cards mine [--board <boardId>] [--column <column>] --json
 minka cards next --board <boardId> --json
 minka cards show <cardId> --json  # stepOf: the cards it is a step of
-minka cards create --board <boardId> --title "Title" [--column <column>] [--assignee <person>]... [--label <label>]... [--due YYYY-MM-DD] [--description - < body.md] --json
+minka cards create --board <boardId> --title "Title" [--column <column>] [--assignee <person>]... [--label <label>]... [--due YYYY-MM-DD] [--number <n>] [--description - < body.md] --json
 minka cards edit <cardId> [--title "New"] [--due YYYY-MM-DD] [--description - < body.md] --json
 minka cards move <cardId> --column <column> [--on-hold] [--top | --bottom | --after <cardId> | --before <cardId>] --json
 minka cards done <cardId> --json
@@ -340,7 +340,7 @@ minka work start <card> [--session <id>] --json
 minka work stop [<card>] [--all] [--session <id>] --json
 minka work list [--session <id>] --json
 minka search <term>... [--kind board|posts|todos|files|calendar|decisions|chat|conversation]... [--area <areaId>] [--limit N] --json
-minka search <term>... (--folder <folderId> | --tool <toolId> | both) [--limit N] --json
+minka search <term>... (--folder <folderId> | --tool <toolId> | both) [--limit N] --json  # --tool: Docs & Files or Decisions
 ```
 
 `<column>` is a column ID, a type (`triage`, `not_now`, `done`) or a title
