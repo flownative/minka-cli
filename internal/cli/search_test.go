@@ -15,6 +15,7 @@ type searchData struct {
 	Hits []struct {
 		Kind, ID, Title, AppURL string
 		Section                 *struct{ Heading, Anchor string }
+		Status                  *struct{ Name string }
 	} `json:"hits"`
 	Next *string `json:"next"`
 }
@@ -100,7 +101,7 @@ func TestASearchSendsItsTermAndScope(t *testing.T) {
 
 // What Minka would refuse, or answer with nothing or the best match without a
 // word, is refused before any request: an unknown kind, kinds without files
-// beside a tool or a folder, an area beside them, an unknown order and an
+// or decisions beside a tool, without files beside a folder, an area beside them, an unknown order and an
 // offset beyond the deepest one.
 func TestASearchIsCheckedBeforeItGoesOut(t *testing.T) {
 	e := newTestEnv(t)
@@ -114,7 +115,8 @@ func TestASearchIsCheckedBeforeItGoesOut(t *testing.T) {
 		{"an empty kind between commas", []string{"search", "tent", "--kind", "chat,"}},
 		{"a kind in capitals", []string{"search", "tent", "--kind", "Board"}},
 		{"all is no kind", []string{"search", "tent", "--kind", "all"}},
-		{"kinds without files beside a tool", []string{"search", "tent", "--tool", f.Files.ID, "--kind", "board", "--kind", "chat"}},
+		{"kinds without files or decisions beside a tool", []string{"search", "tent", "--tool", f.Files.ID, "--kind", "board", "--kind", "chat"}},
+		{"decisions beside a folder", []string{"search", "tent", "--folder", f.Folder.ID, "--kind", "decisions"}},
 		{"kinds without files beside a folder", []string{"search", "tent", "--folder", f.Folder.ID, "--kind", "posts"}},
 		{"an area beside a tool", []string{"search", "tent", "--tool", f.Files.ID, "--area", f.Area.ID}},
 		{"an area beside a folder", []string{"search", "tent", "--folder", f.Folder.ID, "--area", f.Area.ID}},
@@ -346,5 +348,29 @@ func TestASearchQuietPrintsTheHitsAndNext(t *testing.T) {
 	data := decodeSearch(t, json.RawMessage(r.stdout))
 	if len(data.Hits) == 0 || !strings.Contains(r.stdout, `"next"`) {
 		t.Fatalf("stdout %s", r.stdout)
+	}
+}
+
+// A search within a Decisions tool sends the tool and names the status of
+// each decision found.
+func TestASearchWithinADecisionsToolNamesTheStatus(t *testing.T) {
+	e := newTestEnv(t)
+	f := e.fixture
+
+	before := len(e.server.Requests())
+	env, r := e.runJSON("", "search", "mondays", "--tool", f.Decisions.ID, "--kind", "decisions")
+	expectCode(t, r, ExitOK)
+	if q := searchRequests(e, before)[0]; q.Get("toolId") != f.Decisions.ID || q.Get("kinds") != "decisions" {
+		t.Fatalf("query %v", q)
+	}
+	data := decodeSearch(t, env.Data)
+	if len(data.Hits) != 1 || data.Hits[0].ID != f.Decision.ID || data.Hits[0].Status == nil || data.Hits[0].Status.Name != "In force" {
+		t.Fatalf("data %s", env.Data)
+	}
+
+	text := e.run("", "search", "mondays", "--tool", f.Decisions.ID, "--styled")
+	expectCode(t, text, ExitOK)
+	if !strings.Contains(text.stdout, "decision We meet on Mondays (in "+f.Area.Name+", status In force)") {
+		t.Fatalf("text:\n%s", text.stdout)
 	}
 }

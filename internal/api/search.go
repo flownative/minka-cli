@@ -34,6 +34,10 @@ var SearchKinds = []string{"board", "posts", "todos", "files", "calendar", "deci
 // search within a Files tool or a folder finds.
 const SearchKindFiles = "files"
 
+// SearchKindDecisions is the kind of the decisions, which are all a search
+// within a Decisions tool finds.
+const SearchKindDecisions = "decisions"
+
 // The kinds of hit a search finds.
 const (
 	SearchHitCard         = "card"
