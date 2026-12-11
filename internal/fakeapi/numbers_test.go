@@ -65,3 +65,47 @@ func TestADecisionTakesAFreeNumber(t *testing.T) {
 		t.Errorf("a batch numbered %v and %v, want DEC-30 below the counter and DEC-41 behind 40", first, second)
 	}
 }
+
+// A number of twelve digits leaves the sequence no room to count on and is
+// refused, leading zeros aside, in base 32 and in decimal alike.
+func TestAChosenNumberLeavesTheSequenceRoom(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	f.Board.Prefix = "MNK"
+	cards := "/api/v1/boards/" + f.Board.ID + "/cards"
+	decisions := "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"
+	for _, c := range []struct{ name, path, body, want string }{
+		{"eleven digits in base 32", cards, `{"title":"Room","number":"ZZZZZZZZZZZ"}`, "201"},
+		{"twelve digits in base 32", cards, `{"title":"Full","number":"100000000000"}`, "422 cardNumberInvalid"},
+		{"eleven digits under a leading zero", cards, `{"title":"Zero","number":"0YYYYYYYYYYY"}`, "201"},
+		{"eleven digits in decimal", decisions, `{"title":"Room","number":"99999999999"}`, "201"},
+		{"twelve digits in decimal", decisions, `{"title":"Full","number":100000000000}`, "422 decisionNumberInvalid"},
+	} {
+		if got, _ := answerTo(t, s, f.Token, http.MethodPost, c.path, c.body); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+// A board of a decimal sequence takes digits only, and a number a card bears
+// on another board of the same sequence is taken, though nobody sees that one.
+func TestACardTakesANumberOfItsSequence(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	f.Board.Prefix, f.Board.DecimalNumbers = "MNK", true
+	f.OtherBoard.Prefix, f.OtherBoard.DecimalNumbers = "MNK", true
+	f.OtherCard.ShortID = "MNK-7"
+	path := "/api/v1/boards/" + f.Board.ID + "/cards"
+
+	for _, c := range []struct{ name, body, want string }{
+		{"letters in a decimal sequence", `{"title":"Odd","number":"1A"}`, "422 cardNumberInvalid"},
+		{"taken on another board of the sequence", `{"title":"Twice","number":"07"}`, "422 cardNumberTaken"},
+		{"free in the sequence", `{"title":"Free","number":"12"}`, "201"},
+	} {
+		if got, _ := answerTo(t, s, f.Token, http.MethodPost, path, c.body); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	f.OtherBoard.Prefix = "SEC"
+	if got, _ := answerTo(t, s, f.Token, http.MethodPost, path, `{"title":"Apart","number":"7"}`); got != "201" {
+		t.Errorf("a number of a board of another sequence: %s, want 201", got)
+	}
+}

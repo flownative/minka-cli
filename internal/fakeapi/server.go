@@ -188,7 +188,11 @@ type Board struct {
 	FormerPrefixes []string
 	// Prefix is what a card created with a chosen number is named under,
 	// such as "MNK"; empty leaves that card without a short identifier too.
+	// Boards of one prefix share its number sequence.
 	Prefix string
+	// DecimalNumbers stands for a sequence that counts in digits only; the
+	// boards sharing it set it alike.
+	DecimalNumbers bool
 }
 
 type Column struct {
@@ -2218,7 +2222,7 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 	if !ok {
 		return
 	}
-	number, ok := chosenNumber(w, fields["number"], "card", false)
+	number, ok := chosenNumber(w, fields["number"], "card", board.DecimalNumbers)
 	if !ok {
 		return
 	}
@@ -2251,7 +2255,7 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 		unprocessable(w, "labelsShareAScope", "A card takes only one label of each scope.")
 		return
 	}
-	if number != "" && suffixTaken(s.cardShortIDsOf(board), number) {
+	if number != "" && suffixTaken(s.sequenceCardShortIDsOf(board), number) {
 		chosenNumberTaken(w, "card")
 		return
 	}

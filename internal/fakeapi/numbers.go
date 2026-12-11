@@ -12,13 +12,18 @@ import (
 // O and U; a decimal spelling uses the first ten.
 const shortIdentifierDigits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
+// maxChosenDigits keeps a chosen number below the base to the eleventh power,
+// the highest the counter of a sequence may move to.
+const maxChosenDigits = 11
+
 const chosenNumberInvalid = "A chosen number is spelled as its sequence spells it: digits, or digits and the letters of base 32 without I, L, O and U."
 
 // chosenNumber reads a number chosen for a new card or decision, a string or
 // a whole number, and spells it as Minka stores it, leading zeros dropped.
 // Empty is none chosen; what is no number of the sequence, in digits for a
 // decimal one and in base 32 else, is refused with the code under the
-// prefix, such as cardNumberInvalid.
+// prefix, such as cardNumberInvalid. So is one of twelve digits without
+// leading zeros: behind it the sequence would have no room left to count.
 func chosenNumber(w http.ResponseWriter, value any, codePrefix string, decimal bool) (string, bool) {
 	var spelling string
 	switch typed := value.(type) {
@@ -45,11 +50,12 @@ func chosenNumber(w http.ResponseWriter, value any, codePrefix string, decimal b
 	for _, digit := range spelling {
 		valid = valid && strings.ContainsRune(digits, digit)
 	}
-	if !valid {
+	number := strings.TrimLeft(spelling, "0")
+	if !valid || len(number) > maxChosenDigits {
 		unprocessable(w, codePrefix+"NumberInvalid", chosenNumberInvalid)
 		return "", false
 	}
-	return strings.TrimLeft(spelling, "0"), true
+	return number, true
 }
 
 // chosenNumberTaken refuses a number that something of the sequence bears.
@@ -77,6 +83,21 @@ func (s *Server) cardShortIDsOf(board *Board) []string {
 	for _, archived := range s.Archive {
 		if slices.Contains(board.Columns, archived.Column) {
 			shortIDs = append(shortIDs, archived.Card.ShortID)
+		}
+	}
+	return shortIDs
+}
+
+// sequenceCardShortIDsOf are the short identifiers of the cards on every board
+// that shares the board's number sequence.
+func (s *Server) sequenceCardShortIDsOf(board *Board) []string {
+	if board.Prefix == "" {
+		return s.cardShortIDsOf(board)
+	}
+	var shortIDs []string
+	for _, other := range s.Boards {
+		if other.Prefix == board.Prefix {
+			shortIDs = append(shortIDs, s.cardShortIDsOf(other)...)
 		}
 	}
 	return shortIDs
