@@ -416,6 +416,7 @@ type CreateCardInput struct {
 	DueOn       *string  `json:"dueOn,omitempty"`       // YYYY-MM-DD
 	AssigneeIDs []string `json:"assigneeIds,omitempty"` // members of the area
 	LabelIDs    []string `json:"labelIds,omitempty"`    // labels of the board or its area, one per scope
+	Number      *string  `json:"number,omitempty"`      // a free number spelled as the board's sequence does; nil for the next
 }
 
 type UpdateCardInput struct {

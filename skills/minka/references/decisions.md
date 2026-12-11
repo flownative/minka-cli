@@ -16,8 +16,8 @@ minka decisions list <toolId> [--holds | --status <id|role|all>] [--label <label
 minka decisions show <decision> --json
 minka decisions show <decision>... --brief [--body]
 minka decisions search <toolId> <term>... [--limit <n>]
-minka decisions create --tool <toolId> --title "The sentence" [--reason "Why."] [--body - < more.md] [--status <id|role>] [--decided-on YYYY-MM-DD] [--decided-by <id|me|name>]... [--event <eventId>] [--votes "5 : 1"] [--review-on YYYY-MM-DD] [--supersedes <decision> | --revokes <decision>] [--audience everybody|chosen|nobody] [--notify <person>]... [--visible-to-clients] [--label <label>]... --json
-minka decisions create --tool <toolId> (--title "First" --title "Second"... | --titles-from <file|->) [--decided-on …] [--decided-by …]... [--event …] [--status …] [--audience … [--notify …]...] [--visible-to-clients] [--label <label>]... --json
+minka decisions create --tool <toolId> --title "The sentence" [--reason "Why."] [--body - < more.md] [--status <id|role>] [--decided-on YYYY-MM-DD] [--decided-by <id|me|name>]... [--event <eventId>] [--votes "5 : 1"] [--review-on YYYY-MM-DD] [--supersedes <decision> | --revokes <decision>] [--audience everybody|chosen|nobody] [--notify <person>]... [--visible-to-clients] [--label <label>]... [--number <n>] --json
+minka decisions create --tool <toolId> (--title "First" --title "Second"... | --titles-from <file|->) [--decided-on …] [--decided-by …]... [--event …] [--status …] [--audience … [--notify …]...] [--visible-to-clients] [--label <label>]... [--number <n|-> per sentence] --json
 minka decisions create --tool <toolId> --from decisions.json --json
 minka decisions edit <decision> [--title "…"] [--reason "…"] [--body -] [--body-format markdown|html] [--status <id|role>] [--decided-on YYYY-MM-DD] [--decided-by <id|me|name>]... [--event <eventId>] [--votes "…"] [--review-on YYYY-MM-DD] [--supersedes <decision> | --revokes <decision>] [--audience …] [--notify <person>]... [--drop-attachments] [--no-reason] [--no-decided-on] [--no-decided-by] [--no-event] [--no-votes] [--no-review-on] [--no-earlier] --json
 minka decisions status <decision> <id|role> [--audience everybody|chosen|nobody] [--notify <person>]... --json
@@ -112,6 +112,14 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   one fail, the error carries `data.created`, `data.labelled` and
   `data.notLabelled` — the decision is written, put the rest on with
   `decisions label`.
+- `--number <n>` gives the decision that number instead of the next, such as
+  `--number 14` for `DEC-14`, spelled as the tool's sequence spells it (digits,
+  or base 32 without I, L, O and U). It has to be free: a taken one, or one
+  given twice, exits 9 with `decisionNumberTaken`, an unreadable one
+  `decisionNumberInvalid`; nothing is written. One at or above the next number
+  moves the sequence behind it. Several decisions take `--number` once per
+  sentence in their order, `-` for one left to the next, or not at all;
+  another count exits 1 before anything is sent.
 - Several decisions that share their fields, such as several taken in
   one session: `--title` more than once, or `--titles-from <file|->` with one
   sentence per line (empty lines are left out, everything else goes as
@@ -120,7 +128,8 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   their order, numbered one after the other, each with `agendaNumber` 1, 2, 3.
   They share `--decided-on`, `--decided-by`, `--event`, `--status`,
   `--audience`/`--notify`,
-  `--visible-to-clients` and `--label`; any other flag beside them exits 1. At
+  `--visible-to-clients` and `--label`, and take `--number` per sentence; any
+  other flag beside them exits 1. At
   most 100. A refused sentence refuses all: exit 9, `meta.apiCode`
   `decisionLinesRefused`, and `data.lines` names each by `index` (from 0),
   `title`, `from` (`--title 2`, `line 5 of agenda.txt`) and `code`
@@ -132,7 +141,9 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   Minka takes (`title`, `reason`, `body` as Markdown, `decidedOn`, `status`,
   `decidedBy` as `[{"personId": …}, {"name": …}]`, `decidedInEventId`,
   `votes`, `supersedes` or `revokes` (an ID or a short identifier),
-  `reviewOn`, `audience`, `notifyIds` (IDs), `visibleToClients`). A field Minka
+  `reviewOn`, `audience`, `notifyIds` (IDs), `visibleToClients`, `labelIds`
+  (IDs of labels of the area), `number` (free, as for `--number`; `null` for
+  the next)). Moving a register over keeps its numbers this way. A field Minka
   does not take exits 1 before anything is sent. A short identifier is looked
   up before the first write, so it cannot name a decision of the same list:
   write that one first, then supersede it in a second run. The first refusal stops the

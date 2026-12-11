@@ -38,19 +38,23 @@ tool. Beside them Minka finds documents and uploads alone, never folders or
 comments, so `--kind` has to name `files` there
 ([C-156](../decisions.md#c-156)). `--area` stands beside neither: a tool or
 a folder lies in one area already, and Minka answers another area with
-an empty page ([C-157](../decisions.md#c-157)).
+an empty page ([C-157](../decisions.md#c-157)). `--tool` with a Decisions
+tool finds that tool's decisions, archived ones included, and no comments,
+so `--kind` beside `--tool` alone has to name `files` or `decisions`; which
+kind the tool is, only Minka knows ([C-239](../decisions.md#c-239)).
 
 ## Checked here, before any request
 
 A term at all; each word of `--kind`, case and all, an empty one between
 commas included (Minka answers `searchKindsUnknown`, exit 9); `--kind` without
-`files` beside `--tool` or `--folder` (Minka would answer with nothing); an
+`files` beside `--folder`, or without `files` or `decisions` beside `--tool`
+(Minka would answer with nothing); an
 `--area` beside them; the IDs; `--sort` as `best` or `recent` (Minka takes
 any other word as `best` without saying so); `--limit` of at least 1; and
 `--offset` as a whole number of at most six digits and no more than 500
 ([C-132](../decisions.md#c-132), [C-158](../decisions.md#c-158)). Each is exit
-1. What remains for Minka is the scope itself: an area, a tool that is no
-Files tool, a folder or tool that is not there or cannot be read, and a folder
+1. What remains for Minka is the scope itself: an area, a tool that is
+neither a Files nor a Decisions tool, a folder or tool that is not there or cannot be read, and a folder
 outside the tool named are the plain 404, exit 2, with a hint that names the
 way to an area or to a tool and a folder.
 
@@ -102,11 +106,12 @@ the card a comment stands under, where its board shows short identifiers.
 `updatedAt` is a comment's or message's moment of writing. `archived` marks an
 item in the archive or below an archived folder or list, a comment by its
 item's own archive. `apiUrl` is absolute, `null` for a to-do group, and for a
-line the messages of its chat.
+line the messages of its chat. `status` is a decision hit's, as `decisions
+show` carries it, `null` for every other kind.
 
 The text view names each hit on one line: its ID, its kind and title, a card's
-short identifier as `#MNK-1`, a document's section as `› Heading`, the area
-and the mark `archived`; a comment as `comment on card …`, a line of a chat as
+short identifier as `#MNK-1`, a document's section as `› Heading`, the area,
+a decision's status as `status In force` and the mark `archived`; a comment as `comment on card …`, a line of a chat as
 `chat line in …`, of a private conversation as `message with …`. The excerpt
 and `appUrl` follow on lines of their own ([C-160](../decisions.md#c-160)). The
 breadcrumb `show` reads what the first hit with a command leads to: `cards

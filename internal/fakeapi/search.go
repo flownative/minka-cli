@@ -68,6 +68,9 @@ type searchFilter struct {
 	withinFiles bool
 	tool        *FilesTool
 	folderID    string
+	// decisionsTool is the Decisions tool a search stays in: it finds its
+	// decisions and no comments.
+	decisionsTool *DecisionsTool
 }
 
 func (f searchFilter) includes(kind string) bool {
@@ -103,6 +106,9 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, person *Person) 
 			}
 		}
 	}
+	if decisionsTool := s.visibleDecisionsTool(toolID, person); decisionsTool != nil && folderID == "" && !s.SearchesOnlyWithinFiles {
+		filter.withinFiles, filter.decisionsTool = false, decisionsTool
+	}
 	if filter.withinFiles {
 		tool, ok := s.searchScope(toolID, folderID, person)
 		if !ok {
@@ -129,9 +135,12 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, person *Person) 
 	}
 
 	finder := &searchFinder{s: s, person: person, filter: filter, needle: strings.ToLower(term)}
-	if filter.withinFiles {
+	switch {
+	case filter.withinFiles:
 		finder.entriesOf(filter.tool)
-	} else {
+	case filter.decisionsTool != nil:
+		finder.decisions()
+	default:
 		finder.everywhere()
 	}
 	hits := finder.hits
@@ -240,6 +249,7 @@ type searchItem struct {
 	appURL               string
 	apiPath              string // below /api/v1/; empty where the API shows the item nowhere on its own
 	inTitle              bool
+	status               any // a decision's, nil for any other
 }
 
 // searchHitOf is a hit as Minka describes it.
@@ -262,7 +272,7 @@ func (s *Server) searchHitOf(item searchItem) searchHit {
 		"title": item.title, "excerpt": item.excerpt, "section": item.section,
 		"areaId": nullable(item.areaID), "toolId": nullable(item.toolID), "area": area,
 		"shortId": nullable(item.shortID), "shortUrl": shortURL, "updatedAt": timestamp(item.updatedAt),
-		"archived": item.archived, "appUrl": item.appURL, "apiUrl": apiURL,
+		"archived": item.archived, "appUrl": item.appURL, "apiUrl": apiURL, "status": item.status,
 	}}
 }
 
@@ -316,7 +326,7 @@ func (f *searchFinder) comments(kind string, comments []*Comment, parent searchI
 	for _, comment := range comments {
 		hit := parent
 		hit.kind, hit.id, hit.targetKind, hit.targetID = "comment", comment.ID, parent.kind, parent.id
-		hit.updatedAt, hit.appURL = comment.CreatedAt, parent.appURL+"#comment-"+comment.ID
+		hit.updatedAt, hit.appURL, hit.status = comment.CreatedAt, parent.appURL+"#comment-"+comment.ID, nil
 		f.line(hit, plainText(comment.Body))
 	}
 }
@@ -540,14 +550,14 @@ func (f *searchFinder) events() {
 	}
 }
 
-// decisions finds the decisions out of the trash and the archive, which
-// Minka's search treats as never archived, and the comments under every one
-// out of the trash, marked archived under one of the archive; a client only
-// what is shown to clients and never a draft.
+// decisions finds the decisions out of the trash and the comments under
+// them, those of the archive marked archived; a client only what is shown to
+// clients and never a draft.
 func (f *searchFinder) decisions() {
 	s := f.s
 	for _, tool := range s.DecisionsTools {
-		if s.visibleDecisionsTool(tool.ID, f.person) == nil || !f.searches(tool.AreaID) {
+		within := f.filter.decisionsTool
+		if within != nil && within != tool || s.visibleDecisionsTool(tool.ID, f.person) == nil || !f.searches(tool.AreaID) {
 			continue
 		}
 		for _, decision := range tool.Decisions {
@@ -556,11 +566,14 @@ func (f *searchFinder) decisions() {
 			}
 			hit := searchItem{kind: "decision", id: decision.ID, title: decision.Title, areaID: tool.AreaID, toolID: tool.ID,
 				updatedAt: lastChange(decision.CreatedAt, decision.UpdatedAt), archived: decision.Archived,
-				appURL: s.decisionURL(tool, decision), apiPath: "decisions/" + decision.ID}
-			if f.filter.includes("decisions") && !decision.Archived {
+				appURL: s.decisionURL(tool, decision), apiPath: "decisions/" + decision.ID,
+				status: s.statusResourceOf(tool, s.statusIDOf(tool, decision))}
+			if f.filter.includes("decisions") {
 				f.item(hit, decision.Reason+" "+plainText(decision.Body))
 			}
-			f.comments("decisions", decision.Comments, hit)
+			if within == nil {
+				f.comments("decisions", decision.Comments, hit)
+			}
 		}
 	}
 }

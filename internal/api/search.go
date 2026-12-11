@@ -34,6 +34,10 @@ var SearchKinds = []string{"board", "posts", "todos", "files", "calendar", "deci
 // search within a Files tool or a folder finds.
 const SearchKindFiles = "files"
 
+// SearchKindDecisions is the kind of the decisions, which are all a search
+// within a Decisions tool finds.
+const SearchKindDecisions = "decisions"
+
 // The kinds of hit a search finds.
 const (
 	SearchHitCard         = "card"
@@ -83,6 +87,8 @@ type SearchHit struct {
 	AppURL string `json:"appUrl"`
 	// APIURL is nil where the API shows the target nowhere on its own.
 	APIURL *string `json:"apiUrl"`
+	// Status is a decision hit's; nil for every other kind.
+	Status *DecisionStatus `json:"status"`
 }
 
 // Target is the kind and ID of what the hit leads to. A Minka that names no

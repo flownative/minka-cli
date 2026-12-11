@@ -429,11 +429,27 @@ func (s *Server) addDecision(w http.ResponseWriter, r *http.Request, person *Per
 	if !ok {
 		return
 	}
+	labels, ok := s.labelsForNewDecisions(w, tool, person, fields)
+	if !ok {
+		return
+	}
+	number, ok := chosenNumber(w, fields["number"], "decision", true)
+	if !ok {
+		return
+	}
 	visible, ok := booleanField(w, fields, "visibleToClients")
 	if !ok {
 		return
 	}
 	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
+		return
+	}
+	if labelsShareAScope(labels) {
+		unprocessable(w, "labelsShareAScope", "Decisions take only one label of each scope.")
+		return
+	}
+	if number != "" && suffixTaken(decisionShortIDsOf(tool), number) {
+		chosenNumberTaken(w, "decision")
 		return
 	}
 	decision := &Decision{ID: newID(), CreatedAt: s.now, UpdatedAt: s.now, CreatorID: person.ID,
@@ -456,17 +472,24 @@ func (s *Server) addDecision(w http.ResponseWriter, r *http.Request, person *Per
 	if announcement != nil {
 		decision.Announcements = append(decision.Announcements, *announcement)
 	}
-	s.numberAndKeep(tool, decision, person)
+	for _, label := range labels {
+		s.PutLabelOn(decision.ID, label)
+	}
+	s.numberAndKeep(tool, decision, person, number)
 	if s.statusRole(tool, decision.StatusID) == "holds" {
 		s.moveTheEarlier(tool, decision, person)
 	}
 	writeJSON(w, http.StatusCreated, s.decisionResource(tool, decision, person))
 }
 
-// numberAndKeep gives a new decision the next short identifier of its tool,
-// where the tool numbers them, and its first version.
-func (s *Server) numberAndKeep(tool *DecisionsTool, decision *Decision, person *Person) {
-	if tool.Prefix != "" {
+// numberAndKeep gives a new decision the number chosen for it, or else the
+// next short identifier of its tool, where the tool numbers them, and its
+// first version.
+func (s *Server) numberAndKeep(tool *DecisionsTool, decision *Decision, person *Person, chosen string) {
+	switch {
+	case tool.Prefix != "" && chosen != "":
+		decision.ShortID = numberChosenIn(tool, chosen)
+	case tool.Prefix != "":
 		number := max(tool.NextNumber, 1)
 		decision.ShortID = tool.Prefix + "-" + strconv.Itoa(number)
 		tool.NextNumber = number + 1
@@ -497,6 +520,10 @@ func (s *Server) addDecisions(w http.ResponseWriter, r *http.Request, person *Pe
 		return
 	}
 	titles, ok := decisionLines(w, fields["titles"])
+	if !ok {
+		return
+	}
+	numbers, ok := chosenNumbers(w, fields["numbers"], len(titles))
 	if !ok {
 		return
 	}
@@ -536,6 +563,14 @@ func (s *Server) addDecisions(w http.ResponseWriter, r *http.Request, person *Pe
 	if !ok {
 		return
 	}
+	taken := decisionShortIDsOf(tool)
+	for _, number := range numbers {
+		if number != "" && suffixTaken(taken, number) {
+			chosenNumberTaken(w, "decision")
+			return
+		}
+		taken = append(taken, "-"+number)
+	}
 
 	written := []any{}
 	for i, title := range titles {
@@ -555,10 +590,36 @@ func (s *Server) addDecisions(w http.ResponseWriter, r *http.Request, person *Pe
 				s.PutLabelOn(decision.ID, label)
 			}
 		}
-		s.numberAndKeep(tool, decision, person)
+		s.numberAndKeep(tool, decision, person, numbers[i])
 		written = append(written, s.decisionResource(tool, decision, person))
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"decisions": written})
+}
+
+// chosenNumbers reads one chosen number, or null for the next, for each of
+// the sentences; none at all leaves every one to the next.
+func chosenNumbers(w http.ResponseWriter, value any, sentences int) ([]string, bool) {
+	numbers := make([]string, sentences)
+	if value == nil {
+		return numbers, true
+	}
+	list, isList := value.([]any)
+	if !isList {
+		malformed(w, `The field "numbers" has to be a list of numbers.`)
+		return nil, false
+	}
+	if len(list) != sentences {
+		unprocessable(w, "decisionNumbersMismatch", `The field "numbers" holds one number, or null, for each sentence in "titles".`)
+		return nil, false
+	}
+	for i, entry := range list {
+		number, ok := chosenNumber(w, entry, "decision", true)
+		if !ok {
+			return nil, false
+		}
+		numbers[i] = number
+	}
+	return numbers, true
 }
 
 // decisionLines reads the sentences of several decisions, trimmed: a list

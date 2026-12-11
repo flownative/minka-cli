@@ -3,6 +3,7 @@
 ```bash
 minka search <term>... [--kind <kind>[,<kind>]]... [--area <areaId>] [--sort best|recent] [--limit N] [--offset <next>] --json
 minka search <term>... (--tool <toolId> | --folder <folderId> | both) [--kind files] [--sort best|recent] [--limit N] [--offset <next>] --json
+minka search <term>... --tool <decisionsToolId> [--kind decisions] [--sort best|recent] [--limit N] [--offset <next>] --json
 minka search [flags] --json -- -<word> <term>...
 ```
 
@@ -36,12 +37,15 @@ a passage. It is cheaper than walking boards, lists and folders.
    them only documents and uploads are found: `--kind` has to name `files`
    there, and `--area` is refused, since a tool lies in one area
    already. Both exit 1 before any request.
+4. Within a Decisions tool: `--tool <toolId>` with the ID of a Decisions tool
+   finds its decisions, the archived ones too, and no comments under them.
+   `--kind` has to name `files` or `decisions` beside `--tool` alone.
 
 ## Reading the hits
 
 `data.hits` holds each hit as Minka sent it: `{kind, id, targetKind, targetId,
 title, excerpt, section, areaId, toolId, area, shortId, shortUrl,
-updatedAt, archived, appUrl, apiUrl}`.
+updatedAt, archived, appUrl, apiUrl, status}`.
 
 - `kind` is `card`, `comment`, `post`, `todoList`, `todo`, `todoGroup`,
   `folder`, `document`, `upload`, `event`, `decision`, `chat` or
@@ -63,9 +67,11 @@ updatedAt, archived, appUrl, apiUrl}`.
   to hand a person.
 - `archived` is true for an item in the archive, or below an archived folder
   or list: it can be read and takes no write.
+- `status` is a decision hit's `{id, name, customName, role}`, `null` for
+  every other kind.
 
 The text names each hit on one line: its ID, its kind and title, `#MNK-1`,
-`› Heading`, `(in Area, archived)`; `comment on card …`, `chat line in …`,
+`› Heading`, `(in Area, status In force, archived)`; `comment on card …`, `chat line in …`,
 `message with …`.
 
 ## Opening a hit

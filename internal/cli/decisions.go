@@ -571,7 +571,7 @@ var decisionsSharedFlags = []string{
 func (a *app) newDecisionsCreateCmd() *cobra.Command {
 	f := decisionFlags{severalTitles: true}
 	var toolID, from, titlesFrom string
-	var labels []string
+	var labels, numbers []string
 
 	cmd := &cobra.Command{
 		Use:   "create",
@@ -609,7 +609,7 @@ order: Minka numbers them one after the other and gives each its place on the
 agenda, agendaNumber 1, 2, 3, and tells each person once of all of them.
 They share the flags --decided-on, --decided-by, --event and --status, the
 audience of the pair --audience and --notify, the flag --visible-to-clients and
-the labels of the flag --label. Any other flag beside them exits 1 before anything is sent.
+the labels of the flag --label. Any other flag beside them but --number exits 1 before anything is sent.
 At most 100 go at once. A
 sentence Minka refuses refuses them all: exit 9 with meta.apiCode
 decisionLinesRefused, and data.lines names each refused one by its index in
@@ -619,12 +619,24 @@ decisionTitleTooLong or decisionTitleHasControlCharacters. On success data is
 the list of the decisions written. A single sentence, of --titles-from too, is
 one decision as above and takes every flag.
 
+--number chooses the decision's number instead of the next, such as 14 for
+DEC-14, spelled as the tool's sequence spells it: in digits, or in base 32
+with digits and the letters but I, L, O and U. Several decisions take the
+flag --number once per sentence, in their order, - for one left to the next,
+or not at all; another count exits 1. A number has to be free: one another
+decision of the tool bears, or one given twice, exits 9 (validation) with
+meta.apiCode decisionNumberTaken, one that is no number decisionNumberInvalid,
+and nothing is written. One at or above the next number moves the tool's
+sequence behind it; one below leaves it where it is.
+
 --from writes several decisions with fields of their own, read from a file or,
 with -, from stdin: a JSON list of objects, each with the fields Minka takes
 for a new decision — title, reason, body, decidedOn, status, decidedBy (a list
 of {"personId"} and {"name"}), decidedInEventId, votes, supersedes or revokes
 (an ID or a short identifier, looked up before anything is written), reviewOn,
-audience, notifyIds (a list of IDs of members) and visibleToClients. A body is Markdown unless the
+audience, notifyIds (a list of IDs of members), visibleToClients, labelIds
+(a list of IDs of labels of the area) and number (a free number, spelled as
+for the flag --number, null for the next). A body is Markdown unless the
 flag --body-format html is given. A field Minka does not take is refused
 before anything is sent. The list is not all or none: the decisions are
 written one after another in the order given, one request each, without a
@@ -639,6 +651,8 @@ is the list of the decisions written.
   minka decisions create --tool 0199... --title "We buy a tent" --status proposed --audience chosen --notify me --notify Anke
   minka decisions create --tool 0199... --titles-from agenda.txt --decided-on 2026-11-10 --event 0199... --label Council
   minka decisions create --tool 0199... --title "The budget passes" --title "The grant is approved" --decided-by Council
+  minka decisions create --tool 0199... --title "We keep the old name" --number 14
+  minka decisions create --tool 0199... --title "First" --title "Second" --title "Third" --number 20 --number - --number 22
   minka decisions create --tool 0199... --from decisions.json`,
 		Args: requireArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -664,8 +678,12 @@ is the list of the decisions written.
 			if err != nil {
 				return err
 			}
+			chosen, err := chosenDecisionNumbers(cmd, numbers, len(titles))
+			if err != nil {
+				return err
+			}
 			if len(titles) > 1 {
-				if others := flagsGivenBesides(cmd, decisionsSharedFlags...); len(others) > 0 {
+				if others := flagsGivenBesides(cmd, append(slices.Clone(decisionsSharedFlags), "number")...); len(others) > 0 {
 					return usageErrorf(cmd, "several decisions share only their day, who decided, the event, the status, the subject, the audience, whether clients see them and the labels; give no %s beside them, or write them with --from", strings.Join(others, ", "))
 				}
 			}
@@ -684,9 +702,15 @@ is the list of the decisions written.
 				return err
 			}
 			if len(titles) > 1 {
+				if chosen != nil {
+					input["numbers"] = chosen
+				}
 				return a.createSeveralDecisions(s, toolID, input, titles, labelled, notices)
 			}
 			input["title"] = titles[0].sentence
+			if len(chosen) == 1 && chosen[0] != nil {
+				input["number"] = *chosen[0]
+			}
 			return a.createOneDecision(s, toolID, input, labelled, notices)
 		},
 	}
@@ -695,7 +719,30 @@ is the list of the decisions written.
 	cmd.Flags().StringVar(&titlesFrom, "titles-from", "", "File with one sentence per line, each sent as typed, - for stdin")
 	cmd.Flags().StringArrayVar(&labels, "label", nil, "Label of the area to put on: its ID or its name (repeatable)")
 	cmd.Flags().StringVar(&from, "from", "", "File with a JSON list of decisions to write, - for stdin")
+	cmd.Flags().StringArrayVar(&numbers, "number", nil, "Free number to give the decision instead of the next; once per sentence for several, - for the next")
 	return cmd
+}
+
+// chosenDecisionNumbers are the numbers of --number, one per sentence, nil
+// for one left to the next; nil where none is given.
+func chosenDecisionNumbers(cmd *cobra.Command, numbers []string, sentences int) ([]*string, error) {
+	if len(numbers) == 0 {
+		return nil, nil
+	}
+	if len(numbers) != sentences {
+		return nil, usageErrorf(cmd, "--number is given %d times for %s; give it once per sentence, in their order, - for one left to the next", len(numbers), plural(sentences, "sentence", "sentences"))
+	}
+	chosen := make([]*string, sentences)
+	for i, number := range numbers {
+		switch strings.TrimSpace(number) {
+		case "":
+			return nil, usageErrorf(cmd, "--number %d is empty; name the number, or give - for the next", i+1)
+		case "-":
+		default:
+			chosen[i] = &numbers[i]
+		}
+	}
+	return chosen, nil
 }
 
 // flagsGivenBesides are the flags of the command given other than those
@@ -963,7 +1010,7 @@ func severalDecisionsRefusal(s *session, err error, titles []decisionTitleGiven)
 // takes for a new decision.
 var decisionFromFields = []string{
 	"title", "reason", "body", "decidedOn", "status", "decidedBy", "decidedInEventId", "votes",
-	"supersedes", "revokes", "reviewOn", "audience", "notifyIds", "visibleToClients",
+	"supersedes", "revokes", "reviewOn", "audience", "notifyIds", "visibleToClients", "labelIds", "number",
 }
 
 // createDecisionsFrom writes the decisions of a list one after another and
@@ -1039,6 +1086,9 @@ func (a *app) createDecisionsFrom(cmd *cobra.Command, toolID, from, bodyFormat s
 			}
 			title, _ := entries[i]["title"].(string)
 			e.Message = fmt.Sprintf("decision %d (%q): %s", i+1, title, e.Message)
+			if hint, ok := fromEntryNumberHint(e.APICode, i+1); ok {
+				e.Hint = hint
+			}
 			e.Data = map[string]any{"created": created, "notCreated": notCreated}
 			e.Notices = notices
 			if len(titles) > 0 {
@@ -1083,9 +1133,11 @@ func idsInLowercase(entry map[string]any) {
 			entry[name] = lower(value)
 		}
 	}
-	if people, isList := entry["notifyIds"].([]any); isList {
-		for i := range people {
-			people[i] = lower(people[i])
+	for _, name := range []string{"notifyIds", "labelIds"} {
+		if ids, isList := entry[name].([]any); isList {
+			for i := range ids {
+				ids[i] = lower(ids[i])
+			}
 		}
 	}
 	if deciders, isList := entry["decidedBy"].([]any); isList {
@@ -1663,6 +1715,10 @@ func decisionBodyOf(text, format string) (string, []string, error) {
 // way on.
 func decisionRefusal(s *session, err error) *Error {
 	e := s.fail(err)
+	if hint, ok := chosenNumberHint(e.APICode); ok {
+		e.Hint = hint
+		return e
+	}
 	switch e.APICode {
 	case apiCodeDecisionStatusUnknown:
 		e.Hint = "The tool has no such status for you. Name one by its ID or by its role: " + strings.Join(decisionRoles, ", ") + "; a client is never offered draft. The statuses: minka decisions statuses <toolId>"

@@ -22,7 +22,7 @@ var searchSorts = []string{"best", "recent"}
 // answers a search without a tool or a folder.
 const apiCodeSearchScopeMissing = "searchScopeMissing"
 
-const searchScopeNotFoundHint = "There is no such Docs & Files tool or folder, it is in the trash, the folder does not stand in the tool --tool names, or it belongs to an area you are not a member of. Find a tool with: minka docs tools <areaId>, a folder with: minka docs list <toolId>"
+const searchScopeNotFoundHint = "There is no such Docs & Files or Decisions tool or folder, it is in the trash, the folder does not stand in the Docs & Files tool --tool names, or it belongs to an area you are not a member of. Find a tool with: minka docs tools <areaId> or minka decisions tools <areaId>, a folder with: minka docs list <toolId>"
 
 const searchAreaNotFoundHint = "There is no such area, or you are not a member of it. Find one with: minka areas list"
 
@@ -39,7 +39,7 @@ func (a *app) newSearchCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "search <term>...",
-		Short: "Search everything you may read in Minka, or a Docs & Files tool or folder",
+		Short: "Search everything you may read in Minka, or one Docs & Files or Decisions tool or folder",
 		Long: `Searches everything you may read in Minka the way its search on the web
 does: cards, comments, posts, to-do lists, groups and to-dos, folders,
 documents, uploads, events, decisions, the lines of the chats of your
@@ -58,13 +58,16 @@ leaves the private conversations out.
 --tool searches the documents and uploads of a Docs & Files tool, --folder
 those of a folder and everything beneath it, both those of a folder within a
 tool. Beside them only documents and uploads are found, so --kind has to
-name files there, and --area stands beside neither: a tool or folder lies
-in one area already.
+name files there. --tool also searches the decisions of a Decisions tool,
+without the comments under them; --kind has to name files or decisions
+beside --tool alone. --area stands beside neither: a tool or folder lies in
+one area already.
 
 Every hit names its kind, its title, the area and the text around the
 match; a comment names what it stands under, a line of a chat the chat, a
 line of a private conversation the other person. A card, and a comment under
 one, carries the card's short identifier where its board shows them. A
+decision hit names its status, status in data. A
 document hit names the heading the match stands under, and its address then
 ends in the anchor of that heading, such as #h-setup-2. What is in the
 archive, or in an archived folder or list, is found as well: archived is
@@ -86,6 +89,7 @@ searches only within a Docs & Files tool or folder answers a search without
   minka search tent costs --kind board,posts --area 0199... --json
   minka search '"site plan"' --folder 0199... --sort recent --json
   minka search tent --limit 50 --offset 25 --json
+  minka search budget --tool 0199... --json
   minka search --kind todos --json -- -draft tent`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
@@ -99,7 +103,7 @@ searches only within a Docs & Files tool or folder answers a search without
 				return usageErrorf(cmd, "the term is empty; name what to look for")
 			}
 			flags := cmd.Flags()
-			withinFiles := flags.Changed("tool") || flags.Changed("folder")
+			withinATool := flags.Changed("tool") || flags.Changed("folder")
 			if flags.Changed("tool") {
 				if err := requireID(cmd, "--tool", &toolID); err != nil {
 					return err
@@ -114,11 +118,14 @@ searches only within a Docs & Files tool or folder answers a search without
 			if err != nil {
 				return err
 			}
-			if withinFiles && len(kinds) > 0 && !slices.Contains(kinds, api.SearchKindFiles) {
-				return usageErrorf(cmd, "beside --tool or --folder Minka finds documents and uploads alone, which are of the kind files; --kind %s would find nothing", strings.Join(kinds, ","))
+			if flags.Changed("folder") && len(kinds) > 0 && !slices.Contains(kinds, api.SearchKindFiles) {
+				return usageErrorf(cmd, "beside --folder Minka finds documents and uploads alone, which are of the kind files; --kind %s would find nothing", strings.Join(kinds, ","))
+			}
+			if withinATool && len(kinds) > 0 && !slices.Contains(kinds, api.SearchKindFiles) && !slices.Contains(kinds, api.SearchKindDecisions) {
+				return usageErrorf(cmd, "beside --tool Minka finds the documents and uploads of a Docs & Files tool, of the kind files, or the decisions of a Decisions tool; --kind %s would find nothing", strings.Join(kinds, ","))
 			}
 			if flags.Changed("area") {
-				if withinFiles {
+				if withinATool {
 					return usageErrorf(cmd, "--area stands beside neither --tool nor --folder: a tool or folder lies in one area already, and another area would find nothing")
 				}
 				if err := requireID(cmd, "--area", &areaID); err != nil {
@@ -154,11 +161,11 @@ searches only within a Docs & Files tool or folder answers a search without
 			if err != nil {
 				e := s.fail(err)
 				switch {
-				case e.APICode == apiCodeSearchScopeMissing && !withinFiles:
+				case e.APICode == apiCodeSearchScopeMissing && !withinATool:
 					e.Code = CodeNotFound
 					e.Message = s.host + " searches only within a Docs & Files tool or folder; give --tool or --folder"
 					e.Hint = searchWithinFilesOnlyHint
-				case e.Code == CodeNotFound && withinFiles:
+				case e.Code == CodeNotFound && withinATool:
 					e.Hint = searchScopeNotFoundHint
 				case e.Code == CodeNotFound && areaID != "":
 					e.Hint = searchAreaNotFoundHint
@@ -189,7 +196,7 @@ searches only within a Docs & Files tool or folder answers a search without
 	}
 	cmd.Flags().StringArrayVar(&kindFlags, "kind", nil, "Kind of hits: board, posts, todos, files, calendar, decisions, chat or conversation; repeated or separated by commas")
 	areaFlag(cmd, &areaID, "ID of the area to search")
-	cmd.Flags().StringVar(&toolID, "tool", "", "ID of the Docs & Files tool to search")
+	cmd.Flags().StringVar(&toolID, "tool", "", "ID of the Docs & Files or Decisions tool to search")
 	cmd.Flags().StringVar(&folderID, "folder", "", "ID of the folder to search, with everything beneath it")
 	cmd.Flags().StringVar(&sort, "sort", "best", "Order of the hits: best or recent")
 	cmd.Flags().IntVar(&limit, "limit", api.SearchPageSize, "Number of hits to read")
@@ -357,6 +364,9 @@ func searchHitLine(hit api.SearchHit) string {
 	var details []string
 	if hit.Area != "" {
 		details = append(details, "in "+hit.Area)
+	}
+	if hit.Status != nil {
+		details = append(details, "status "+hit.Status.Name)
 	}
 	if hit.Archived {
 		details = append(details, "archived")

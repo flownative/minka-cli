@@ -462,7 +462,7 @@ comments create.`,
 }
 
 func (a *app) newCardsCreateCmd() *cobra.Command {
-	var boardID, column, title, description, descriptionFormat, due string
+	var boardID, column, title, description, descriptionFormat, due, number string
 	var assignees, labels []string
 
 	cmd := &cobra.Command{
@@ -474,10 +474,17 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 			"--assignee assigns a member of the area and can be given more than once.\n" +
 			"The card is created together with its people, or not at all. " + personHelp + "\n\n" +
 			newCardLabelHelp + "\n\n" +
-			"--due sets the day the card is due, as YYYY-MM-DD.",
+			"--due sets the day the card is due, as YYYY-MM-DD.\n\n" +
+			"--number chooses the card's number instead of the next, spelled as the\n" +
+			"board's sequence spells it, such as 196 or 18Z. It has to be free: a number\n" +
+			"a card on the board's number sequence bears, shared sequences spanning\n" +
+			"boards, exits 9 (validation) with meta.apiCode\n" +
+			"cardNumberTaken, one that is no number with cardNumberInvalid; nothing is\n" +
+			"created then. One at or above the next number moves the sequence behind it.",
 		Example: `  minka cards create --board 0199... --title "Fix the login"
   minka cards create --board 0199... --title "Fix the login" --label "Priority::High" --label Bug
-  minka cards create --board 0199... --column Doing --title "Review" --description - < notes.md`,
+  minka cards create --board 0199... --column Doing --title "Review" --description - < notes.md
+  minka cards create --board 0199... --title "Moved over" --number 196`,
 		Args: requireArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireID(cmd, "--board", &boardID); err != nil {
@@ -488,6 +495,9 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 			}
 			if err := checkLabelValues(cmd, labels); err != nil {
 				return err
+			}
+			if cmd.Flags().Changed("number") && strings.TrimSpace(number) == "" {
+				return usageErrorf(cmd, "--number is empty; name the number, or leave the flag out for the next")
 			}
 
 			input := api.CreateCardInput{Title: title}
@@ -545,10 +555,13 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 			if cmd.Flags().Changed("due") {
 				input.DueOn = &due
 			}
+			if cmd.Flags().Changed("number") {
+				input.Number = &number
+			}
 
 			card, err := s.client.CreateCard(a.ctx, boardID, input)
 			if err != nil {
-				return newCardLabelRefusal(s.fail(err), boardID)
+				return newCardRefusal(s.fail(err), boardID)
 			}
 
 			return a.ok(success{
@@ -571,6 +584,7 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 	flags.StringArrayVar(&assignees, "assignee", nil, "Person to assign: ID, me, e-mail address or name (repeatable)")
 	flags.StringArrayVar(&labels, "label", nil, "Label to put on: ID or name of a label of the board or its area (repeatable)")
 	flags.StringVar(&due, "due", "", "Day the card is due, as YYYY-MM-DD")
+	flags.StringVar(&number, "number", "", "Free number to give the card instead of the next, such as 196 or 18Z")
 	flags.StringVar(&description, "description", "", "Description, or - to read it from stdin")
 	flags.StringVar(&descriptionFormat, "description-format", "markdown", "Format of the description: markdown or html")
 	_ = cmd.MarkFlagRequired("board")
