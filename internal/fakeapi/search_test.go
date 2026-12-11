@@ -220,3 +220,51 @@ func hitWithID(t *testing.T, answer map[string]any, id string) map[string]any {
 	t.Fatalf("no hit %s among %v", id, answer)
 	return nil
 }
+
+// A search within a Decisions tool finds its decisions with their status and
+// no comment under them; another area's tool is not there.
+func TestASearchWithinADecisionsToolFindsItsDecisions(t *testing.T) {
+	s, f := New(t)
+	got, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"mondays"}, "toolId": {f.Decisions.ID}}), "")
+	hits, _ := answer["hits"].([]any)
+	if got != "200" || len(hits) != 1 {
+		t.Fatalf("the decision: %s, %v", got, answer)
+	}
+	hit := hits[0].(map[string]any)
+	status, _ := hit["status"].(map[string]any)
+	if hit["kind"] != "decision" || status["role"] != "holds" {
+		t.Errorf("a decision hit: %v", hit)
+	}
+	if _, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"fine"}, "toolId": {f.Decisions.ID}}), ""); len(answer["hits"].([]any)) != 0 {
+		t.Errorf("a comment found within the tool: %v", answer["hits"])
+	}
+	if _, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"fine"}}), ""); slices.ContainsFunc(answer["hits"].([]any), func(hit any) bool { return hit.(map[string]any)["status"] != nil }) {
+		t.Errorf("a comment carries a status: %v", answer["hits"])
+	}
+	if got, _ := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {"know"}, "toolId": {f.OtherDecisions.ID}}), ""); got != "404" {
+		t.Errorf("another area's tool: %s", got)
+	}
+}
+
+// An archived decision is found, within its tool and without, marked
+// archived.
+func TestAnArchivedDecisionIsFoundAndMarkedArchived(t *testing.T) {
+	s, f := New(t)
+	for _, decision := range f.Decisions.Decisions {
+		decision.Archived = true
+	}
+	for name, query := range map[string]url.Values{
+		"within the tool": {"q": {"mondays"}, "toolId": {f.Decisions.ID}},
+		"everywhere":      {"q": {"mondays"}},
+	} {
+		got, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(query), "")
+		hits, _ := answer["hits"].([]any)
+		found := slices.ContainsFunc(hits, func(hit any) bool {
+			h := hit.(map[string]any)
+			return h["kind"] == "decision" && h["archived"] == true
+		})
+		if got != "200" || !found {
+			t.Errorf("%s: %s, %v", name, got, hits)
+		}
+	}
+}

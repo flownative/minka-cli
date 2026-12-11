@@ -372,7 +372,7 @@ func TestSeveralDecisionsAreWrittenDownInTheirOrder(t *testing.T) {
 	}
 
 	_, alone := answerTo(t, s, f.Token, http.MethodPost, "/api/v1/decisions-tools/"+f.Decisions.ID+"/decisions", `{"title":"Alone","decidedOn":"2026-11-10","labelIds":["`+label.ID+`"]}`)
-	if alone["agendaNumber"] != nil || len(alone["labels"].([]any)) != 0 {
+	if alone["agendaNumber"] != nil || len(alone["labels"].([]any)) != 1 {
 		t.Errorf("a decision written down alone: agenda %v, labels %v", alone["agendaNumber"], alone["labels"])
 	}
 

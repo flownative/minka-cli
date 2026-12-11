@@ -186,6 +186,9 @@ type Board struct {
 	// FormerPrefixes are prefixes the board's short identifiers had before:
 	// a short identifier under one of them still leads to its card.
 	FormerPrefixes []string
+	// Prefix is what a card created with a chosen number is named under,
+	// such as "MNK"; empty leaves that card without a short identifier too.
+	Prefix string
 }
 
 type Column struct {
@@ -2215,6 +2218,10 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 	if !ok {
 		return
 	}
+	number, ok := chosenNumber(w, fields["number"], "card", false)
+	if !ok {
+		return
+	}
 	if description != nil && !validDescription(w, *description) {
 		return
 	}
@@ -2244,8 +2251,15 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 		unprocessable(w, "labelsShareAScope", "A card takes only one label of each scope.")
 		return
 	}
+	if number != "" && suffixTaken(s.cardShortIDsOf(board), number) {
+		chosenNumberTaken(w, "card")
+		return
+	}
 
 	card := &Card{ID: newID(), Title: storedTitle, Description: phpTrim(harmlessStripped(deref(description))), CreatedAt: s.now, CreatorID: person.ID, DueOn: dueDate(dueOn)}
+	if number != "" && board.Prefix != "" {
+		card.ShortID = board.Prefix + "-" + number
+	}
 	card.subscribe(person.ID)
 	for _, id := range assigneeIDs {
 		if !slices.Contains(card.AssigneeIDs, id) {

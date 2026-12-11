@@ -373,12 +373,13 @@ func TestASearchForDecisionsLeadsToDecisionsShow(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
-	// Minka's search takes no decision of the archive, and the comments under
-	// one, marked archived.
+	// Minka's search finds a decision of the archive and the comments under
+	// it, marked archived.
 	f.ArchivedDecision.Comments = []*fakeapi.Comment{{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f0", AuthorID: f.Anke.ID, Body: "<div>Tuesdays were better</div>"}}
 	archived := listOfObjects(t, rawOf(t, decode(t, runOK(t, e, "search", "Tuesdays", "--kind", "decisions").Data), "hits"))
-	if len(archived) != 1 || archived[0]["kind"] != "comment" || archived[0]["archived"] != true || archived[0]["targetId"] != f.ArchivedDecision.ID {
-		t.Fatalf("hits %v: want the comment under the decision of the archive alone, marked archived", archived)
+	if len(archived) != 2 || archived[0]["kind"] != "decision" || archived[1]["kind"] != "comment" ||
+		archived[0]["archived"] != true || archived[1]["archived"] != true || archived[1]["targetId"] != f.ArchivedDecision.ID {
+		t.Fatalf("hits %v: want the decision of the archive and the comment under it, marked archived", archived)
 	}
 	env := runOK(t, e, "search", "Mondays", "--kind", "decisions")
 	hits := decodeSearch(t, env.Data).Hits

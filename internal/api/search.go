@@ -83,6 +83,8 @@ type SearchHit struct {
 	AppURL string `json:"appUrl"`
 	// APIURL is nil where the API shows the target nowhere on its own.
 	APIURL *string `json:"apiUrl"`
+	// Status is a decision hit's; nil for every other kind.
+	Status *DecisionStatus `json:"status"`
 }
 
 // Target is the kind and ID of what the hit leads to. A Minka that names no
