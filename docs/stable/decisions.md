@@ -69,9 +69,13 @@ by:`/`Revoked by:` with identifiers, `--body` adds the body as Markdown; no
 address, no ID of a person, no comment. `decisions search <toolId> <term>`
 asks `GET search` with `kinds=decisions` and the tool's `areaId`, since Minka
 takes a `toolId` there for a Docs & Files tool alone; it keeps the hits of the
-tool, a decision and its comments once, and reads each with `GET
-decisions/{id}` for its status, which a hit lacks, up to `--limit`, at most
-100. A search that stops at the deepest page Minka serves says so rather than
+tool, a decision and its comments once, up to `--limit`, at most 100, and
+writes each line from the hits: short identifier, status, archive and
+sentence, one request per page. Only a decision found by its comments alone,
+whose hits carry no status, is read with `GET decisions/{id}`; `--json` and
+`--quiet` read each one kept for every field. A hit without a `shortId`, a
+decision not numbered or an older Minka, names the decision by its ID
+(C-235). A search that stops at the deepest page Minka serves says so rather than
 naming more decisions. Both write their lines also
 where standard output is no terminal, failures on standard error; `--json`
 and `--quiet` give the data (C-235).

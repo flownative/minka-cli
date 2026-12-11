@@ -3429,8 +3429,10 @@ entries as new again and again. **Implemented as:** `newsWait.foldConsoleLines`,
 one; `--brief` gives each as a line of short identifier, status and sentence,
 then the reason, who decided by name and the decisions that took its place,
 `--body` adds the body. `decisions search <toolId> <term>` searches the tool's
-area with Minka's search for decisions, keeps those of the tool once each and
-reads each kept one for its status, up to `--limit`, at most 100. Both brief forms write
+area with Minka's search for decisions, keeps those of the tool once each, up
+to `--limit`, at most 100, and writes each line from the hits, one request
+per page; a decision found by comments alone is read for its status, and
+`--json` and `--quiet` read each one kept. Both brief forms write
 their text also where standard output is no terminal; `--json` and `--quiet`
 give the data. A short identifier is looked up by Minka alone, without tool,
 under a former prefix and with leading zeros. **Why:** an agent looks a

@@ -84,6 +84,60 @@ func TestASearchKeepsTheDecisionsOfItsToolOneLineEach(t *testing.T) {
 	expectCode(t, e.run("", "decisions", "search", f.Decisions.ID, "tent", "--limit", "100"), ExitOK)
 }
 
+// A line takes what the search tells, one request per page; a decision found by
+// its comments alone is read for its status, and --json reads each one kept.
+func TestASearchTellsTheDecisionsFromItsHits(t *testing.T) {
+	e := newTestEnv(t)
+	f := e.fixture
+	unnumbered := &fakeapi.Decision{ID: "0199aaaa-0000-7000-8000-000000000002", Title: "We rent a tent first",
+		StatusID: f.Decisions.StatusOfRole("holds").ID, CreatedAt: time.Now(), UpdatedAt: time.Now(), CreatorID: f.Anke.ID}
+	f.Decisions.Decisions = append(f.Decisions.Decisions, unnumbered)
+	runOK(t, e, "decisions", "comments", "create", "DEC-3", "A tent for forty people.")
+	reads := func(since int) (searches, decisions int) {
+		for _, r := range e.server.Requests()[since:] {
+			switch {
+			case r.Path == "/api/v1/search":
+				searches++
+			case strings.HasPrefix(r.Path, "/api/v1/decisions/"):
+				decisions++
+			}
+		}
+		return searches, decisions
+	}
+
+	sent := len(e.server.Requests())
+	r := e.run("", "decisions", "search", f.Decisions.ID, "tent")
+	expectCode(t, r, ExitOK)
+	for _, line := range []string{"DEC-3 [Proposed] We buy a tent\n", unnumbered.ID + " [In force] We rent a tent first\n"} {
+		if !strings.Contains(r.stdout, line) {
+			t.Errorf("search lacks %q:\n%s", line, r.stdout)
+		}
+	}
+	if searches, decisions := reads(sent); searches != 1 || decisions != 0 {
+		t.Errorf("%d searches and %d decisions read, want one search alone", searches, decisions)
+	}
+
+	sent = len(e.server.Requests())
+	r = e.run("", "decisions", "search", f.Decisions.ID, "forty")
+	expectCode(t, r, ExitOK)
+	if want := "DEC-3 [Proposed] We buy a tent\n"; r.stdout != want {
+		t.Errorf("found by its comment:\n%s\nwant:\n%s", r.stdout, want)
+	}
+	if searches, decisions := reads(sent); searches != 1 || decisions != 1 {
+		t.Errorf("%d searches and %d decisions read for a comment, want one each", searches, decisions)
+	}
+
+	sent = len(e.server.Requests())
+	r = e.run("", "decisions", "search", f.Decisions.ID, "tent", "--json")
+	expectCode(t, r, ExitOK)
+	if !strings.Contains(r.stdout, `"statusSetBy"`) {
+		t.Errorf("--json lacks the fields of a decision:\n%s", r.stdout)
+	}
+	if searches, decisions := reads(sent); searches != 1 || decisions != 2 {
+		t.Errorf("%d searches and %d decisions read with --json, want one search and two decisions", searches, decisions)
+	}
+}
+
 // A search that meets the deepest page Minka serves knows nothing of further
 // decisions of its tool, and says so instead of naming more than were shown.
 func TestASearchThatStopsAtTheDeepestPageSaysSo(t *testing.T) {
