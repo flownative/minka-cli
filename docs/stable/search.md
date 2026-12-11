@@ -101,8 +101,9 @@ the other person's name. `excerpt` is plain text. `section` names the heading
 a document's match stands under, and `appUrl` then ends in its anchor; a
 comment's ends in `#comment-<id>`, a line's in `#chat-message-<id>`. `area`
 is the name of the area, `areaId`, `toolId` and `area` are `null` for
-a private conversation. `shortId` and `shortUrl` are the card's, or the one of
-the card a comment stands under, where its board shows short identifiers.
+a private conversation. `shortId` and `shortUrl` are the card's or the
+decision's, or the one of the item a comment stands under, where its board or
+tool shows short identifiers.
 `updatedAt` is a comment's or message's moment of writing. `archived` marks an
 item in the archive or below an archived folder or list, a comment by its
 item's own archive. `apiUrl` is absolute, `null` for a to-do group, and for a

@@ -58,8 +58,9 @@ updatedAt, archived, appUrl, apiUrl, status}`.
   for a line of a chat the chat's, for a private conversation the other
   person's name. `area` is the area's name; `areaId`, `toolId` and
   `area` are `null` for a private conversation.
-- `shortId` is set for a card, and for a comment under one, where the board
-  shows short identifiers: write it as `#MNK-1` in a text.
+- `shortId` is set for a card or a decision, and for a comment under one,
+  where its board or tool shows short identifiers: write it as `#MNK-1` or
+  `#ENT-14` in a text.
 - `excerpt` is the plain text around the match. A document hit names the
   heading its match stands under in `section` (`{heading, anchor}`), and
   `appUrl` then ends in `#<anchor>`, such as `#h-setup-2`; a comment's ends in

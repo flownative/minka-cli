@@ -75,8 +75,8 @@ type SearchHit struct {
 	AreaID  string         `json:"areaId"` // empty for a private conversation
 	ToolID  string         `json:"toolId"`
 	Area    string         `json:"area"` // the name of the area
-	// ShortID is the card's, or the one of the card a comment stands under,
-	// where its board shows short identifiers.
+	// ShortID is the card's or the decision's, or the one of the item a
+	// comment stands under, where its board or tool shows short identifiers.
 	ShortID   *string `json:"shortId"`
 	UpdatedAt string  `json:"updatedAt"`
 	// Archived marks an item in the archive, or one in an archived folder or
