@@ -243,7 +243,7 @@ type searchItem struct {
 	title, excerpt       string
 	section              any
 	areaID, toolID       string // empty for a private conversation
-	shortID              string
+	shortID              string // a card's or decision's, under a comment its item's
 	updatedAt            time.Time
 	archived             bool
 	appURL               string
@@ -262,7 +262,7 @@ func (s *Server) searchHitOf(item searchItem) searchHit {
 		area = p.Name
 	}
 	if item.shortID != "" {
-		shortURL = s.URL + "/go/card/" + item.shortID
+		shortURL = s.URL + "/go/" + item.targetKind + "/" + item.shortID
 	}
 	if item.apiPath != "" {
 		apiURL = s.URL + "/api/v1/" + item.apiPath
@@ -564,7 +564,7 @@ func (f *searchFinder) decisions() {
 			if !s.seesDecision(tool, decision, f.person) {
 				continue
 			}
-			hit := searchItem{kind: "decision", id: decision.ID, title: decision.Title, areaID: tool.AreaID, toolID: tool.ID,
+			hit := searchItem{kind: "decision", id: decision.ID, title: decision.Title, areaID: tool.AreaID, toolID: tool.ID, shortID: decision.ShortID,
 				updatedAt: lastChange(decision.CreatedAt, decision.UpdatedAt), archived: decision.Archived,
 				appURL: s.decisionURL(tool, decision), apiPath: "decisions/" + decision.ID,
 				status: s.statusResourceOf(tool, s.statusIDOf(tool, decision))}

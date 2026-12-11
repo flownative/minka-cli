@@ -170,6 +170,18 @@ func TestEachHitNamesWhatItLeadsTo(t *testing.T) {
 	}
 }
 
+// A decision and a comment under it name the short address of the decision.
+func TestADecisionHitNamesItsShortAddress(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	for term, id := range map[string]string{"Mondays": f.Decision.ID, "Fine by me": f.Decision.Comments[0].ID} {
+		_, answer := answerTo(t, s, f.Token, http.MethodGet, searchPath(url.Values{"q": {term}, "kinds": {"decisions"}}), "")
+		hit := hitWithID(t, answer, id)
+		if hit["targetId"] != f.Decision.ID || hit["shortId"] != f.Decision.ShortID || hit["shortUrl"] != s.URL+"/go/decision/"+f.Decision.ShortID {
+			t.Errorf("hit %s: %v", id, hit)
+		}
+	}
+}
+
 // The kinds narrow to their tools, a comment counting toward the tool of its
 // item; an area narrows to itself and leaves the conversations out.
 func TestKindsAndAnAreaNarrowASearch(t *testing.T) {

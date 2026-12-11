@@ -17,8 +17,8 @@ people or comments. --body adds the body as Markdown. The brief text is the
 output also where standard output is no terminal, failures on standard
 error; with --json or --quiet every field is handed over as without --brief.`
 
-// decisionsSearchLimitMax bounds --limit of decisions search, as each decision
-// kept is read with a request of its own.
+// decisionsSearchLimitMax bounds --limit of decisions search, as with --json
+// or --quiet each decision kept is read with a request of its own.
 const decisionsSearchLimitMax = 100
 
 // decisionsLeft says what a decisions search left behind the decisions kept.
@@ -156,10 +156,12 @@ terminal; --json and --quiet hand over the decisions found with every field.
 
 Minka searches the decisions of the tool's area; the command keeps those of
 the tool, reading page after page until it has --limit decisions, 25 unless
-given and at most 100, and reads each one it keeps for its status. Where more
-are left, a notice says so: raise --limit or sharpen the term. Where the
-search stops at the deepest page Minka serves, a notice says that more may
-lie behind it: sharpen the term.`,
+given and at most 100. A line takes what the search tells of a decision;
+one found by its comments alone is read for its status, and with --json
+or --quiet each one kept is read for every field. Where more are left, a
+notice says so: raise --limit or sharpen the term. Where the search stops at
+the deepest page Minka serves, a notice says that more may lie behind it:
+sharpen the term.`,
 		Example: `  minka decisions search 0199... tent
   minka decisions search 0199... '"site plan"' --limit 10`,
 		Args: func(cmd *cobra.Command, args []string) error {
@@ -174,7 +176,7 @@ lie behind it: sharpen the term.`,
 				return usageErrorf(cmd, "the term is empty; name what to look for")
 			}
 			if limit < 1 || limit > decisionsSearchLimitMax {
-				return usageErrorf(cmd, "--limit is a number of decisions between 1 and %d, not %d: each one is read with a request of its own; sharpen the term instead", decisionsSearchLimitMax, limit)
+				return usageErrorf(cmd, "--limit is a number of decisions between 1 and %d, not %d: with --json or --quiet each one is read with a request of its own; sharpen the term instead", decisionsSearchLimitMax, limit)
 			}
 			a.textUnlessAsked()
 			s, err := a.session()
@@ -185,7 +187,7 @@ lie behind it: sharpen the term.`,
 			if err != nil {
 				return decisionsToolRefusal(s, err)
 			}
-			found, left, err := s.decisionsFound(a, tool.Value, term, limit)
+			found, left, err := s.decisionsFound(a, tool.Value, term, limit, a.jsonFlag || a.quietFlag)
 			if err != nil {
 				return err
 			}
@@ -225,37 +227,59 @@ lie behind it: sharpen the term.`,
 }
 
 // decisionsFound searches the area of a tool for decisions and keeps up to
-// limit of the tool's, each once, read in full for its status, and says what
-// the search left behind them.
-func (s *session) decisionsFound(a *app, tool api.Tool, term string, limit int) ([]api.Result[api.Decision], decisionsLeft, error) {
+// limit of the tool's, each once, and says what the search left behind them.
+// A decision is told from its hits, one request per page; it is read in full
+// where full asks for every field or where its hits, comments alone, lack its
+// status (C-235).
+func (s *session) decisionsFound(a *app, tool api.Tool, term string, limit int, full bool) ([]api.Result[api.Decision], decisionsLeft, error) {
 	query := api.SearchQuery{Term: term, Kinds: []string{"decisions"}, AreaID: tool.AreaID}
-	seen := map[string]bool{}
-	var found []api.Result[api.Decision]
+	kept := map[string]*api.SearchHit{}
+	var order []string
+	left := noDecisionsLeft
+pages:
 	for {
 		run, err := s.client.SearchUpTo(a.ctx, query, api.SearchPageSize)
 		if err != nil {
 			return nil, noDecisionsLeft, s.fail(err)
 		}
 		for _, hit := range run.Hits {
-			if hit.ToolID != tool.ID || hit.TargetKind != "decision" || seen[hit.TargetID] {
+			if hit.ToolID != tool.ID || hit.TargetKind != "decision" {
 				continue
 			}
-			if len(found) == limit {
-				return found, moreDecisionsLeft, nil
+			if known := kept[hit.TargetID]; known != nil {
+				if known.Status == nil {
+					kept[hit.TargetID] = &hit
+				}
+				continue
 			}
-			seen[hit.TargetID] = true
-			decision, err := s.client.Decision(a.ctx, hit.TargetID)
-			if err != nil {
-				return nil, noDecisionsLeft, decisionRefusal(s, err)
+			if len(order) == limit {
+				left = moreDecisionsLeft
+				break pages
 			}
-			found = append(found, decision)
+			kept[hit.TargetID] = &hit
+			order = append(order, hit.TargetID)
 		}
 		if run.Next == nil {
 			if run.Deepest {
-				return found, deepestPageReached, nil
+				left = deepestPageReached
 			}
-			return found, noDecisionsLeft, nil
+			break
 		}
 		query.Offset = *run.Next
 	}
+	found := make([]api.Result[api.Decision], 0, len(order))
+	for _, id := range order {
+		hit := kept[id]
+		if !full && hit.Status != nil {
+			found = append(found, api.Result[api.Decision]{Value: api.Decision{ID: id, ShortID: hit.ShortID,
+				Title: hit.Title, Status: *hit.Status, Archived: hit.Archived}})
+			continue
+		}
+		decision, err := s.client.Decision(a.ctx, id)
+		if err != nil {
+			return nil, noDecisionsLeft, decisionRefusal(s, err)
+		}
+		found = append(found, decision)
+	}
+	return found, left, nil
 }

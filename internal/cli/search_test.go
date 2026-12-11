@@ -370,7 +370,7 @@ func TestASearchWithinADecisionsToolNamesTheStatus(t *testing.T) {
 
 	text := e.run("", "search", "mondays", "--tool", f.Decisions.ID, "--styled")
 	expectCode(t, text, ExitOK)
-	if !strings.Contains(text.stdout, "decision We meet on Mondays (in "+f.Area.Name+", status In force)") {
+	if !strings.Contains(text.stdout, "decision #"+f.Decision.ShortID+" We meet on Mondays (in "+f.Area.Name+", status In force)") {
 		t.Fatalf("text:\n%s", text.stdout)
 	}
 }
