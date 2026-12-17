@@ -458,7 +458,8 @@ The decisions of a Decisions tool are read with `decisions tools`, `tool`,
 `decisions create` (several at once, all or none, with `--title` more than
 once or `--titles-from`, labels with `--label`; several with fields of their
 own with `--from`), `edit`, `status`,
-`supersede`, `revoke`, `delete`, `label` and `unlabel`; their comments with
+`supersede`, `revoke`, `archive`, `unarchive` (the archive with `list
+--archived`), `delete`, `label` and `unlabel`; their comments with
 `decisions comments …`, and `search --kind decisions` finds them. Every
 command takes a decision by its short identifier as well, the text views lead
 with it and give the `/go/decision/…` address, `--audience` and `--notify`
@@ -470,7 +471,8 @@ done went with Minka's E-627 (C-237). Minka's side is on its
 `main` and in no release yet, so production gets it with the next Minka
 release. Minka is to take `labelIds` on one new decision as well; until then a
 single `create --label` puts its labels on by a request each after the write.
-The commands are checked against Minka's code and tests, the fake, and live
+The commands for the archive are checked against Minka's code and tests and the
+fake alone. The others are checked against Minka's code and tests, the fake, and live
 against a local Minka on its `main`, in a Decisions tool of a test area
 whose prefix is a single letter; the labels are checked against the fake only,
 since that area has none.
@@ -1098,12 +1100,13 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   backs of cards count, not files in texts.
 
 - Everything of `decisions`: no request of it has gone to a real Minka. The
-  fake mirrors `DecisionsApiController` at 119d5ca71 in the order of its
+  fake mirrors `DecisionsApiController` at 29e6a3004 in the order of its
   refusals, several at once (all or none, refused sentences at their place,
   `agendaNumber`, the order of the list), the audience and when it is announced, the short identifiers
   (numbered on adding, under the tool's prefix, also a former one) and who set
   the status, the client rules (no draft, no version, only what is shown to
-  clients, only one's own into the trash), the earlier decision that moves
+  clients, only one's own into the trash or the archive, none back), the
+  archive of a tool and the order of its refusals, the earlier decision that moves
   only while the later one holds, and the versions of the text. **The fake
   does not mirror**: the reader's view of an event in the trash, Minka
   acting on `reviewOn`, the statuses a team adds and renames, labels of the

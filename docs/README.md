@@ -146,8 +146,8 @@ the documentation says what holds; how it came about is in git.
   named by its short identifier, who set its status, whom it reaches and
   when, a status named by its ID or its role in any case, who decided, several
   written from a file and where such a run stops, the fields cleared by
-  `--no-…`, the earlier decision that moves only while the new one holds, what
-  the API offers no address for, the order of the refusals, a number chosen
+  `--no-…`, the earlier decision that moves only while the new one holds, the
+  archive of a tool, what the API offers no address for, the order of the refusals, a number chosen
   for a new decision or card — before any work on `decisions`.
 - [Calendars and events](stable/calendar.md): What a span hands over and whose
   days it reads, the series that stands in it once with its occurrences, the

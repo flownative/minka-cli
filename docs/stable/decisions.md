@@ -5,22 +5,21 @@ body, a status of the tool and who set it, who decided, when and in which
 event, the votes, the day of its review, the earlier decision it supersedes
 or revokes, labels, comments and a short identifier such as ENT-14.
 `decisions tools`, `tool`, `statuses`, `list`, `show` and `versions …` read;
-`decisions create`, `edit`, `status`, `supersede`, `revoke`, `delete`,
-`label` and `unlabel` write;
+`decisions create`, `edit`, `status`, `supersede`, `revoke`, `archive`,
+`unarchive`, `delete`, `label` and `unlabel` write;
 `decisions comments …` reads and writes the comments under one;
 `decisions search` searches one tool.
 
 Everything here was read in Minka's code — `DecisionsApiController`, its resources, the decision handlers
 (`AddDecisionsHandler` and `DecisionLines` for several at once),
 `DbalDecisionRepository`, `DecisionStatusSetBy`, `LabelsApiController` and
-`SearchTool` — and in `ApiDecisionsTest` and `ApiDecisionCommentsTest`; none of it has been seen live. Several decisions at
-once and `agendaNumber` are on Minka's `main` (119d5ca71) and in no release
-yet.
+`SearchTool` — and in `ApiDecisionsTest`, `ApiDecisionCommentsTest` and
+`ApiArchivedDecisionTest`; none of it has been seen live. The archive is
+on Minka's `main` (29e6a3004) and in no release yet.
 
 ## What is not there
 
-Archiving a decision and taking it back out, taking one out of the trash,
-writing the statuses of a tool, labels on one new decision (`POST …/decisions` reads no
+Taking a decision out of the trash, writing the statuses of a tool, labels on one new decision (`POST …/decisions` reads no
 `labelIds`), and several decisions with fields of their own in one request
 have no address in the API, nor have the prefix and the next number of a
 tool, which the team sets on the web.
@@ -28,7 +27,8 @@ tool, which the team sets on the web.
 ## Naming a decision
 
 Every argument and flag that names a decision — `show`, `edit`, `status`,
-`supersede`, `revoke`, `delete`, `label`, `unlabel`, `versions …`,
+`supersede`, `revoke`, `archive`, `unarchive`, `delete`, `label`, `unlabel`,
+`versions …`,
 `comments …`, `--supersedes`,
 `--revokes` and `supersedes`/`revokes` of `--from` — takes its ID or its short
 identifier, `shortId`. A short identifier is looked up in capitals with `GET
@@ -251,9 +251,33 @@ it is newly named or the new one comes into force, and only while the new one
 holds; it never moves it back. Every answer whose earlier decision stands in
 another status draws a `notice` saying so ([C-169](../decisions.md#c-169)).
 
-`decisions delete` puts a decision into the trash, 204; a client only one of
-their own. `decisions label` and `unlabel` work as for a card, with the labels
+`decisions delete` puts a decision into the trash, from the list or from the
+archive, 204; a client only one of their own. `decisions label` and `unlabel` work as for a card, with the labels
 of the decision's tool and area (see [Labels](labels.md)).
+
+## The archive
+
+The commands are those of the posts ([C-081](../decisions.md#c-081)).
+`decisions archive` and `unarchive` send `POST decisions/{id}/archive` and
+`…/unarchive` without a body and answer 200 with the decision, its status as
+it was. Archiving tells nobody. The only list of the tool that names a
+decision of the archive is `decisions list <toolId> --archived`, which reads `GET
+decisions-tools/{toolId}/archive`: a plain list, not paged, the one archived
+last first and one without a moment last, each with `id`, `areaId`,
+`shortId`, `title`, `archivedAt`, `archivedBy`, `appUrl` and `shortUrl`. The
+address takes no filter, so `--archived` beside `--holds`, `--status`,
+`--label` or `--set-by-agent` is exit 1 before any request. A client is listed
+what they are shown, archives only a decision of their own and brings none
+back.
+
+| Answer | Command | Exit |
+|---|---|---|
+| 422 `decisionArchived` | `archive` of a decision in the archive; `edit`, `status`, `label`, `unlabel` of one | 9 |
+| 422 `decisionNotArchived` | `unarchive` of a decision among the decisions | 9 |
+| 422 `decisionInTrash` | `archive` of a decision in the trash named by its ID, for the team alone; a short identifier is 404 in the lookup | 9 |
+| 422 `areaArchived` | both writes | 9 |
+| 404 | both writes, for a decision not seen, and where a client may not; `unarchive` of one in the trash; the list, for a tool not seen | 2 |
+| 404 without Minka's JSON | all three, on a Minka without these addresses; message and hint say that it is older | 2 |
 
 ## The order of the refusals
 
@@ -271,10 +295,18 @@ the day, the status, who decided, the event, the audience, then `labelIds`
 after the decision (404), except that it meets the people chosen right after
 the archived area, before an unknown earlier decision. A change of a decision of the archive is 422
 `decisionArchived` once the area is known to take writes, before the
-people chosen; exit 9, with a hint that it is read and comes out of the
-archive on the web only. The
+people chosen; exit 9, with a hint that it is read and that `decisions
+unarchive` brings it back. The
 people chosen are met in the order given, the writer and anybody met before
 passed over, and only where the decision is announced; the first who cannot
 be told decides: `personCannotSeeIt` for a client the decision is not shown
 to, `personNotAnAreaMember` for anybody else. A label meets the archived
 area, then `decisionArchived`.
+
+Archiving: a decision in the trash (`decisionInTrash`, for the team) or none
+(404), then `areaArchived`, `decisionArchived`, then 404 for a client and a
+decision not their own. The hint of that `decisionArchived` says that the
+decision is in the archive already and nothing was written, and does not name
+`decisions unarchive`: whoever repeats the command after a lost answer wants
+the decision there. Bringing back: the decision (404, also for one in the
+trash), `areaArchived`, `decisionNotArchived`, then 404 for a client.

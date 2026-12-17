@@ -444,8 +444,8 @@ func TestFlagsThatExcludeEachOtherSendNothing(t *testing.T) {
 	}
 }
 
-// Minka answers a change of a decision of the archive with 404, and the hint
-// names the archive among the reasons.
+// Minka refuses a change of a decision of the archive as such, and the hint
+// names the way back.
 func TestAChangeOfADecisionOfTheArchiveNamesTheArchive(t *testing.T) {
 	e := newTestEnv(t)
 	for _, args := range [][]string{
@@ -454,7 +454,7 @@ func TestAChangeOfADecisionOfTheArchiveNamesTheArchive(t *testing.T) {
 	} {
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodeDecisionArchived || !strings.Contains(env.Hint, "archive") {
+		if env.Meta["apiCode"] != apiCodeDecisionArchived || !strings.Contains(env.Hint, "minka decisions unarchive") {
 			t.Errorf("%s: %v, hint %q", args[1], env.Meta["apiCode"], env.Hint)
 		}
 	}

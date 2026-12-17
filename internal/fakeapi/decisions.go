@@ -117,8 +117,13 @@ type Decision struct {
 	Relation  string // "supersedes" or "revokes"
 
 	ShownToClients bool
-	Archived       bool
 	Trashed        bool
+
+	// Archived is a decision off the list of its tool: readable, and closed
+	// to every change but going into the trash.
+	Archived     bool
+	ArchivedAt   time.Time // the zero moment is one nobody noted
+	ArchivedByID string
 
 	// ShortID is such as "DEC-14", empty for a decision its tool has not
 	// numbered yet.
@@ -193,6 +198,9 @@ func (s *Server) registerDecisionsRoutes(mux *http.ServeMux) {
 	// A pattern of its own for "by-short-id" would clash with the comments
 	// under a decision, so it is told apart here.
 	mux.HandleFunc("GET /api/v1/decisions/{first}/{second}", s.authenticated(s.decisionByShortIdentifier))
+	mux.HandleFunc("GET /api/v1/decisions-tools/{toolId}/archive", s.authenticated(s.archivedDecisions))
+	mux.HandleFunc("POST /api/v1/decisions/{decisionId}/archive", s.authenticated(s.archiveDecision))
+	mux.HandleFunc("POST /api/v1/decisions/{decisionId}/unarchive", s.authenticated(s.unarchiveDecision))
 	mux.HandleFunc("PATCH /api/v1/decisions/{decisionId}", s.authenticated(s.updateDecision))
 	mux.HandleFunc("DELETE /api/v1/decisions/{decisionId}", s.authenticated(s.removeDecision))
 	mux.HandleFunc("GET /api/v1/decisions/{decisionId}/versions", s.authenticated(s.decisionVersions))
@@ -762,8 +770,117 @@ func (s *Server) updateDecision(w http.ResponseWriter, r *http.Request, person *
 	writeJSON(w, http.StatusOK, s.decisionResource(tool, decision, person))
 }
 
-// removeDecision puts a decision into the trash; a client only one of their
-// own.
+// archivedDecisions lists the archive of a tool as far as the person is shown
+// it, the one archived last first and one without a moment last.
+func (s *Server) archivedDecisions(w http.ResponseWriter, r *http.Request, person *Person) {
+	if s.KnowsNoDecisionArchive {
+		unknownAddress(w)
+		return
+	}
+	tool := s.visibleDecisionsTool(r.PathValue("toolId"), person)
+	if tool == nil {
+		notFound(w)
+		return
+	}
+	var archived []*Decision
+	for _, decision := range tool.Decisions {
+		if decision.Archived && s.seesDecision(tool, decision, person) {
+			archived = append(archived, decision)
+		}
+	}
+	// The zero moment is before every other and so comes last.
+	slices.SortFunc(archived, func(a, b *Decision) int {
+		return cmp.Or(b.ArchivedAt.Compare(a.ArchivedAt), cmp.Compare(a.ID, b.ID))
+	})
+	list := []any{}
+	for _, decision := range archived {
+		list = append(list, map[string]any{
+			"id": decision.ID, "areaId": tool.AreaID, "shortId": nullable(decision.ShortID), "title": decision.Title,
+			"archivedAt": timestampOrNil(nilIfZero(decision.ArchivedAt)), "archivedBy": s.personReferenceOrNil(decision.ArchivedByID),
+			"appUrl": s.decisionURL(tool, decision), "shortUrl": s.shortDecisionURL(decision),
+		})
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+// archiveDecision takes a decision into the archive of its tool. One in the
+// trash is named as such to the team before anything else is asked; a client
+// archives only one of their own, and learns of a state that refuses anyone
+// first.
+func (s *Server) archiveDecision(w http.ResponseWriter, r *http.Request, person *Person) {
+	if s.KnowsNoDecisionArchive {
+		unknownAddress(w)
+		return
+	}
+	tool, decision := s.visibleDecision(r.PathValue("decisionId"), person)
+	if decision == nil {
+		if s.trashedDecisionSeenBy(r.PathValue("decisionId"), person) {
+			unprocessable(w, "decisionInTrash", "This decision is in the trash. It is archived once it is back among the decisions.")
+			return
+		}
+		notFound(w)
+		return
+	}
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
+		return
+	}
+	if decision.Archived {
+		unprocessable(w, "decisionArchived", "This decision is archived. It is not changed until it is back among the decisions.")
+		return
+	}
+	if s.isAClient(person.ID) && decision.CreatorID != person.ID {
+		notFound(w)
+		return
+	}
+	decision.Archived, decision.ArchivedAt, decision.ArchivedByID = true, s.now, person.ID
+	writeJSON(w, http.StatusOK, s.decisionResource(tool, decision, person))
+}
+
+// unarchiveDecision brings a decision back among the decisions, which is the
+// team's alone.
+func (s *Server) unarchiveDecision(w http.ResponseWriter, r *http.Request, person *Person) {
+	if s.KnowsNoDecisionArchive {
+		unknownAddress(w)
+		return
+	}
+	tool, decision := s.visibleDecision(r.PathValue("decisionId"), person)
+	if decision == nil {
+		notFound(w)
+		return
+	}
+	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
+		return
+	}
+	if !decision.Archived {
+		unprocessable(w, "decisionNotArchived", "This decision is not archived.")
+		return
+	}
+	if s.isAClient(person.ID) {
+		notFound(w)
+		return
+	}
+	decision.Archived, decision.ArchivedAt, decision.ArchivedByID = false, time.Time{}, ""
+	writeJSON(w, http.StatusOK, s.decisionResource(tool, decision, person))
+}
+
+// trashedDecisionSeenBy says whether a decision lies in the trash where the
+// person asking would see it; a client has no trash.
+func (s *Server) trashedDecisionSeenBy(decisionID string, person *Person) bool {
+	if s.isAClient(person.ID) {
+		return false
+	}
+	for _, tool := range s.DecisionsTools {
+		for _, decision := range tool.Decisions {
+			if decision.ID == decisionID {
+				return decision.Trashed && s.visibleDecisionsTool(tool.ID, person) != nil
+			}
+		}
+	}
+	return false
+}
+
+// removeDecision puts a decision into the trash, from the list or from the
+// archive; a client only one of their own.
 func (s *Server) removeDecision(w http.ResponseWriter, r *http.Request, person *Person) {
 	tool, decision := s.visibleDecision(r.PathValue("decisionId"), person)
 	if decision == nil {
@@ -777,7 +894,7 @@ func (s *Server) removeDecision(w http.ResponseWriter, r *http.Request, person *
 		notFound(w)
 		return
 	}
-	decision.Trashed = true
+	decision.Trashed, decision.Archived, decision.ArchivedAt, decision.ArchivedByID = true, false, time.Time{}, ""
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusNoContent)
 }
