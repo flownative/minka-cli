@@ -77,7 +77,9 @@ minka posts comments unreact <postId> <commentId> 👍 --json
 - `posts archive` takes a post off the list into the archive: readable, and
   every write on it — comments included — is exit 9 `postArchived` until
   `posts unarchive`. A pinned post keeps its pin there and is on top again when
-  it comes back. Archiving a post in the trash is exit 9 `postInTrash`.
+  it comes back. Archiving one that is there already is exit 9 `postArchived`
+  too: it is where you wanted it, and nothing was written, so do not undo it.
+  Archiving a post in the trash is exit 9 `postInTrash`.
 - `posts delete` puts a post into the trash, from the list or from the archive;
   anybody in the area may. It comes back on the web only.
 - `posts comments create|edit|delete|react|unreact <postId> …` work as under a

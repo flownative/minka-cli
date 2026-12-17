@@ -157,7 +157,10 @@ read with its comments, and every write on it — changing it, pinning,
 unpinning, commenting, reacting, removing a comment — is `postArchived`; only
 going into the trash is open. Its pin stays, so a pinned post comes back on top.
 `POST posts/{postId}/archive` refuses one there already with `postArchived`,
-`…/unarchive` one that is not with `postNotArchived`.
+`…/unarchive` one that is not with `postNotArchived`. The hint of a repeated
+`posts archive` says that the post is in the archive already and nothing was
+written, and does not name `posts unarchive`: whoever repeats the command after
+a lost answer wants the post there.
 
 **The trash** is not the archive. A post in the trash is at no address, except
 that archiving it says `postInTrash`; bringing it back from the archive is 404.
