@@ -13,6 +13,7 @@ minka decisions tools <areaId> --json
 minka decisions tool <toolId> --json
 minka decisions statuses <toolId> --json
 minka decisions list <toolId> [--holds | --status <id|role|all>] [--label <label>] [--set-by-agent] --json
+minka decisions list <toolId> --archived --json
 minka decisions show <decision> --json
 minka decisions show <decision>... --brief [--body]
 minka decisions search <toolId> <term>... [--limit <n>]
@@ -23,6 +24,8 @@ minka decisions edit <decision> [--title "…"] [--reason "…"] [--body -] [--b
 minka decisions status <decision> <id|role> [--audience everybody|chosen|nobody] [--notify <person>]... --json
 minka decisions supersede <decision> --title "The new sentence" [the flags of create but --label and --titles-from] --json
 minka decisions revoke <decision> --title "What holds instead" [the flags of create but --label and --titles-from] --json
+minka decisions archive <decision> --json
+minka decisions unarchive <decision> --json
 minka decisions delete <decision> --json
 minka decisions label <decision> <label>... --json
 minka decisions unlabel <decision> <label>... --json
@@ -163,5 +166,25 @@ minka decisions comments unreact <decision> <commentId> 👍 --json
   new one holds**; with another status it stays where it is, and `notice`
   says so. Nothing ever moves it back.
 - A decision in the archive is read, not changed: an edit, a status or a
-  label exits 9 `decisionArchived`. Archiving is done on the
-  web.
+  label exits 9 `decisionArchived` until `decisions unarchive` brings it back.
+
+## The archive
+
+- `decisions archive <decision>` takes a decision off the list of its tool and
+  answers with it, now `archived: true`; its status stays, and nobody is told.
+  Archiving says nothing about whether it holds: to replace or lift one, use
+  `supersede` or `revoke`. `decisions list` leaves the archive out under every
+  `--status`.
+- `decisions list <toolId> --archived` lists the archive, the one archived
+  last first, each with `shortId`, `title`, `archivedAt` and `archivedBy`
+  (null where nobody noted them). It is not paged and takes no other filter
+  (exit 1).
+- `decisions unarchive <decision>` brings one back, in the status it had.
+- Doing either twice is refused: exit 9 `decisionArchived` or
+  `decisionNotArchived`. The decision is then where you wanted it, and nothing
+  was written: do not undo it. Archiving a decision in the trash by its ID is
+  exit 9 `decisionInTrash`; its short identifier is not found (exit 2). A client archives only a decision of their own, brings
+  none back and is told of none in the trash: exit 2.
+- "cannot archive decisions … yet" (exit 2) means the Minka of the host is
+  older than these commands; it says nothing about the decision. There it is
+  done on the web.

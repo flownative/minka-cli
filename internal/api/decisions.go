@@ -85,6 +85,18 @@ type DecisionLine struct {
 	AgendaNumber *int `json:"agendaNumber"`
 }
 
+// ArchivedDecision is one decision in the archive of its tool.
+type ArchivedDecision struct {
+	ID         string           `json:"id"`
+	AreaID     string           `json:"areaId"`
+	ShortID    *string          `json:"shortId"` // nil before its tool numbered it
+	Title      string           `json:"title"`
+	ArchivedAt *string          `json:"archivedAt"` // nil where nobody noted the moment
+	ArchivedBy *PersonReference `json:"archivedBy"` // nil where nobody is known
+	AppURL     string           `json:"appUrl"`
+	ShortURL   *string          `json:"shortUrl"` // nil where ShortID is
+}
+
 // Decision is one decision with everything said about it.
 type Decision struct {
 	ID          string                 `json:"id"`
@@ -230,6 +242,20 @@ func (c *Client) Decisions(ctx context.Context, toolID string, query DecisionsQu
 		path += "?" + values.Encode()
 	}
 	return request[[]DecisionLine](ctx, c, http.MethodGet, path, nil)
+}
+
+// ArchivedDecisions lists the archive of a tool, the one archived last first.
+// Nothing of it is paged.
+func (c *Client) ArchivedDecisions(ctx context.Context, toolID string) (Result[[]ArchivedDecision], error) {
+	return request[[]ArchivedDecision](ctx, c, http.MethodGet, decisionsToolPath(toolID)+"/archive", nil)
+}
+
+func (c *Client) ArchiveDecision(ctx context.Context, decisionID string) (Result[Decision], error) {
+	return request[Decision](ctx, c, http.MethodPost, decisionPath(decisionID)+"/archive", nil)
+}
+
+func (c *Client) UnarchiveDecision(ctx context.Context, decisionID string) (Result[Decision], error) {
+	return request[Decision](ctx, c, http.MethodPost, decisionPath(decisionID)+"/unarchive", nil)
 }
 
 // Decision reads one decision, in the list or in the archive.

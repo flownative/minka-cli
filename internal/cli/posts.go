@@ -492,6 +492,10 @@ place. A post that is not pinned succeeds all the same.`,
 		(*api.Client).UnpinPost, "Unpinned post %s")
 }
 
+// postArchivedAlreadyHint names no way back: archiving again after an answer
+// that got lost must not end in bringing the post back.
+const postArchivedAlreadyHint = "The post is in the archive already, so nothing was written and nothing is left to do."
+
 func (a *app) newPostsArchiveCmd() *cobra.Command {
 	return a.newPostsWriteCmd("archive", "Put a post away into the archive of its tool",
 		`Takes a post off the list of its tool into the archive, as putting it away on
@@ -501,8 +505,9 @@ by "posts list <toolId> --archived", and every write on it is refused with 9
 (validation) and meta.apiCode postArchived until posts unarchive brings it
 back. A pinned post keeps its pin and stands on top again when it comes back.
 
-A post in the archive already exits 9 with postArchived, one in the trash with
-postInTrash: the trash is not the archive.`,
+A post in the archive already exits 9 with postArchived, and nothing is
+written; one in the trash exits 9 with postInTrash: the trash is not the
+archive.`,
 		(*api.Client).ArchivePost, "Put post %s into the archive")
 }
 
@@ -529,7 +534,11 @@ func (a *app) newPostsWriteCmd(name, short, long string, write func(*api.Client,
 			}
 			post, err := write(s.client, a.ctx, args[0])
 			if err != nil {
-				return postRefusal(s, err)
+				e := postRefusal(s, err)
+				if name == "archive" && e.APICode == apiCodePostArchived {
+					e.Hint = postArchivedAlreadyHint
+				}
+				return e
 			}
 			summary := fmt.Sprintf(done, post.Value.Title)
 			return a.ok(postSuccess(post, summary, nil, func(w io.Writer) {

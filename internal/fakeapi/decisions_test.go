@@ -476,3 +476,39 @@ func TestSeveralDecisionsAreRefusedAsAWhole(t *testing.T) {
 		t.Errorf("%d decisions written by refused requests", len(f.Decisions.Decisions)-before)
 	}
 }
+
+// Archiving and bringing back are refused in the order Minka asks: the trash
+// for the team alone, the area, the state, and last whose decision it is.
+func TestTheArchiveOfDecisionsIsRefusedInTheOrderMinkaAsks(t *testing.T) {
+	s, f := newSpeakingArea(t)
+	s.Tokens["minka_pat_client"] = f.Client.ID
+	trashed := f.ProposedDecision
+	trashed.Trashed = true
+	f.ArchivedDecision.ShownToClients = true
+
+	for _, c := range []struct {
+		name, token  string
+		decision     *Decision
+		write        string
+		areaArchived bool
+		want         string
+	}{
+		{"one in the trash", f.Token, trashed, "archive", false, "422 decisionInTrash"},
+		{"one in the trash of an archived area", f.Token, trashed, "archive", true, "422 decisionInTrash"},
+		{"one in the trash, for a client", "minka_pat_client", trashed, "archive", false, "404"},
+		{"one in the trash, brought back", f.Token, trashed, "unarchive", false, "404"},
+		{"one of another area", f.Token, f.OtherDecision, "archive", false, "404"},
+		{"an archived one in an archived area", f.Token, f.ArchivedDecision, "archive", true, "422 areaArchived"},
+		{"one that stands, brought back in an archived area", f.Token, f.Decision, "unarchive", true, "422 areaArchived"},
+		{"an archived one", f.Token, f.ArchivedDecision, "archive", false, "422 decisionArchived"},
+		{"an archived one, for a client", "minka_pat_client", f.ArchivedDecision, "archive", false, "422 decisionArchived"},
+		{"somebody else's, for a client", "minka_pat_client", f.Decision, "archive", false, "404"},
+		{"one that stands, brought back by a client", "minka_pat_client", f.Decision, "unarchive", false, "422 decisionNotArchived"},
+		{"an archived one, brought back by a client", "minka_pat_client", f.ArchivedDecision, "unarchive", false, "404"},
+	} {
+		f.Area.Archived = c.areaArchived
+		if got, _ := answerTo(t, s, c.token, http.MethodPost, "/api/v1/decisions/"+c.decision.ID+"/"+c.write, ""); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}

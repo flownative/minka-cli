@@ -552,15 +552,18 @@ func TestAPostGoesIntoTheArchiveAndComesBackPinnedWhereItWasPinned(t *testing.T)
 		t.Fatalf("an archived post is listed: %v", ids)
 	}
 
-	for write, want := range map[string]string{"archive": apiCodePostArchived, "edit": apiCodePostArchived} {
+	for write, wayBack := range map[string]bool{"archive": false, "edit": true} {
 		args := []string{"posts", write, f.Post.ID}
 		if write == "edit" {
 			args = append(args, "--title", "Again")
 		}
 		env, r := e.runJSON("", args...)
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != want {
+		if env.Meta["apiCode"] != apiCodePostArchived {
 			t.Errorf("%s: apiCode %v", write, env.Meta["apiCode"])
+		}
+		if strings.Contains(env.Hint, "posts unarchive") != wayBack || (env.Hint == postArchivedAlreadyHint) == wayBack {
+			t.Errorf("%s: hint %q", write, env.Hint)
 		}
 	}
 

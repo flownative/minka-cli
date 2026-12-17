@@ -194,6 +194,8 @@ func everyWrite(e *testEnv) map[string][]string {
 		"decisions status":           {"decisions", "status", f.ProposedDecision.ID, "holds"},
 		"decisions supersede":        {"decisions", "supersede", f.Decision.ID, "--title", "Instead"},
 		"decisions revoke":           {"decisions", "revoke", f.Decision.ID, "--title", "No more"},
+		"decisions archive":          {"decisions", "archive", f.Decision.ID},
+		"decisions unarchive":        {"decisions", "unarchive", f.ArchivedDecision.ID},
 		"decisions delete":           {"decisions", "delete", f.Decision.ID},
 		"decisions label":            {"decisions", "label", f.Decision.ID, "Plain"},
 		"decisions unlabel":          {"decisions", "unlabel", f.Decision.ID, "Plain"},

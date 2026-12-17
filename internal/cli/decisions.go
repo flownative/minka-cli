@@ -26,6 +26,8 @@ const (
 	apiCodeDecisionEventUnknown    = "decisionEventUnknown"
 	apiCodeDecisionLabelUnknown    = "decisionLabelUnknown"
 	apiCodeDecisionArchived        = "decisionArchived"
+	apiCodeDecisionNotArchived     = "decisionNotArchived"
+	apiCodeDecisionInTrash         = "decisionInTrash"
 	apiCodeDecisionTitleMissing    = "decisionTitleMissing"
 	apiCodeDecisionAudienceUnknown = "decisionAudienceUnknown"
 	apiCodeDecisionLinesRefused    = "decisionLinesRefused"
@@ -107,6 +109,8 @@ func (a *app) newDecisionsCmd() *cobra.Command {
 		a.newDecisionsStatusCmd(),
 		a.newDecisionsLaterCmd("supersede"),
 		a.newDecisionsLaterCmd("revoke"),
+		a.newDecisionsArchiveCmd(),
+		a.newDecisionsUnarchiveCmd(),
 		a.newDecisionsDeleteCmd(),
 		a.newItemLabelCmd(a.decisionLabelsTarget(), "decisionId", true),
 		a.newItemLabelCmd(a.decisionLabelsTarget(), "decisionId", false),
@@ -203,13 +207,14 @@ role. The list itself is written on the web.
 
 func (a *app) newDecisionsListCmd() *cobra.Command {
 	var status, label string
-	var holds, setByAgent bool
+	var holds, setByAgent, archived bool
 
 	cmd := &cobra.Command{
 		Use:   "list <toolId>",
-		Short: "List the decisions of a tool, in force or in any status",
+		Short: "List the decisions of a tool, in force or in any status, or its archive",
 		Long: `Lists the decisions of a tool the way its page does: the day decided on last
-first, one without a day by the day it was written. Nothing is paged.
+first, one without a day by the day it was written. Nothing is paged. A
+decision in the archive or in the trash is not listed.
 
 Each line of the text gives the short identifier where the decision has one,
 the ID, the sentence, the status and the reason, so that what holds is looked
@@ -225,12 +230,21 @@ name is looked up among the labels of the area.
 --set-by-agent narrows to the decisions whose status an agent set. That
 includes an earlier decision an agent superseded or revoked: putting the later
 one into force moves the earlier one, and Minka counts that move as the
-agent's.`,
+agent's.
+
+--archived lists the archive of the tool instead, the one archived last first,
+with when and by whom, whatever the status, so no other filter goes with it. A
+decision in the archive is read with decisions show and brought back with
+decisions unarchive.`,
 		Example: `  minka decisions list 0199... --holds
   minka decisions list 0199... --status proposed --json
-  minka decisions list 0199... --label Board`,
+  minka decisions list 0199... --label Board
+  minka decisions list 0199... --archived`,
 		Args: requireArgs("toolId"),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if archived && (holds || setByAgent || cmd.Flags().Changed("status") || cmd.Flags().Changed("label")) {
+				return usageErrorf(cmd, "--archived lists the whole archive and takes none of --holds, --status, --label and --set-by-agent")
+			}
 			if holds && cmd.Flags().Changed("status") {
 				return usageErrorf(cmd, "--holds and --status exclude each other")
 			}
@@ -247,6 +261,9 @@ agent's.`,
 			s, err := a.session()
 			if err != nil {
 				return err
+			}
+			if archived {
+				return a.listArchivedDecisions(s, args[0])
 			}
 			if label != "" {
 				if query.LabelID, err = a.labelOfADecisionsTool(s, args[0], label); err != nil {
@@ -280,6 +297,7 @@ agent's.`,
 	flags.BoolVar(&holds, "holds", false, "List only the decisions in force")
 	flags.StringVar(&label, "label", "", "Label the decisions carry: its ID or its name")
 	flags.BoolVar(&setByAgent, "set-by-agent", false, "List only the decisions whose status an agent set by hand")
+	flags.BoolVar(&archived, "archived", false, "List the archive of the tool instead")
 	return cmd
 }
 
@@ -305,8 +323,8 @@ Several decisions are shown one after the other, read all before any is
 shown; their data is then a list in the order named.
 
 A decision in the archive is shown as well and says so: it is read, and not
-changed. A client of the area meets only a decision shown to clients, and
-never a draft.
+changed until decisions unarchive brings it back. A client of the area meets
+only a decision shown to clients, and never a draft.
 
 ` + decisionBriefHelp + `
 
@@ -1286,7 +1304,8 @@ The same values again succeed and change nothing.
 anybody: without --status they exit 1 (usage) before anything is sent.
 
 A decision in the archive is read and not changed: Minka answers a change of
-one with exit 9 (validation) and meta.apiCode decisionArchived.
+one with exit 9 (validation) and meta.apiCode decisionArchived until decisions
+unarchive brings it back.
 
 ` + decisionNameHelp + `
 
@@ -1370,7 +1389,8 @@ func (a *app) newDecisionsStatusCmd() *cobra.Command {
 A status set already succeeds and changes nothing. A decision that comes into
 force moves the earlier decision it supersedes or revokes into the status of
 that role; nothing moves it back. A decision in the archive takes no status:
-Minka answers with exit 9 (validation) and meta.apiCode decisionArchived.
+Minka answers with exit 9 (validation) and meta.apiCode decisionArchived until
+decisions unarchive brings it back.
 
 ` + decisionAudienceHelp + `
 
@@ -1506,7 +1526,9 @@ the area removes only a decision of their own; another exits 2
 (not_found).
 
 A decision in the trash reads like one that never existed: showing, changing
-or deleting it again exits 2. It comes back in Minka on the web only.
+or deleting it again exits 2, and archiving it 9 (decisionInTrash), for a
+client 2. It comes back in Minka on the web only, among the decisions and out
+of the archive.
 
 ` + decisionNameHelp,
 		Args: requireArgs("decisionId"),
@@ -1731,7 +1753,11 @@ func decisionRefusal(s *session, err error) *Error {
 	case apiCodeDecisionLabelUnknown:
 		e.Hint = "A label is named by its ID or by the name of a label of the area. The labels: minka labels list --area <areaId>"
 	case apiCodeDecisionArchived:
-		e.Hint = "The decision lies in the archive of its tool. It can be read; it comes back out of the archive in Minka on the web only."
+		e.Hint = "The decision lies in the archive of its tool. It can be read; it is not changed until it is back among the decisions: minka decisions unarchive <decisionId>. Only the team of the area brings it back."
+	case apiCodeDecisionNotArchived:
+		e.Hint = "The decision is not in the archive; it stands among the decisions already."
+	case apiCodeDecisionInTrash:
+		e.Hint = "The decision is in the trash, which is not the archive. It comes back in Minka on the web, and can be archived once it is back among the decisions."
 	case apiCodeDecisionTitleMissing:
 		e.Hint = "A decision needs the sentence that holds: it can be replaced, never removed."
 	case apiCodeDecisionsMissing:
@@ -1793,7 +1819,7 @@ func decisionSuccess(decision api.Result[api.Decision], summary string, notices 
 		{Action: "list", Cmd: "minka decisions list " + d.ToolID + " --holds", Description: "List the decisions in force beside it"},
 	}
 	if d.Archived {
-		crumbs = crumbs[3:]
+		crumbs = []Breadcrumb{{Action: "unarchive", Cmd: "minka decisions unarchive " + d.ID, Description: "Bring the decision back among the decisions"}, crumbs[3]}
 	}
 	return success{data: decision.Raw, summary: summary, notices: notices, breadcrumbs: crumbs, text: text}
 }

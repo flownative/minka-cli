@@ -113,6 +113,8 @@ func TestADecisionIsNamedByItsShortIdentifierEverywhere(t *testing.T) {
 		{[]string{"decisions", "comments", "create", "DEC-2", "Agreed."}, "/api/v1/decisions/" + id + "/comments"},
 		{[]string{"decisions", "status", "DEC-2", "holds"}, "/api/v1/decisions/" + id},
 		{[]string{"decisions", "create", "--tool", f.Decisions.ID, "--title", "Fridays", "--revokes", "dec-3", "--status", "proposed"}, "/api/v1/decisions-tools/" + f.Decisions.ID + "/decisions"},
+		{[]string{"decisions", "archive", "dec-2"}, "/api/v1/decisions/" + id + "/archive"},
+		{[]string{"decisions", "unarchive", "dec-2"}, "/api/v1/decisions/" + id + "/unarchive"},
 		{[]string{"decisions", "delete", "DEC-4"}, "/api/v1/decisions/" + f.DraftDecision.ID},
 	} {
 		runOK(t, e, c.args...)

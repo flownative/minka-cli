@@ -594,6 +594,11 @@ type Server struct {
 	// named the card somebody takes up next on a board: the address is none.
 	KnowsNoNextCard bool
 
+	// KnowsNoDecisionArchive makes the server answer like a Minka from before
+	// decisions were archived through the API: the list of an archive and
+	// both writes are no address.
+	KnowsNoDecisionArchive bool
+
 	// MovesWithinToolsOnly makes the server answer like a Minka from before
 	// moves into another tool: it reads no toolId and moves the entry within
 	// its own tool.
@@ -1191,7 +1196,7 @@ func New(t testing.TB) (*Server, *Fixture) {
 	draftDecision := aDecision("The fee rises to 40 euros", "draft", at("2026-11-05", "09:00"), bruno.ID)
 	draftDecision.ShownToClients = true
 	archivedDecision := aDecision("We met on Tuesdays", "holds", at("2026-01-10", "09:00"), bruno.ID)
-	archivedDecision.Archived = true
+	archivedDecision.Archived, archivedDecision.ArchivedAt, archivedDecision.ArchivedByID = true, at("2026-08-01", "12:00"), anke.ID
 	decisions.Decisions = []*Decision{proposedDecision, decision, draftDecision, archivedDecision}
 	otherDecisions := NewDecisionsTool(otherArea.ID, "Secret decisions")
 	otherDecision := &Decision{ID: newID(), Title: "Not yours to know", StatusID: otherDecisions.StatusOfRole("holds").ID,
