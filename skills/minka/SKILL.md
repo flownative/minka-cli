@@ -59,6 +59,9 @@ references listed under "Where the rest stands".
   (`--format`, `--description-format`, `--body-format`, `--notes-format`); a
   text that is mostly HTML without it is refused with exit 1. After every
   write read `notice` in full, never cut the output off with `head`.
+- Read a text to understand it as Markdown, at a quarter or so fewer tokens:
+  `--styled` for cards, comments, notes, docs and posts, `docs show --body` or
+  `posts show --body` for a body alone. `--json` only to evaluate fields.
 - People read what you write into Minka: card descriptions, comments, the
   notes on the back, posts and messages. Write it so that it is pleasant to
   read, in short paragraphs, with a list where several things stand side by

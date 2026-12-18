@@ -43,6 +43,16 @@
   own refusal comes, and `--drop-attachments` would change nothing about it.
 - `cards show --styled` prints the description as Markdown, which can be edited
   and sent back with `cards edit --description -`.
+- To read a text, take it as Markdown, which costs a quarter or so fewer
+  tokens than `--json`: `--styled` on `cards show`, `comments list`, `cards
+  notes show`, `docs show`, `posts show` and `decisions show`; `docs show
+  --body` and `posts show --body` print the body alone. `cards show` has no
+  `--body`. Take `--json` only where you evaluate fields, such as `updatedAt`,
+  `descriptionSource` or `decisionBlocks`.
+- `docs show --body` prints an embedded image as a Markdown image with its
+  upload URL, but `docs edit --body` sends an image as a link and drops its
+  caption ("images are not supported and are sent as links"). Write a page
+  with images back only as HTML, with `--body-format html`.
 - Comments and messages carry `reactions`: `[{content, people}]`, the same
   content counted together, in the order it was first left in, and an empty
   array where nobody reacted. `content` is mostly an emoji but may be up to 20
