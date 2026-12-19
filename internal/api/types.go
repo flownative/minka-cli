@@ -87,7 +87,7 @@ type Conventions struct {
 	Version int `json:"version"` // counted from 1
 }
 
-// Column is one column of a board. A working column can have an area for the
+// Column is one column of a board. A working column can have a shelf for the
 // cards on hold: they stay in the column, apart from the rest and in an order
 // of their own.
 type Column struct {
@@ -100,7 +100,7 @@ type Column struct {
 	Cards           []BoardCard `json:"cards"`     // without the cards on hold
 	OnHoldEnabled   bool        `json:"onHoldEnabled"`
 	OnHoldCardCount int         `json:"onHoldCardCount"`
-	OnHoldCards     []BoardCard `json:"onHoldCards"` // in the order they stand on hold; empty where the area is switched off
+	OnHoldCards     []BoardCard `json:"onHoldCards"` // in the order they stand on hold; empty where the shelf is switched off
 	Role            *string     `json:"role"`        // one of the Role constants, nil for none and from a Minka without roles
 }
 
@@ -230,7 +230,7 @@ type Card struct {
 	// Archived says the card lies in the archive of its board: it stands in no
 	// column, it is readable, and every write on it is refused.
 	Archived     bool              `json:"archived"`
-	OnHold       bool              `json:"onHold"` // waiting in the area on hold of its column
+	OnHold       bool              `json:"onHold"` // waiting on the shelf for cards on hold of its column
 	CommentCount int               `json:"commentCount"`
 	CreatedAt    string            `json:"createdAt"`
 	Creator      PersonReference   `json:"creator"`
@@ -426,14 +426,14 @@ type UpdateCardInput struct {
 }
 
 // MoveCardInput names a column and either a position or one neighbour. Without
-// both the card goes to the top of the column. The place is one in the area
+// both the card goes to the top of the column. The place is one on the shelf
 // the move names: without OnHold a card on hold comes off hold.
 type MoveCardInput struct {
 	ColumnID       string `json:"columnId"`
 	Position       string `json:"position,omitempty"` // "top" or "bottom"
 	PreviousCardID string `json:"previousCardId,omitempty"`
 	NextCardID     string `json:"nextCardId,omitempty"`
-	OnHold         bool   `json:"onHold,omitempty"` // into the area on hold, which the column must have
+	OnHold         bool   `json:"onHold,omitempty"` // onto the shelf for cards on hold, which the column must have
 }
 
 // Upload is a file that was put into an area. AttachmentSource is the one

@@ -233,19 +233,19 @@ minka cards unsubscribe <cardId> <person> --json
 
 ## Cards on hold
 
-- A working column can have an area for the cards that are waiting. Triage,
+- A working column can have a shelf for the cards that are waiting. Triage,
   Not now and Done cannot. A card on hold stays in its column, apart from the
   rest and in an order of its own.
 - A column carries `onHoldEnabled`, `onHoldCardCount` and `onHoldCards`, in
   the order they stand on hold. `cards` and `cardCount` leave the cards on
   hold out. A card carries `onHold`.
-- `columns on-hold <column>` switches the area on, `--off` switches it off and
+- `columns on-hold <column>` switches the shelf on, `--off` switches it off and
   hands its cards back to the end of the column, in the order they stood on
   hold. Without `--board`, `<column>` has to be its ID. A system column exits
   9 with `meta.apiCode` `systemColumnHasNoOnHoldArea`, on and off alike.
 - `cards move <cardId> --column <column> --on-hold` puts a card on hold; the
   placement flags then place it among the cards on hold. A column of the board
-  that has no such area exits 9 with `meta.apiCode` `columnHasNoOnHoldArea`,
+  that has no such shelf exits 9 with `meta.apiCode` `columnHasNoOnHoldArea`,
   Triage, Not now and Done among them: on a move that code is the answer, not
   `systemColumnHasNoOnHoldArea`. A move without `--on-hold` takes a card off
   hold, also within its own column.

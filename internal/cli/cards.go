@@ -696,7 +696,7 @@ func (a *app) newCardsMoveCmd() *cobra.Command {
 column. Moving into Done completes the card, moving out of Done reopens it.
 Done is ordered by completion, so it takes no placement.
 
---on-hold puts the card into the area on hold of the column, which only a
+--on-hold puts the card on the column's shelf for cards on hold, which only a
 working column can have and which "minka columns on-hold" switches on. There
 the placement is one among the cards on hold. A card on hold that is moved
 without --on-hold comes off hold, also within its own column.
@@ -778,11 +778,11 @@ takes a card up moves it first and says 'minka work start' afterwards.
 					Hint:    "Leave out --bottom, --after and --before, or run: minka cards done " + card.Value.ID,
 				}
 			}
-			// The server puts a card whose neighbour is not in the same area of
-			// the column at the top of that area without saying so. Where the
-			// area the move names is not there at all, the server says so
+			// The server puts a card whose neighbour is not on the same shelf of
+			// the column at the top of that shelf without saying so. Where the
+			// shelf the move names is not there at all, the server says so
 			// itself, and that is the answer somebody needs.
-			if neighbour != "" && (!onHold || target.OnHoldEnabled) && !areaHasCard(target, onHold, neighbour) {
+			if neighbour != "" && (!onHold || target.OnHoldEnabled) && !shelfHasCard(target, onHold, neighbour) {
 				if onHold {
 					return usageErrorf(cmd, "card %s is not on hold in column %s", neighbour, target.Title)
 				}
@@ -805,7 +805,7 @@ takes a card up moves it first and says 'minka work start' afterwards.
 			if err != nil {
 				e := s.fail(err)
 				if e.APICode == apiCodeColumnHasNoOnHoldArea {
-					e.Hint = "Only a working column can have an area for cards on hold."
+					e.Hint = "Only a working column can have a shelf for cards on hold."
 					if target.Type == api.ColumnWork {
 						e.Hint = "Switch it on with: minka columns on-hold " + target.ID
 					}
@@ -848,7 +848,7 @@ takes a card up moves it first and says 'minka work start' afterwards.
 	flags.BoolVar(&bottom, "bottom", false, "Put the card at the bottom of the column")
 	flags.StringVar(&after, "after", "", "Put the card below this card (ID or short identifier)")
 	flags.StringVar(&before, "before", "", "Put the card above this card (ID or short identifier)")
-	flags.BoolVar(&onHold, "on-hold", false, "Put the card into the area on hold of the column")
+	flags.BoolVar(&onHold, "on-hold", false, "Put the card on the column's shelf for cards on hold")
 	_ = cmd.MarkFlagRequired("column")
 
 	return cmd
@@ -1056,9 +1056,9 @@ func resolveColumn(board api.Board, value string) (api.Column, error) {
 	}
 }
 
-// areaHasCard says whether a card is among the cards on hold of a column, or
+// shelfHasCard says whether a card is among the cards on hold of a column, or
 // among the rest of it.
-func areaHasCard(column api.Column, onHold bool, cardID string) bool {
+func shelfHasCard(column api.Column, onHold bool, cardID string) bool {
 	cards := column.Cards
 	if onHold {
 		cards = column.OnHoldCards

@@ -527,12 +527,12 @@ func (a *app) newColumnsOnHoldCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "on-hold <column>",
-		Short: "Switch the area for cards on hold of a column on or off",
-		Long: `Gives a working column an area for the cards that are waiting, or with --off
+		Short: "Switch the shelf for cards on hold of a column on or off",
+		Long: `Gives a working column a shelf for the cards that are waiting, or with --off
 takes it away. Triage, Not now and Done cannot have one.
 
 A card on hold stays in its column, apart from the rest and in an order of its
-own; "minka cards move --on-hold" puts it there. Switching the area off hands
+own; "minka cards move --on-hold" puts it there. Switching the shelf off hands
 its cards back to the end of the column, in the order they stood on hold.
 Switching it on or off a second time changes nothing.
 
@@ -568,7 +568,7 @@ Switching it on or off a second time changes nothing.
 			if off {
 				state = "off"
 			}
-			summary := fmt.Sprintf("Switched the area on hold of %s %s", result.Value.Title, state)
+			summary := fmt.Sprintf("Switched the shelf for cards on hold of %s %s", result.Value.Title, state)
 			var breadcrumbs []Breadcrumb
 			if !off {
 				breadcrumbs = append(breadcrumbs, Breadcrumb{Action: "hold", Cmd: "minka cards move <cardId> --column " + result.Value.ID + " --on-hold", Description: "Put a card on hold in this column"})
@@ -589,7 +589,7 @@ Switching it on or off a second time changes nothing.
 	}
 
 	cmd.Flags().StringVar(&boardID, "board", "", "ID of the board, to give the column by its type or title")
-	cmd.Flags().BoolVar(&off, "off", false, "Switch the area off and hand its cards back to the column")
+	cmd.Flags().BoolVar(&off, "off", false, "Switch the shelf off and hand its cards back to the column")
 
 	return cmd
 }

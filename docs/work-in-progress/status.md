@@ -6,7 +6,7 @@ stands where the work currently is.
 ## Where we are
 
 The CLI serves what `/api/v1` offers: areas, boards, cards including the
-trash and the archive of a board, columns with their area for cards on hold,
+trash and the archive of a board, columns with their shelf for cards on hold,
 assignees, due dates, steps, subscribers, comments, chats, private
 conversations, uploads, mentions, reactions and one's own cards across all
 areas. `minka commands` lists them all, built from the command tree itself.
@@ -2171,9 +2171,9 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 - Of the cards on hold, two things. That a column of another board answers 404
   needs an instance with a second board that may be written to, `columns
   on-hold` finding a column wherever it stands. That the server puts a card
-  whose neighbour stands in the other area at the top of its own area is
+  whose neighbour stands on the other shelf at the top of its own shelf is
   reached by no call of the CLI, which refuses such a neighbour itself.
-  Everything else of the area is seen live: switching it on and off, by
+  Everything else of the shelf is seen live: switching it on and off, by
   the ID of the column and by its title with `--board`, a second switch that
   changes nothing, a card put on hold and taken off again, three cards handed
   back to the end of the column in the order they stood on hold, a placement

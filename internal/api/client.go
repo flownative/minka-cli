@@ -337,7 +337,7 @@ func (c *Client) MoveCard(ctx context.Context, cardID string, input MoveCardInpu
 	return request[Card](ctx, c, http.MethodPost, "/cards/"+url.PathEscape(cardID)+"/moves", input)
 }
 
-// SetColumnOnHold switches the area for cards on hold of a working column on
+// SetColumnOnHold switches the shelf for cards on hold of a working column on
 // or off and answers with the column. Switching it off hands its cards back to
 // the end of the column.
 func (c *Client) SetColumnOnHold(ctx context.Context, columnID string, enabled bool) (Result[Column], error) {

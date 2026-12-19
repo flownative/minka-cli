@@ -220,7 +220,7 @@ is inbox and Done done by type, Not now has none, and a working column has
 ready, in_progress, waiting_for_decision or none, as the team chose ("minka
 columns edit --role"). Read the flow by roles, not by column names.
 
-A working column with an area for cards on hold lists them apart, in
+A working column with a shelf for cards on hold lists them apart, in
 onHoldCards with their own count onHoldCardCount; cards and cardCount leave
 them out.
 
