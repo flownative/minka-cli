@@ -35,7 +35,9 @@ const answerNotFoundHint = "There is no such answer, it or its question is in th
 
 const answerWriterHint = "There is no such answer, it or its question is in the trash, or somebody else wrote it: only its writer can change an answer, and an answer of somebody else is answered as if it were not there."
 
-const askedPeopleHint = "Only members of the area who may see the question can be asked, and a question set up here is shown to no client: a client of the area, or an agent working for one, is refused like a stranger. The members are listed by: minka people list <areaId>"
+const askedPeopleHint = "Only members of the area can be asked, and no bot or feed. The members are listed by: minka people list <areaId>"
+
+const askedClientHint = "Nothing was written: somebody named with --ask is a client of the area, or an agent working for one, and the question is not shown to clients. Name somebody else. A new question is shown to no client; whether clients see a question is decided in Minka on the web."
 
 const scheduleHelp = `--rhythm is one of Minka's four words: daily (on each weekday given),
 weekly, everyOtherWeek and monthly (on the first of the weekday in a month),
@@ -188,9 +190,9 @@ zone, and asks nobody at once: the first reminders follow the schedule.
 --ask names a person to be asked and can be given more than once.
 ` + personHelp + ` A name or an e-mail address is looked up among the members
 of the area the tool stands in. Only members of the area who may see the
-question can be asked. A question set up here is shown to no client, so naming
-a client of the area, or an agent working for one, is refused with
-personNotAnAreaMember and nothing is written.`,
+question can be asked, and no bot or feed. A new question is shown to no client,
+so naming a client of the area, or an agent working for one, is refused with
+personCannotSeeIt and nothing is written.`,
 		Example: `  minka checkins create --tool 0199... --title "What did you do today?" --rhythm daily --weekday mon,tue,wed,thu,fri --time 17:00 --ask me --ask anke@example.com
   minka checkins create --tool 0199... --title "What are you working on?" --rhythm weekly --weekday mon --time 09:00 --ask me`,
 		Args: requireArgs(),
@@ -766,6 +768,8 @@ func questionRefusal(s *session, err error) *Error {
 		e.Hint = questionNotFoundHint
 	case e.APICode == apiCodePersonNotAnAreaMember:
 		e.Hint = askedPeopleHint
+	case e.APICode == apiCodePersonCannotSeeIt:
+		e.Hint = askedClientHint
 	case e.APICode == apiCodeQuestionNobodyAsked:
 		e.Hint = "A question asks at least one member of the area: name one with --ask."
 	case e.APICode == apiCodeQuestionWeekdaysMissing:

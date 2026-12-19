@@ -60,8 +60,9 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
 - `--ask` on `checkins create` takes an ID, `me`, an e-mail address or a name;
   a name or an address is looked up among the members of the area the tool
   stands in. Only members of the area who may see the question can be asked:
-  anybody else, a client of the area or an agent working for one included,
-  is exit 9 `personNotAnAreaMember`.
+  somebody outside the area, or a bot or feed, is exit 9
+  `personNotAnAreaMember`, a client of the area or an agent working for one
+  exit 9 `personCannotSeeIt`.
 - `checkins edit` changes only what you give; the start day never changes.
   **`--weekday` and `--ask` are the whole set.** The weekdays not given are the
   question's own, so `--rhythm weekly` on a question asked Monday to Friday
@@ -76,7 +77,7 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
   read from `checkins show` and named back take nobody off.
 - Only a member who may see the question can be asked. A question set up here
   is shown to no client, so naming a client of the area, or an agent
-  working for one, is exit 9 `personNotAnAreaMember` and nothing is written.
+  working for one, is exit 9 `personCannotSeeIt` and nothing is written.
   Should somebody named still be missing from `asked`, the `notice` names them
   as not asked.
 - `checkins pause` and `checkins resume` succeed twice as well. The days a
@@ -103,19 +104,20 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
 What Minka says, in this order. First exit 2 for a tool, a question or an
 answer that is not there, somebody else's answer included, whatever the
 request says. For a new question then the wording, the weekdays, the time and
-the rhythm, then `questionNobodyAsked`, then `areaArchived`, then
-`personNotAnAreaMember`. For an edit the wording, the schedule, then
-`questionNobodyAsked`, `areaArchived` and `personNotAnAreaMember`. For an
-answer `answerDayNotADate`, then the text (`answerTooLong`,
-`answerNotReadable`, `answerMissing`), then `answerDayNotAsked`, then
-`areaArchived`. Pausing or resuming a question of an archived area is
-`areaArchived` whatever state it is in.
+the rhythm, then `questionNobodyAsked`, then `areaArchived`, then the
+people one at a time (`personNotAnAreaMember`, `personCannotSeeIt`). For an
+edit the wording, the schedule, then `questionNobodyAsked`, `areaArchived`
+and the people. For an answer `answerDayNotADate`, then the text
+(`answerTooLong`, `answerNotReadable`, `answerMissing`), then
+`answerDayNotAsked`, then `areaArchived`. Pausing or resuming a question of
+an archived area is `areaArchived` whatever state it is in.
 
 ## Codes of this part
 
 `questionTitleMissing`, `questionTitleTooLong`,
 `questionTitleHasControlCharacters`, `questionWeekdaysMissing`,
 `questionTimeInvalid`, `questionScheduleInvalid`, `questionNobodyAsked`,
-`personNotAnAreaMember`, `answerDayNotADate`, `answerDayNotAsked`,
-`answerMissing`, `answerTooLong`, `answerNotReadable`, `answersBeforeUnknown`
+`personNotAnAreaMember`, `personCannotSeeIt` (a person to replace, not input
+to fix), `answerDayNotADate`, `answerDayNotAsked`, `answerMissing`,
+`answerTooLong`, `answerNotReadable`, `answersBeforeUnknown`
 (a `--before` that is no answer to the question), `areaArchived`, all exit 9.

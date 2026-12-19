@@ -560,7 +560,7 @@ func readQuestionFields(w http.ResponseWriter, fields map[string]any) (questionF
 		}
 		for _, id := range body.askedIDs {
 			if !uuidPattern.MatchString(id) {
-				notAskable(w)
+				personNotAnAreaMember(w)
 				return body, false
 			}
 		}
@@ -620,14 +620,22 @@ func storedAnswer(w http.ResponseWriter, value string) (string, bool) {
 	return stored, true
 }
 
-// allAsked refuses the write where somebody named is no member of the area
-// or may not see the question, which a client of the area may not where the
-// question is not shown to clients. Minka answers both alike.
+// allAsked refuses the write at the first person named who is no member of the
+// area, who is a client of it while the question is not shown to clients, or
+// who is a bot or a feed.
 func (s *Server) allAsked(w http.ResponseWriter, tool *CheckinsTool, question *CheckinQuestion, ids []string) bool {
 	area := s.areaWithID(tool.AreaID)
 	for _, id := range ids {
-		if !slices.Contains(area.MemberIDs, id) || !s.seesQuestion(s.People[id], question) {
-			notAskable(w)
+		if !slices.Contains(area.MemberIDs, id) {
+			personNotAnAreaMember(w)
+			return false
+		}
+		if !s.seesQuestion(s.People[id], question) {
+			unprocessable(w, "personCannotSeeIt", "Someone asked is a client of the area, and this question isn’t shown to clients.")
+			return false
+		}
+		if kind := s.People[id].Kind; kind == "bot" || kind == "feed" {
+			personNotAnAreaMember(w)
 			return false
 		}
 	}
@@ -646,10 +654,6 @@ func askedOnly(carried, named, offered []string) []string {
 		}
 	}
 	return kept
-}
-
-func notAskable(w http.ResponseWriter) {
-	unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be asked.")
 }
 
 func nobodyAsked(w http.ResponseWriter) {
