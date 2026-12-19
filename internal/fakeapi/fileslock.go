@@ -15,7 +15,7 @@ func (s *Server) lockDocument(w http.ResponseWriter, r *http.Request, person *Pe
 		return
 	}
 	if document.Lock != nil {
-		unprocessable(w, "documentLocked", "This document is locked. Its title and text stay as they are until somebody of the team unlocks it.")
+		unprocessable(w, "documentLocked", "This document is locked. Its title and text stay as they are until someone on the team unlocks it.")
 		return
 	}
 	s.lock(tool, document, person.ID)

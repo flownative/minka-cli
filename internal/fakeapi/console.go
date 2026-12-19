@@ -1,6 +1,7 @@
 package fakeapi
 
 import (
+	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -320,7 +321,7 @@ func readConsoleEntry(w http.ResponseWriter, fields map[string]any) (text, kind,
 		unprocessable(w, "consoleEntryHasInvisibleCharacters", "An entry of the console must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
 		return "", "", "", false
 	case utf8.RuneCountInString(text) > maxConsoleEntryLength:
-		unprocessable(w, "consoleEntryTooLong", "An entry of the console must not be longer than 20000 characters.")
+		unprocessable(w, "consoleEntryTooLong", fmt.Sprintf("An entry of the console is too long. Use at most %d characters.", maxConsoleEntryLength))
 		return "", "", "", false
 	}
 	kindGiven, ok := stringField(w, fields, "kind")

@@ -386,7 +386,7 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 	_, writesTitle := fields["title"]
 	_, writesBody := fields["body"]
 	if document.Lock != nil && (inNavigation == nil || writesTitle || writesBody) {
-		unprocessable(w, "documentLocked", "This document is locked. Its title and text stay as they are until somebody of the team unlocks it.")
+		unprocessable(w, "documentLocked", "This document is locked. Its title and text stay as they are until someone on the team unlocks it.")
 		return
 	}
 	// The text that stands already is no write and no conflict, whatever the
@@ -805,7 +805,7 @@ func (s *Server) refusedAsSomebodyWhoCannotBeTold(w http.ResponseWriter, writer 
 		}
 		enrolled[personID] = true
 		if s.isAClient(personID) && !shownToClients(tool, folderIDOf(folder)) {
-			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this document is not shown to clients.")
+			unprocessable(w, "personCannotSeeIt", "Someone chosen is a client of the area, and this document isn’t shown to clients.")
 			return true
 		}
 	}

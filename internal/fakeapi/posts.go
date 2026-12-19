@@ -3,6 +3,7 @@ package fakeapi
 import (
 	"cmp"
 	"encoding/base64"
+	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -448,7 +449,7 @@ func (s *Server) peopleAPostTells(w http.ResponseWriter, writer *Person, tool *P
 			}
 			told = append(told, personID)
 			if s.isAClient(personID) && !(tool.ShownToClients && post.ShownToClients) {
-				unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this post is not shown to clients.")
+				unprocessable(w, "personCannotSeeIt", "Someone chosen is a client of the area, and this post isn’t shown to clients.")
 				return nil, false
 			}
 		}
@@ -614,7 +615,7 @@ func (s *Server) refusedAsAClosedPost(w http.ResponseWriter, tool *PostsTool, po
 // post that goes out says something, in words or in a file; its decisions
 // blocks are checked in between, against the body stored before.
 func (s *Server) storedPostBody(w http.ResponseWriter, areaID, value, before string, person *Person) (string, bool) {
-	stored, ok := storedRichText(w, "postBodyTooLong", "The body of a post is too long.", maxPostBodyLength, value)
+	stored, ok := storedRichText(w, "postBodyTooLong", fmt.Sprintf("The body of a post is too long. Use at most %d characters.", maxPostBodyLength), maxPostBodyLength, value)
 	if !ok || s.refusedDecisionBlocks(w, areaID, value, before, person) {
 		return "", false
 	}
@@ -653,7 +654,7 @@ func postCategoryField(w http.ResponseWriter, fields map[string]any) (string, bo
 }
 
 func postCategoryUnknown(w http.ResponseWriter) {
-	unprocessable(w, "postCategoryUnknown", "This area offers no such kind of post.")
+	unprocessable(w, "postCategoryUnknown", "This area doesn’t have this category for posts.")
 }
 
 func (s *Server) offersTheKind(areaID, categoryID string) bool {

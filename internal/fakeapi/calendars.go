@@ -3,6 +3,7 @@ package fakeapi
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -242,11 +243,11 @@ func readSpan(w http.ResponseWriter, r *http.Request) (string, string, bool) {
 		return "", "", false
 	}
 	if to < from {
-		unprocessable(w, "eventsSpanOutOfOrder", `The span ends on or after the day it starts: "to" must not lie before "from".`)
+		unprocessable(w, "eventsSpanOutOfOrder", `The span ends on or after the day it starts: "to" can’t be before "from".`)
 		return "", "", false
 	}
 	if daysBetween(from, to) >= longestSpanInDays {
-		unprocessable(w, "eventsSpanTooLong", "A span holds at most 366 days.")
+		unprocessable(w, "eventsSpanTooLong", fmt.Sprintf("A span can be at most %d days long.", longestSpanInDays))
 		return "", "", false
 	}
 	return from, to, true
@@ -345,7 +346,7 @@ func (s *Server) addEvent(w http.ResponseWriter, r *http.Request, person *Person
 			return
 		}
 	}
-	description, ok := storedRichText(w, "eventDescriptionTooLong", "The description of an event is too long.", maxEventDescriptionLength, deref(fields.description))
+	description, ok := storedRichText(w, "eventDescriptionTooLong", fmt.Sprintf("The description of an event is too long. Use at most %d characters.", maxEventDescriptionLength), maxEventDescriptionLength, deref(fields.description))
 	if !ok || s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
@@ -424,7 +425,7 @@ func (s *Server) updateEvent(w http.ResponseWriter, r *http.Request, person *Per
 	}
 	description := event.Description
 	if fields.description != nil {
-		if description, ok = storedRichText(w, "eventDescriptionTooLong", "The description of an event is too long.", maxEventDescriptionLength, *fields.description); !ok {
+		if description, ok = storedRichText(w, "eventDescriptionTooLong", fmt.Sprintf("The description of an event is too long. Use at most %d characters.", maxEventDescriptionLength), maxEventDescriptionLength, *fields.description); !ok {
 			return
 		}
 	}
@@ -646,7 +647,7 @@ func readJoinURL(w http.ResponseWriter, value string) (string, bool) {
 	address, err := url.Parse(value)
 	if utf8.RuneCountInString(value) > maxJoinURLLength || strings.ContainsFunc(value, func(r rune) bool { return r <= ' ' || r == 0x7f }) ||
 		err != nil || address.Host == "" || !slices.Contains([]string{"http", "https"}, strings.ToLower(address.Scheme)) {
-		unprocessable(w, "eventJoinUrlNotAnAddress", "The link of an event is a web address starting with http:// or https://.")
+		unprocessable(w, "eventJoinUrlNotAnAddress", "The link of an event has to be a web address starting with https:// or http://.")
 		return "", false
 	}
 	return value, true
@@ -686,7 +687,7 @@ func (s *Server) readRepetition(w http.ResponseWriter, writer *Person, fields sc
 	}
 	repetition := &EventRepetition{Schedule: schedule, TimeZone: zone}
 	if !repetition.fits(when) {
-		unprocessable(w, "eventRepetitionDoesNotFit", "The schedule does not fall on the first day of the event, such as a weekly one on other weekdays.")
+		unprocessable(w, "eventRepetitionDoesNotFit", "The schedule doesn’t fall on the first day of the event, such as a weekly one on other weekdays.")
 		return nil, false
 	}
 	return repetition, true
@@ -772,7 +773,7 @@ func (s *Server) participantsAfter(w http.ResponseWriter, tool *CalendarTool, ev
 			return nil, false
 		}
 		if s.isAClient(id) && !(tool.ShownToClients && event.ShownToClients) {
-			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this event is not shown to clients.")
+			unprocessable(w, "personCannotSeeIt", "Someone chosen is a client of the area, and this event isn’t shown to clients.")
 			return nil, false
 		}
 		newcomers = append(newcomers, id)
@@ -1018,7 +1019,7 @@ func (s *Server) eventURL(tool *CalendarTool, event *CalendarEvent) string {
 }
 
 func eventTimeNotReadable(w http.ResponseWriter) {
-	unprocessable(w, "eventTimeNotReadable", "A moment is written as ISO 8601 with an offset, such as 2026-10-05T09:00:00+02:00, a day as YYYY-MM-DD.")
+	unprocessable(w, "eventTimeNotReadable", "A moment is written as ISO 8601 with an offset, such as 2026-10-05T09:00:00+02:00, a day as YYYY-MM-DD. Both have to be between 0001-01-01 and 9999-12-31, a moment also in UTC.")
 }
 
 func eventEndsBeforeItStarts(w http.ResponseWriter) {

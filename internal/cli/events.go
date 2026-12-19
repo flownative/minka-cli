@@ -751,7 +751,7 @@ func eventRefusal(s *session, err error, notFoundHint string) *Error {
 	case apiCodeEventsSpanOutOfOrder:
 		e.Hint = "--to lies before --from; a span of one day names the same day twice."
 	case apiCodeEventsSpanTooLong:
-		e.Hint = "A span holds at most 366 days, both ends counted. Read a longer time in several spans."
+		e.Hint = "A span can be at most 366 days long, both ends counted. Read a longer time in several spans."
 	case apiCodeEventTitleMissing:
 		e.Hint = `An event needs a title: --title "" can only replace it, never remove it.`
 	case apiCodeEventTitleTooLong:
@@ -761,11 +761,11 @@ func eventRefusal(s *session, err error, notFoundHint string) *Error {
 	case apiCodeEventTimeMissing, apiCodeEventTimeAmbiguous:
 		e.Hint = "An event is timed, with --starts-at and --ends-at together, or all-day, with --first-day and optionally --last-day, never both. A change that names any of them names the whole time anew."
 	case apiCodeEventTimeNotReadable:
-		e.Hint = "A moment is ISO 8601 with seconds and an offset of at most 14 hours, such as 2026-10-05T09:00:00+02:00 or 2026-10-05T07:00:00Z, and starts in the year 1 or later once told in UTC; a day is YYYY-MM-DD and has to exist."
+		e.Hint = "A moment is ISO 8601 with seconds and an offset of at most 14 hours, such as 2026-10-05T09:00:00+02:00 or 2026-10-05T07:00:00Z; a day is YYYY-MM-DD and has to exist. Both have to be between 0001-01-01 and 9999-12-31, a moment also when told in UTC."
 	case apiCodeEventEndsBeforeItStarts:
 		e.Hint = "--ends-at lies before --starts-at, or --last-day before --first-day. An event may end the moment it starts."
 	case apiCodeEventJoinURLNotAnAddress:
-		e.Hint = `--join-url is a web address starting with http:// or https://, at most 2000 characters and without spaces; --join-url "" takes the link off.`
+		e.Hint = `--join-url has to be a web address starting with https:// or http://, at most 2000 characters and without spaces; --join-url "" takes the link off.`
 	case apiCodeEventDescriptionTooLong:
 		e.Hint = "The description is longer than Minka keeps for an event; shorten it."
 	case apiCodeEventDescriptionNotReadable:
@@ -779,7 +779,7 @@ func eventRefusal(s *session, err error, notFoundHint string) *Error {
 	case apiCodeEventRepetitionTimeZoneUnknown:
 		e.Hint = "--time-zone is a name of the IANA zone database such as Europe/Berlin, written with its capitals; an offset such as +02:00 is none. Without --time-zone, a timed series keeps the zone it has, else takes yours from your preferences in Minka, which may be none Minka can keep a series in: give --time-zone then."
 	case apiCodeEventRepetitionDoesNotFit:
-		e.Hint = "The schedule does not fall on the first day of the event, such as a weekly one on other weekdays. Give the details that hold that day, or leave them out to take them from it."
+		e.Hint = "The schedule doesn't fall on the first day of the event, such as a weekly one on other weekdays. Give the details that hold that day, or leave them out to take them from it."
 	case apiCodeEventRepetitionKeepsItsFirstDay:
 		e.Hint = "The event repeats, and a change without a schedule keeps the first day of the series and whether it is all-day. To move it, give the new time with --repeat, and with the details that hold the new first day where the stored ones do not; --no-repeat stops the repetition instead."
 	case apiCodePersonNotAnAreaMember:

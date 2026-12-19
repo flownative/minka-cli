@@ -35,9 +35,9 @@ const (
 // the code alone does not. An <areaId> in one is replaced by the area the
 // command was given.
 var setupHints = map[string]string{
-	"organizationTeamOnly":          "Only somebody on the team of the organization starts an area, and an agent only when the person it acts for could join it.",
+	"organizationTeamOnly":          "Only someone on the team of the organization starts an area, and an agent only when the person it acts for could join it.",
 	"areaCategoryUnknown":           "The list of categories is kept on the web. Those your areas are filed under: minka areas list",
-	"personNotAnOrganizationMember": "Only somebody who belongs to the organization joins one of its areas; people are invited on the web.",
+	"personNotAnOrganizationMember": "Only someone who belongs to the organization joins one of its areas; people are invited on the web.",
 	"principalNotAnAreaMember":      "An agent joins only an area the person it acts for is in. Add that person first.",
 	"agentRetired":                  "The agent has left service and joins no area.",
 	"areaWithoutClientAccess":       "A client joins only an area that works with clients, which is set on the web.",
@@ -87,7 +87,7 @@ and no area is started. The other refusals are areaNameMissing,
 areaNameTooLong, areaNameHasControlCharacters and
 areaDescriptionTooLong.
 
-Only somebody on the team of the organization starts an area: a client of
+Only someone on the team of the organization starts an area: a client of
 the organization, and an agent acting for one, get exit 4 with
 organizationTeamOnly. A host whose Minka is older than this address exits 2,
 and the hint says that the host cannot set up areas yet.

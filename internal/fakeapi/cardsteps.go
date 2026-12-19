@@ -197,7 +197,7 @@ func (s *Server) addCardStep(w http.ResponseWriter, board *Board, column *Column
 		return
 	}
 	if childID == card.ID {
-		unprocessable(w, "stepCardIsThisCard", "A card cannot be a step of itself.")
+		unprocessable(w, "stepCardIsThisCard", "A card can’t be a step of itself.")
 		return
 	}
 	if s.refusedAsAClosedCard(w, board, archived) {

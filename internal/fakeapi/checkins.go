@@ -3,6 +3,7 @@ package fakeapi
 import (
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -395,7 +396,7 @@ func (s *Server) addCheckinAnswer(w http.ResponseWriter, r *http.Request, person
 	groupOn := s.dayAnAnswerBelongsTo(question)
 	if askedFor != nil {
 		if !wasAskedFor(question, person.ID, *askedFor) {
-			unprocessable(w, "answerDayNotAsked", "This question was not put to you for that day.")
+			unprocessable(w, "answerDayNotAsked", "You weren’t asked this question for that day.")
 			return
 		}
 		groupOn = *askedFor
@@ -602,7 +603,7 @@ func checkinSchedule(w http.ResponseWriter, rhythm string, weekdays []int, timeO
 // as sent and again as it would be stored, and refused where it says nothing
 // and carries no file either.
 func storedAnswer(w http.ResponseWriter, value string) (string, bool) {
-	const tooLong, message = "answerTooLong", "The answer is too long."
+	tooLong, message := "answerTooLong", fmt.Sprintf("The answer is too long. Use at most %d characters.", maxAnswerLength)
 	stored, ok := storedRichText(w, tooLong, message, maxAnswerLength, value)
 	if !ok {
 		return "", false

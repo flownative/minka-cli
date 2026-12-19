@@ -573,7 +573,7 @@ answer, as often as they like, the same day as well.
 
 --asked-for names the day of a reminder, YYYY-MM-DD, as askedFor of "checkins
 reminders" gives it, and the answer belongs to that day. Minka takes only a
-day the question was put to you for: any other is exit 9 with
+day you were asked the question for: any other is exit 9 with
 answerDayNotAsked. Without it the answer belongs to the day of the latest
 asking by the question's schedule, in your time zone, whether the question
 was paused then or asks you at all, or to your today before its first asking;
@@ -777,7 +777,7 @@ func questionRefusal(s *session, err error) *Error {
 	case e.APICode == apiCodeAnswerDayNotADate:
 		e.Hint = "--asked-for is a day written as YYYY-MM-DD."
 	case e.APICode == apiCodeAnswerDayNotAsked:
-		e.Hint = "Minka takes only a day the question was put to you for: askedFor of minka checkins reminders. Without --asked-for the answer belongs to the day of the latest asking by the schedule."
+		e.Hint = "Minka takes only a day you were asked the question for: askedFor of minka checkins reminders. Without --asked-for the answer belongs to the day of the latest asking by the schedule."
 	case e.APICode == apiCodeAnswerMissing:
 		e.Hint = "An answer needs text or a file."
 	}

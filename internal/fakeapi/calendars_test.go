@@ -464,7 +464,7 @@ func TestATitleOfAnEventIsRefusedInMinkasWords(t *testing.T) {
 		t.Errorf("message %q", message)
 	}
 	answer = callSeries(t, s, f.Token, http.MethodPost, eventsOf(f), `{"title": "`+strings.Repeat("a", 201)+`", "firstDay": "2035-10-05"}`)
-	if message := answer.body["error"].(map[string]any)["message"]; message != "The title of an event is too long." {
+	if message := answer.body["error"].(map[string]any)["message"]; message != "The title of an event is too long. Use at most 200 characters." {
 		t.Errorf("message %q", message)
 	}
 }
