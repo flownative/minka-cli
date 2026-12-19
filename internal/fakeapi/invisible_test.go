@@ -123,10 +123,10 @@ func TestTheFakeStripsTheHarmlessAndRefusesTheHiddenOnAFront(t *testing.T) {
 func TestTheFakeJudgesACommentInMinkasOrder(t *testing.T) {
 	s, f := newSpeakingArea(t)
 	path := "/api/v1/cards/" + f.CardInTriage.ID + "/comments"
-	long := strings.Repeat("x", 10001)
+	long := strings.Repeat("x", maxCommentLength+1)
 	for _, step := range []struct{ name, body, want string }{
 		{"too long with a control character", `{"body":"` + long + `\u0007"}`, "422 commentTooLong"},
-		{"too long with harmless characters to strip", `{"body":"` + strings.Repeat("x", 9999) + `\u200b\u200b\u200b"}`, "422 commentTooLong"},
+		{"too long with harmless characters to strip", `{"body":"` + strings.Repeat("x", maxCommentLength-1) + `\u200b\u200b\u200b"}`, "422 commentTooLong"},
 		{"a control character with an override", `{"body":"a\u0007\u202e"}`, "422 commentHasControlCharacters"},
 		{"nothing", `{"body":"  "}`, "422 commentMissing"},
 		{"a harmless character alone", `{"body":"\u200b"}`, "422 commentMissing"},

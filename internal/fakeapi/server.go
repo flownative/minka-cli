@@ -41,11 +41,11 @@ const (
 	NotFoundBody        = `{"error":{"code":"notFound","message":"There is nothing at this address."}}`
 
 	maxTitleLength       = 200
-	maxDescriptionLength = 10000
-	maxCommentLength     = 10000
+	maxDescriptionLength = 100000
+	maxCommentLength     = 100000
 	maxStepLength        = 500
 	maxNotesLength       = 100000
-	maxChatMessageLength = 10000
+	maxChatMessageLength = 100000
 )
 
 // uuidPattern is the shape of an identifier as Minka keeps one: lowercase.

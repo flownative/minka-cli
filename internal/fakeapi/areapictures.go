@@ -9,7 +9,7 @@ import (
 )
 
 // AreaPictureMaxBytes is Minka's default limit for one picture.
-const AreaPictureMaxBytes = 10_000_000
+const AreaPictureMaxBytes = 10 << 20
 
 // AreaPicture is a picture in one place of an area's look. Every rendering
 // carries the same bytes here; only their names follow Minka's.
