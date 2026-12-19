@@ -201,13 +201,13 @@ type Column struct {
 	ID          string
 	Type        string
 	CustomTitle *string
-	// Cards holds both areas of the column. The cards on hold keep their
+	// Cards holds both shelves of the column. The cards on hold keep their
 	// order among themselves, the others theirs; how the two interleave here
 	// means nothing.
 	Cards         []*Card
-	OnHoldEnabled bool    // only a working column can have an area for cards on hold
+	OnHoldEnabled bool    // only a working column can have a shelf for cards on hold
 	Color         *string // only a working column keeps one; nil for none
-	Role          *string // only a working column keeps one; Triage and Done carry theirs by type
+	Role          *string // only a working column keeps one; Inbox and Done carry theirs by type
 }
 
 type Card struct {
@@ -227,7 +227,7 @@ type Card struct {
 	SubscriberIDs []string
 	OffIDs        []string // people who took themselves off and are not put back by Minka
 	DueOn         *string  // YYYY-MM-DD, nil for none
-	OnHold        bool     // waiting in the area on hold of its column
+	OnHold        bool     // waiting on the shelf for cards on hold of its column
 	Steps         []*Step
 	Comments      []*Comment
 
@@ -589,7 +589,7 @@ type Server struct {
 
 	// IgnoresColumnRoles makes the server answer like a Minka from before
 	// column roles: a role in a body names nothing, and no column carries the
-	// field, Triage and Done included.
+	// field, Inbox and Done included.
 	IgnoresColumnRoles bool
 
 	// KnowsNoNextCard makes the server answer like a Minka from before it
@@ -1395,7 +1395,7 @@ func (s *Server) TakeOutOfTheArchive(card *Card) {
 
 // columnToUnarchiveInto is the column a card comes back to out of the archive:
 // the one it was taken from while that stands on the board, else the first
-// working column, else Triage.
+// working column, else Inbox.
 func (s *Server) columnToUnarchiveInto(archived *ArchivedCard) *Column {
 	board := s.boardOfColumn(archived.Column)
 	if board == nil || slices.Contains(board.Columns, archived.Column) {
@@ -2379,12 +2379,12 @@ func (s *Server) moveCard(w http.ResponseWriter, r *http.Request, person *Person
 			to = c
 		}
 	}
-	// A column of the board that carries no area on hold names its refusal,
-	// and it names it before anything else the move got wrong. A column on
+	// A column of the board that carries no shelf for cards on hold names its
+	// refusal, and it names it before anything else the move got wrong. A column on
 	// another board or on none stays an address that names nothing.
 	toHold := onHold != nil && *onHold
 	if toHold && to != nil && !to.OnHoldEnabled {
-		unprocessable(w, "columnHasNoOnHoldArea", "This column has no area for the cards on hold.")
+		unprocessable(w, "columnHasNoOnHoldArea", "This column has no shelf for the cards on hold.")
 		return
 	}
 	for _, id := range []*string{previousID, nextID} {
@@ -2400,7 +2400,7 @@ func (s *Server) moveCard(w http.ResponseWriter, r *http.Request, person *Person
 
 	from.Cards = slices.DeleteFunc(from.Cards, func(c *Card) bool { return c == card })
 	card.OnHold = toHold
-	to.Cards = slices.Insert(to.Cards, placeInArea(to.Cards, toHold, position, previousID, nextID), card)
+	to.Cards = slices.Insert(to.Cards, placeOnShelf(to.Cards, toHold, position, previousID, nextID), card)
 
 	if to.Type == "done" && from.Type != "done" {
 		now := s.now
@@ -2417,11 +2417,11 @@ func (s *Server) moveCard(w http.ResponseWriter, r *http.Request, person *Person
 	writeJSON(w, http.StatusOK, s.cardResource(board, to, card, person))
 }
 
-// placeInArea is where a card lands among the cards of one area of a column.
-// A neighbour from the other area, or from no area at all, counts as none,
-// and the card goes to the top of its area.
-func placeInArea(cards []*Card, onHold bool, position, previousID, nextID *string) int {
-	inArea := func(id *string) int {
+// placeOnShelf is where a card lands among the cards of one shelf of a column.
+// A neighbour from the other shelf, or from no shelf at all, counts as none,
+// and the card goes to the top of its shelf.
+func placeOnShelf(cards []*Card, onHold bool, position, previousID, nextID *string) int {
+	onShelf := func(id *string) int {
 		if id == nil {
 			return -1
 		}
@@ -2434,17 +2434,17 @@ func placeInArea(cards []*Card, onHold bool, position, previousID, nextID *strin
 	switch {
 	case position != nil && *position == "bottom":
 		return len(cards)
-	case inArea(previousID) >= 0:
-		return inArea(previousID) + 1
-	case inArea(nextID) >= 0:
-		return inArea(nextID)
+	case onShelf(previousID) >= 0:
+		return onShelf(previousID) + 1
+	case onShelf(nextID) >= 0:
+		return onShelf(nextID)
 	}
 	return 0
 }
 
-// setColumnOnHold switches the area for cards on hold of a working column.
+// setColumnOnHold switches the shelf for cards on hold of a working column.
 // Switching it off hands its cards back to the end of the column, in the
-// order they stood on hold. Triage, Not now and Done name their refusal,
+// order they stood on hold. Inbox, Not now and Done name their refusal,
 // on and off alike.
 func (s *Server) setColumnOnHold(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, column := s.visibleColumnOfTheTeam(r.PathValue("columnId"), person)
@@ -2461,7 +2461,7 @@ func (s *Server) setColumnOnHold(w http.ResponseWriter, r *http.Request, person 
 		return
 	}
 	if enabled == nil {
-		unprocessable(w, "onHoldEnabledMissing", "Say whether the column is to have an area for the cards on hold.")
+		unprocessable(w, "onHoldEnabledMissing", "Say whether the column is to have a shelf for the cards on hold.")
 		return
 	}
 	if s.refusedAsArchived(w, s.areaOf(board)) {
@@ -4439,7 +4439,7 @@ func columnTitle(c *Column) string {
 	if c.CustomTitle != nil {
 		return *c.CustomTitle
 	}
-	return map[string]string{"triage": "Triage", "not_now": "Not now", "done": "Done", "column": "Column"}[c.Type]
+	return map[string]string{"triage": "Inbox", "not_now": "Not now", "done": "Done", "column": "Column"}[c.Type]
 }
 
 func readBody(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {

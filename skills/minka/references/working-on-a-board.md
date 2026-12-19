@@ -14,7 +14,7 @@ inside that order and does not make its own.
 
 - **Read the flow by the roles of the columns, not by their names.** Every
   column carries a `role` in `minka boards show`:
-  - **`inbox`:** Triage, ideas and requests, not yet decided;
+  - **`inbox`:** the column Inbox, ideas and requests, not yet decided;
   - **`ready`:** released for work, the bottom card first;
   - **`in_progress`:** someone is on the card right now;
   - **`waiting_for_decision`:** the card waits for an answer from a person;
@@ -41,7 +41,7 @@ inside that order and does not make its own.
   it, instead of guessing, and leave it until the answer is there.
 - **Never put a card into a `ready` column yourself,** and never reorder it
   unless you were asked to. A card you create, a follow-up included, goes to
-  Triage, the inbox, and is assigned to nobody. A follow-up that
+  Inbox and is assigned to nobody. A follow-up that
   someone already approved names that approval in its description, as a quote
   with the person and the date.
 - **A proposal that nobody answered is not a release.**

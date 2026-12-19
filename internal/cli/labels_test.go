@@ -497,7 +497,7 @@ func TestANewCardsLabelsAreRefusedBeforeAnyWrite(t *testing.T) {
 		t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 	}
 	if got := len(f.Triage.Cards); got != 1 {
-		t.Fatalf("%d cards in Triage after refusals only", got)
+		t.Fatalf("%d cards in Inbox after refusals only", got)
 	}
 }
 

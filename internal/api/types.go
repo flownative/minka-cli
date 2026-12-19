@@ -64,7 +64,7 @@ type Board struct {
 	Conventions *Conventions `json:"conventions"`
 }
 
-// Column roles say what a column is for in the way a team works. Triage
+// Column roles say what a column is for in the way a team works. Inbox
 // carries the inbox and Done done by type; Not now carries none.
 const (
 	RoleInbox              = "inbox"
@@ -87,7 +87,7 @@ type Conventions struct {
 	Version int `json:"version"` // counted from 1
 }
 
-// Column is one column of a board. A working column can have an area for the
+// Column is one column of a board. A working column can have a shelf for the
 // cards on hold: they stay in the column, apart from the rest and in an order
 // of their own.
 type Column struct {
@@ -95,12 +95,12 @@ type Column struct {
 	Type            string      `json:"type"`
 	Title           string      `json:"title"`
 	CustomTitle     *string     `json:"customTitle"`
-	Color           *string     `json:"color"`     // nil for Triage and Not now; Done is always green
+	Color           *string     `json:"color"`     // nil for Inbox and Not now; Done is always green
 	CardCount       int         `json:"cardCount"` // the cards of the column without the ones on hold; Done lists only the ones completed last
 	Cards           []BoardCard `json:"cards"`     // without the cards on hold
 	OnHoldEnabled   bool        `json:"onHoldEnabled"`
 	OnHoldCardCount int         `json:"onHoldCardCount"`
-	OnHoldCards     []BoardCard `json:"onHoldCards"` // in the order they stand on hold; empty where the area is switched off
+	OnHoldCards     []BoardCard `json:"onHoldCards"` // in the order they stand on hold; empty where the shelf is switched off
 	Role            *string     `json:"role"`        // one of the Role constants, nil for none and from a Minka without roles
 }
 
@@ -230,7 +230,7 @@ type Card struct {
 	// Archived says the card lies in the archive of its board: it stands in no
 	// column, it is readable, and every write on it is refused.
 	Archived     bool              `json:"archived"`
-	OnHold       bool              `json:"onHold"` // waiting in the area on hold of its column
+	OnHold       bool              `json:"onHold"` // waiting on the shelf for cards on hold of its column
 	CommentCount int               `json:"commentCount"`
 	CreatedAt    string            `json:"createdAt"`
 	Creator      PersonReference   `json:"creator"`
@@ -411,7 +411,7 @@ type MessagesQuery struct {
 // labels in one transaction.
 type CreateCardInput struct {
 	Title       string   `json:"title"`
-	ColumnID    *string  `json:"columnId,omitempty"`    // nil lands the card in Triage
+	ColumnID    *string  `json:"columnId,omitempty"`    // nil lands the card in Inbox
 	Description *string  `json:"description,omitempty"` // HTML
 	DueOn       *string  `json:"dueOn,omitempty"`       // YYYY-MM-DD
 	AssigneeIDs []string `json:"assigneeIds,omitempty"` // members of the area
@@ -426,14 +426,14 @@ type UpdateCardInput struct {
 }
 
 // MoveCardInput names a column and either a position or one neighbour. Without
-// both the card goes to the top of the column. The place is one in the area
+// both the card goes to the top of the column. The place is one on the shelf
 // the move names: without OnHold a card on hold comes off hold.
 type MoveCardInput struct {
 	ColumnID       string `json:"columnId"`
 	Position       string `json:"position,omitempty"` // "top" or "bottom"
 	PreviousCardID string `json:"previousCardId,omitempty"`
 	NextCardID     string `json:"nextCardId,omitempty"`
-	OnHold         bool   `json:"onHold,omitempty"` // into the area on hold, which the column must have
+	OnHold         bool   `json:"onHold,omitempty"` // onto the shelf for cards on hold, which the column must have
 }
 
 // Upload is a file that was put into an area. AttachmentSource is the one

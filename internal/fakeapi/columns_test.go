@@ -46,7 +46,7 @@ func TestTheFakeAddsAColumnBehindTheWorkingColumnsInTheRarestColour(t *testing.T
 	if *shipped.Color != "orange" {
 		t.Errorf("colour %v, want orange: white is not counted", *shipped.Color)
 	}
-	want := []string{"triage:Triage", "column:Doing", "column:Review", "column:Shipped", "not_now:Not now", "done:Done"}
+	want := []string{"triage:Inbox", "column:Doing", "column:Review", "column:Shipped", "not_now:Not now", "done:Done"}
 	if got := columnIDs(f.Board); !slices.Equal(got, want) {
 		t.Errorf("columns %v, want %v", got, want)
 	}
@@ -91,7 +91,7 @@ func titleOf(n int) string {
 
 func longTitle() string { return titleOf(201) }
 
-// Triage, Not now and Done take a title and give it back on an empty one or
+// Inbox, Not now and Done take a title and give it back on an empty one or
 // null; a colour for them is refused before the title is written.
 func TestTheFakeLetsASystemColumnGoByItsTypeAgainAndRefusesItAColour(t *testing.T) {
 	s, f := newSpeakingArea(t)
@@ -113,7 +113,7 @@ func TestTheFakeLetsASystemColumnGoByItsTypeAgainAndRefusesItAColour(t *testing.
 }
 
 // A null colour makes a working column white, which is how a column without a
-// colour looks; Triage, Not now and Done refuse it as any colour, after the
+// colour looks; Inbox, Not now and Done refuse it as any colour, after the
 // archive, and keep the title sent with it.
 func TestTheFakeTakesAColourAwayWithNull(t *testing.T) {
 	s, f := newSpeakingArea(t)

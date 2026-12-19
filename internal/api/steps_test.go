@@ -64,7 +64,7 @@ func sameJSON(t *testing.T, got json.RawMessage, want string) bool {
 // step either way.
 func TestANewStepIsReadFromBothAnswers(t *testing.T) {
 	card := func(steps ...string) string {
-		return `{"id":"c1","title":"Party","column":{"id":"k","title":"Triage"},"steps":[` + strings.Join(steps, ",") + `]}`
+		return `{"id":"c1","title":"Party","column":{"id":"k","title":"Inbox"},"steps":[` + strings.Join(steps, ",") + `]}`
 	}
 	addStep := func(c *Client) (Result[Step], error) { return c.AddStep(context.Background(), "c1", "Call") }
 	addCard := func(named string) func(*Client) (Result[Step], error) {

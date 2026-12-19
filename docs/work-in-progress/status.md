@@ -6,7 +6,7 @@ stands where the work currently is.
 ## Where we are
 
 The CLI serves what `/api/v1` offers: areas, boards, cards including the
-trash and the archive of a board, columns with their area for cards on hold,
+trash and the archive of a board, columns with their shelf for cards on hold,
 assignees, due dates, steps, subscribers, comments, chats, private
 conversations, uploads, mentions, reactions and one's own cards across all
 areas. `minka commands` lists them all, built from the command tree itself.
@@ -787,7 +787,7 @@ commands are checked against Minka's code and tests and the fake only, see
 below.
 
 A card can be the step of another: `cards steps create <card> --card <child>`
-adds one, `cards steps make-card` makes a step in words into a card in Triage,
+adds one, `cards steps make-card` makes a step in words into a card in Inbox,
 the text views show a card step as its card and `cards show` names the cards a
 card is a step of (C-153…C-155, [Steps](../stable/steps.md#a-card-as-a-step)).
 Minka's side is on its `main` (ea3538525, which reads the child's ID in any
@@ -797,7 +797,7 @@ Minka's code and `ApiCardAsStepTest` at ea3538525, the fake, and live against
 a local Minka on its `main`: a child added by an uppercase ID, again (200,
 "already"), and by its address with a query and a fragment; a card as its own
 step and an unknown one refused with their hints; a step in words made into a
-card in Triage, and one of 300 characters cut to 200 with "…"; `stepIsACard`
+card in Inbox, and one of 300 characters cut to 200 with "…"; `stepIsACard`
 on edit, complete, reopen and make-card; a move; a child moved to Done read as
 done and counted on the tile; "Step of" on the child; a child in the trash read
 as a card one cannot open; and removing the link keeping the child. A short
@@ -2171,9 +2171,9 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 - Of the cards on hold, two things. That a column of another board answers 404
   needs an instance with a second board that may be written to, `columns
   on-hold` finding a column wherever it stands. That the server puts a card
-  whose neighbour stands in the other area at the top of its own area is
+  whose neighbour stands on the other shelf at the top of its own shelf is
   reached by no call of the CLI, which refuses such a neighbour itself.
-  Everything else of the area is seen live: switching it on and off, by
+  Everything else of the shelf is seen live: switching it on and off, by
   the ID of the column and by its title with `--board`, a second switch that
   changes nothing, a card put on hold and taken off again, three cards handed
   back to the end of the column in the order they stood on hold, a placement
@@ -2205,7 +2205,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   alike, and `RacesOnTheArchiveBoundariesOf` for the empty 200 of the race, where
   the card stays and the same card named twice is that window met twice. What the fake
   cannot show at all is a column deleted from a board, so that a card comes back
-  into the first working column or into Triage instead of the column it left: the
+  into the first working column or into Inbox instead of the column it left: the
   fake deletes no columns, and that branch is read in
   `UnarchiveCardHandler` alone.
 - That a card is left out of a set at work is read live nowhere yet: it was read

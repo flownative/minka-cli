@@ -12,7 +12,7 @@ import (
 // unknownID is a well-formed identifier that names nothing in the fixture.
 const unknownID = "00000000-0000-4000-8000-000000000000"
 
-// switchOnHold gives Doing its area for cards on hold, the way a person would.
+// switchOnHold gives Doing its shelf for cards on hold, the way a person would.
 func switchOnHold(e *testEnv) {
 	e.t.Helper()
 	expectCode(e.t, e.run("", "columns", "on-hold", e.fixture.Doing.ID, "--json"), ExitOK)
@@ -44,7 +44,7 @@ func cardIDs(cards []api.BoardCard) string {
 	return strings.Join(ids, ",")
 }
 
-func TestColumnsOnHoldSwitchesTheAreaOnByTitle(t *testing.T) {
+func TestColumnsOnHoldSwitchesTheShelfOnByTitle(t *testing.T) {
 	e := newTestEnv(t)
 
 	env, r := e.runJSON("", "columns", "on-hold", "Doing", "--board", e.fixture.Board.ID)
@@ -65,7 +65,7 @@ func TestColumnsOnHoldSwitchesTheAreaOnByTitle(t *testing.T) {
 		t.Errorf("summary %q, breadcrumbs %+v", env.Summary, env.Breadcrumbs)
 	}
 	if !columnOf(e, e.fixture.Doing.ID).OnHoldEnabled {
-		t.Error("the board does not show the area")
+		t.Error("the board does not show the shelf")
 	}
 }
 
@@ -86,7 +86,7 @@ func TestColumnsOnHoldOffHandsTheCardsBackToTheEndOfTheColumn(t *testing.T) {
 		t.Fatal(err)
 	}
 	if column.OnHoldEnabled || column.OnHoldCardCount != 0 || len(column.OnHoldCards) != 0 {
-		t.Errorf("the area is still there: %s", env.Data)
+		t.Errorf("the shelf is still there: %s", env.Data)
 	}
 	if got, want := cardIDs(column.Cards), second+","+f.CardInDoing.ID; got != want || column.CardCount != 2 {
 		t.Errorf("cards %s (%d), want %s", got, column.CardCount, want)
@@ -156,9 +156,9 @@ func TestMoveWithoutOnHoldTakesACardOffHold(t *testing.T) {
 	}
 }
 
-// A column of the card's board that carries no area on hold names its
-// refusal, and the hint says how the area is to be had where it can be had.
-func TestMoveOnHoldIntoAColumnWithoutTheAreaIsRefused(t *testing.T) {
+// A column of the card's board that carries no shelf for cards on hold names
+// its refusal, and the hint says how the shelf is to be had where it can be had.
+func TestMoveOnHoldIntoAColumnWithoutTheShelfIsRefused(t *testing.T) {
 	for _, test := range []struct{ column, hint string }{
 		{"Doing", "minka columns on-hold "},
 		{"triage", "Only a working column"},
@@ -171,7 +171,7 @@ func TestMoveOnHoldIntoAColumnWithoutTheAreaIsRefused(t *testing.T) {
 			if env.Meta["apiCode"] != "columnHasNoOnHoldArea" || env.Meta["httpStatus"] != float64(422) {
 				t.Errorf("meta %v", env.Meta)
 			}
-			if !strings.Contains(env.Error, "no area for the cards on hold") || !strings.Contains(env.Hint, test.hint) {
+			if !strings.Contains(env.Error, "no shelf for the cards on hold") || !strings.Contains(env.Hint, test.hint) {
 				t.Errorf("error %q, hint %q", env.Error, env.Hint)
 			}
 			card, _ := e.runJSON("", "cards", "show", e.fixture.CardInTriage.ID)
@@ -179,15 +179,15 @@ func TestMoveOnHoldIntoAColumnWithoutTheAreaIsRefused(t *testing.T) {
 				t.Errorf("the card went on hold: %s", card.Data)
 			}
 			if cardIDs(columnOf(e, e.fixture.Triage.ID).Cards) != e.fixture.CardInTriage.ID {
-				t.Error("the card left Triage")
+				t.Error("the card left Inbox")
 			}
 		})
 	}
 }
 
 // A neighbour says where a card lands among the cards on hold, which answers
-// nothing where that area is not there: the refusal of the server does.
-func TestMoveOnHoldNextToACardWithoutTheAreaIsRefusedByTheServer(t *testing.T) {
+// nothing where that shelf is not there: the refusal of the server does.
+func TestMoveOnHoldNextToACardWithoutTheShelfIsRefusedByTheServer(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
@@ -198,9 +198,9 @@ func TestMoveOnHoldNextToACardWithoutTheAreaIsRefusedByTheServer(t *testing.T) {
 	}
 }
 
-// The server puts a card whose neighbour stands in the other area at the top
-// of its own area without saying so.
-func TestMoveNextToACardInTheOtherAreaIsRefused(t *testing.T) {
+// The server puts a card whose neighbour stands on the other shelf at the top
+// of its own shelf without saying so.
+func TestMoveNextToACardOnTheOtherShelfIsRefused(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	switchOnHold(e)
@@ -218,7 +218,7 @@ func TestMoveNextToACardInTheOtherAreaIsRefused(t *testing.T) {
 	}
 }
 
-// Triage, Not now and Done carry no area for the cards on hold and say so,
+// Inbox, Not now and Done carry no shelf for the cards on hold and say so,
 // whether it is to be switched on or off, by their title and by their ID.
 func TestColumnsOnHoldRefusesASystemColumn(t *testing.T) {
 	e := newTestEnv(t)
@@ -240,7 +240,7 @@ func TestColumnsOnHoldRefusesASystemColumn(t *testing.T) {
 		}
 	}
 	if columnOf(e, e.fixture.Triage.ID).OnHoldEnabled {
-		t.Error("Triage got an area on hold")
+		t.Error("Inbox got a shelf for cards on hold")
 	}
 }
 
@@ -273,7 +273,7 @@ func TestColumnsOnHoldShowsTheWayToTheBoard(t *testing.T) {
 }
 
 // A column nobody may see, and one that is not there at all, stay the 404 an
-// address that names nothing gets: neither hears of an area on hold.
+// address that names nothing gets: neither hears of a shelf for cards on hold.
 func TestColumnsOnHoldOfAForeignColumnIsNotFound(t *testing.T) {
 	e := newTestEnv(t)
 	foreign := e.fixture.OtherBoard.Columns[0]
@@ -292,7 +292,7 @@ func TestColumnsOnHoldOfAForeignColumnIsNotFound(t *testing.T) {
 		}
 	}
 	if foreign.OnHoldEnabled {
-		t.Error("a column of another area got an area on hold")
+		t.Error("a column of another area got a shelf for cards on hold")
 	}
 }
 
@@ -324,7 +324,7 @@ func TestTheBoardShowsTheCardsOnHoldApart(t *testing.T) {
 		t.Errorf("the card on hold is listed with the rest of the column:\n%s", r.stdout)
 	}
 	if strings.Count(r.stdout, "### On hold") != 1 {
-		t.Errorf("a column without the area shows one:\n%s", r.stdout)
+		t.Errorf("a column without the shelf shows one:\n%s", r.stdout)
 	}
 
 	r = e.run("", "cards", "show", f.CardInTriage.ID, "--styled")
@@ -367,7 +367,7 @@ func TestTheFakeRefusesAnOnHoldSwitchThatSaysNothing(t *testing.T) {
 		t.Errorf("a number for onHold: %d %s", status, code)
 	}
 	if status, code := sendRaw(e, http.MethodPost, moves, `{"columnId":"`+f.Doing.ID+`","onHold":true}`); status != 422 || code != "columnHasNoOnHoldArea" {
-		t.Errorf("onto hold without the area: %d %s", status, code)
+		t.Errorf("onto hold without the shelf: %d %s", status, code)
 	}
 }
 
@@ -386,11 +386,11 @@ func TestTheFakeSendsAColumnBeyondTheBoardNowhere(t *testing.T) {
 		}
 	}
 	if columnOf(e, f.Triage.ID).Cards[0].ID != f.CardInTriage.ID {
-		t.Error("the card left Triage")
+		t.Error("the card left Inbox")
 	}
 }
 
-// The column that carries no area names the refusal of a move onto hold,
+// The column that carries no shelf names the refusal of a move onto hold,
 // whatever else the move got wrong: a neighbour that is no identifier is
 // answered with the case, not with the address that names nothing.
 func TestTheFakeNamesTheMissingAreaBeforeANeighbourThatIsNoIdentifier(t *testing.T) {

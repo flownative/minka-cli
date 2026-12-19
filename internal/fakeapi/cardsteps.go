@@ -243,7 +243,7 @@ func (s *Server) addTodoStep(w http.ResponseWriter, board *Board, column *Column
 	s.answerAStep(w, http.StatusCreated, board, column, card, step, person)
 }
 
-// makeStepIntoCard adds a card in Triage from the words, people and due day of
+// makeStepIntoCard adds a card in Inbox from the words, people and due day of
 // a step and makes the step point at it, in its place. The body is never
 // read. A card that takes no write refuses before a step that is not on it
 // is 404; whatever is refused leaves everything as it was.

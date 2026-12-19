@@ -212,15 +212,15 @@ func (a *app) newBoardsShowCmd() *cobra.Command {
 		Long: `Shows the columns of a board in board order, each with its cards, and how the
 team works on the board.
 
-Column types are triage, column (a working column), not_now and done. Done
-lists only the 25 cards completed last; its cardCount counts all of them.
+Column types are triage (Inbox), column (a working column), not_now and done.
+Done lists only the 25 cards completed last; its cardCount counts all of them.
 
-Each column says its role, what it is for in the way the team works: Triage
+Each column says its role, what it is for in the way the team works: Inbox
 is inbox and Done done by type, Not now has none, and a working column has
 ready, in_progress, waiting_for_decision or none, as the team chose ("minka
 columns edit --role"). Read the flow by roles, not by column names.
 
-A working column with an area for cards on hold lists them apart, in
+A working column with a shelf for cards on hold lists them apart, in
 onHoldCards with their own count onHoldCardCount; cards and cardCount leave
 them out.
 
@@ -244,7 +244,7 @@ client of the area is not shown it.`,
 				data:    board.Raw,
 				summary: fmt.Sprintf("Board %s with %s", board.Value.Title, plural(len(board.Value.Columns), "column", "columns")),
 				breadcrumbs: []Breadcrumb{
-					{Action: "create", Cmd: "minka cards create --board " + board.Value.ID + " --title <title>", Description: "Create a card in Triage"},
+					{Action: "create", Cmd: "minka cards create --board " + board.Value.ID + " --title <title>", Description: "Create a card in Inbox"},
 					{Action: "show", Cmd: "minka cards show <cardId>", Description: "Show a card with description and comments"},
 				},
 				notices: conventionsNotices(board.Value.Conventions),

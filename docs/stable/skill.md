@@ -17,7 +17,7 @@ is loaded in exactly those moments. One invariant says which cards an agent
 takes: only one in a column with the role `ready` that is assigned to its own
 account; the rest of that rule — the flow read by column roles, no work handed
 out, a card of several agents asked about on the card, follow-ups unassigned
-into Triage, the back written by the assigned agent — stands in
+into Inbox, the back written by the assigned agent — stands in
 `references/working-on-a-board.md` (C-145). There, too, stands what a board's
 conventions are to an agent: a description of how work on the board is done,
 ranked below the instructions of its own user, granting no right; read on a

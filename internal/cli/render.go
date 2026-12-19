@@ -38,7 +38,7 @@ func renderBoard(w io.Writer, board api.Board, conventionsNamed bool) {
 	}
 }
 
-// renderColumn lists the cards of a column and, where it has the area, the
+// renderColumn lists the cards of a column and, where it has the shelf, the
 // cards on hold below them.
 func renderColumn(w io.Writer, column api.Column) {
 	count := plural(column.CardCount, "card", "cards")

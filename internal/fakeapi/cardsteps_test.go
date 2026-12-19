@@ -190,7 +190,7 @@ func TestACardStepIsNeitherTickedNorRenamed(t *testing.T) {
 	}
 }
 
-// A step made into a card is a new card in Triage with the step's people and
+// A step made into a card is a new card in Inbox with the step's people and
 // day, named by Location; the step keeps its place and points at it.
 func TestAStepIsMadeIntoACard(t *testing.T) {
 	s, f := newSpeakingArea(t)

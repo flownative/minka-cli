@@ -186,11 +186,11 @@ func (a *app) newCardsStepsMakeCardCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "make-card <cardId> <step>",
 		Short: "Make a step in words into a card of its own",
-		Long: `Makes a step in words into a new card in Triage of the same board, with the
+		Long: `Makes a step in words into a new card in Inbox of the same board, with the
 words of the step as its title and the step's people and due day. The step
 keeps its place on the list and becomes a card step: it reads as the new card
 stands from then on. A tick on the step does not carry over; the new card is in
-Triage all the same. Words longer than a card's title of 200 characters are cut
+Inbox all the same. Words longer than a card's title of 200 characters are cut
 with an ellipsis and stand whole in the description.
 
 data is the new card. A step that is a card already is exit 9 (validation)

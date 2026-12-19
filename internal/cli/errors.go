@@ -118,7 +118,7 @@ func usageErrorf(cmd *cobra.Command, format string, args ...any) *Error {
 const apiCodeAreaArchived = "areaArchived"
 
 // apiCodeColumnHasNoOnHoldArea is what Minka answers a move onto hold into a
-// column of the card's board that carries no area for the cards on hold.
+// column of the card's board that carries no shelf for the cards on hold.
 const apiCodeColumnHasNoOnHoldArea = "columnHasNoOnHoldArea"
 
 // apiCodeVariantNotAvailable is what Minka answers for a rendering a file has

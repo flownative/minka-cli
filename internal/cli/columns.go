@@ -32,7 +32,7 @@ which is how a column without a colour looks, the same as with --color white.
 A Minka that does not take a colour away yet refuses --no-color alone with
 nothingToChange and keeps the colour beside --title: exit 7 (api_error), the
 title written.
-Triage and Not now carry no colour, Done is always green, and none of the three
+Inbox and Not now carry no colour, Done is always green, and none of the three
 takes one or gives one up: exit 9 with systemColumnHasNoColor.`
 
 // columnRoleHelp says which roles a column takes.
@@ -40,8 +40,9 @@ const columnRoleHelp = `--role says what a working column is for in the way the 
 (released; Minka names the bottom card first), in_progress or
 waiting_for_decision, spelt exactly so. Several columns may share a role. Any other value is refused
 with exit 9 (validation) and meta.apiCode columnRoleUnknown, inbox and done
-included: Triage is the board's inbox and Done is done, by type. --no-role takes
-the role away. Triage, Not now and Done take no role and give none up: exit 9
+included: Inbox and Done carry the roles inbox and done by type. --no-role
+takes the role away.
+Inbox, Not now and Done take no role and give none up: exit 9 (validation)
 with systemColumnHasNoRole. A role is judged before the title and the colour,
 so a refused role changes nothing. A role grants nothing: it only tells people
 and agents where work stands. Anybody on the team may set it.`
@@ -69,8 +70,8 @@ const (
 	columnNotFoundHint                   = "It does not exist, lies in the trash, or belongs to an area you are not on the team of."
 	columnBoardNotFoundHint              = "The board does not exist, lies in the trash, or belongs to an area you are not on the team of."
 	columnBoardNotReadHint               = "The board does not exist, lies in the trash, or belongs to an area you are not in."
-	columnSystemColumnsKeepTheirPlaces   = "Triage, Not now and Done keep their places; only a working column moves."
-	columnSystemColumnsBelongToTheBoard  = "Triage, Not now and Done belong to every board and cannot be deleted."
+	columnSystemColumnsKeepTheirPlaces   = "Inbox, Not now and Done keep their places; only a working column moves."
+	columnSystemColumnsBelongToTheBoard  = "Inbox, Not now and Done belong to every board and cannot be deleted."
 )
 
 // columnRefusal classifies a failed write on a column and gives the hint that
@@ -79,7 +80,7 @@ func columnRefusal(s *session, err error) *Error {
 	e := s.fail(err)
 	switch e.APICode {
 	case apiCodeColumnTitleMissing:
-		e.Hint = "A working column needs a title. Only Triage, Not now and Done take an empty one, which gives them back the name of their type."
+		e.Hint = "A working column needs a title. Only Inbox, Not now and Done take an empty one, which gives them back the name of their type."
 	case apiCodeColumnTitleTooLong:
 		e.Hint = "The title of a column takes at most 200 characters."
 	case apiCodeColumnTitleHasControlChars:
@@ -87,11 +88,11 @@ func columnRefusal(s *session, err error) *Error {
 	case apiCodeColumnColorUnknown:
 		e.Hint = "A column takes one of " + strings.Join(minkaColors, ", ") + ", spelt exactly so."
 	case apiCodeSystemColumnHasNoColor:
-		e.Hint = "Triage and Not now carry no colour and Done is always green. Nothing was changed, the title included: rename it without --color or --no-color."
+		e.Hint = "Inbox and Not now carry no colour and Done is always green. Nothing was changed, the title included: rename it without --color or --no-color."
 	case apiCodeColumnRoleUnknown:
-		e.Hint = "A working column takes ready, in_progress or waiting_for_decision, spelt exactly so. Triage is the inbox and Done is done by type. Nothing was changed."
+		e.Hint = "A working column takes ready, in_progress or waiting_for_decision, spelt exactly so. Inbox and Done carry the roles inbox and done by type. Nothing was changed."
 	case apiCodeSystemColumnHasNoRole:
-		e.Hint = "Triage carries inbox and Done done by type, Not now none; none of them takes or gives up a role. Nothing was changed."
+		e.Hint = "Inbox carries the role inbox and Done the role done by type, Not now none; none of them takes or gives up a role. Nothing was changed."
 	case apiCodeSystemColumnCannotMove:
 		e.Hint = columnSystemColumnsKeepTheirPlaces
 	case apiCodeSystemColumnCannotBeRemoved:
@@ -240,7 +241,7 @@ one of --title, --color, --no-color, --role and --no-role is required. --color
 and --no-color exclude each other, and so do --role and --no-role. What is not
 given stays as it is.
 
-Triage, Not now and Done take a title of their own as well, and --title ""
+Inbox, Not now and Done take a title of their own as well, and --title ""
 gives them back the name of their type. A working column cannot go without a
 title: --title "" exits 9 (validation) with meta.apiCode columnTitleMissing.
 columnTitleTooLong stands for more than 200 characters and
@@ -259,7 +260,7 @@ written first, and a refused colour leaves the title as it was.
   minka columns edit Doing --board 0199... --no-color
   minka columns edit "Als nächstes" --board 0199... --role ready
   minka columns edit Doing --board 0199... --no-role
-  minka columns edit triage --board 0199... --title "Inbox"
+  minka columns edit triage --board 0199... --title "New ideas"
   minka columns edit triage --board 0199... --title ""`,
 		Args: requireArgs("column"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -358,13 +359,13 @@ func (a *app) newColumnsMoveCmd() *cobra.Command {
 		Use:   "move <column>",
 		Short: "Move a working column to another place on its board",
 		Long: `Puts a working column elsewhere among the working columns of its board:
---first puts it right behind Triage, --after behind the column named, --before
+--first puts it right behind Inbox, --after behind the column named, --before
 in front of it. Exactly one of the three is required, and so is --board.
 
 The column named with --after or --before has to be another working column of
-the same board. Minka would place a column next to Triage, Not now, Done or
+the same board. Minka would place a column next to Inbox, Not now, Done or
 itself as though --first had been given, without a word, so the board is read
-first and any other neighbour exits 1 (usage) before anything moves. Triage,
+first and any other neighbour exits 1 (usage) before anything moves. Inbox,
 Not now and Done keep their places: moving one exits 9 (validation) with
 meta.apiCode systemColumnCannotMove. A column that stands where it is asked to
 go already stays there, and the answer is the same.
@@ -472,7 +473,7 @@ none of the cards standing in it can be read, moved or restored on its own
 until the column is back. A card of the column in the archive of the board
 stays readable and comes back into the first working column. Deleting it again exits 2 (not_found). "trash list <areaId>" shows
 the column, and it comes back from there in Minka on the web; the API brings
-no column back. Triage, Not now and Done cannot be deleted: exit 9
+no column back. Inbox, Not now and Done cannot be deleted: exit 9
 (validation) with meta.apiCode systemColumnCannotBeRemoved.
 
 ` + columnArgHelp + `
@@ -527,12 +528,12 @@ func (a *app) newColumnsOnHoldCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "on-hold <column>",
-		Short: "Switch the area for cards on hold of a column on or off",
-		Long: `Gives a working column an area for the cards that are waiting, or with --off
-takes it away. Triage, Not now and Done cannot have one.
+		Short: "Switch the shelf for cards on hold of a column on or off",
+		Long: `Gives a working column a shelf for the cards that are waiting, or with --off
+takes it away. Inbox, Not now and Done cannot have one.
 
 A card on hold stays in its column, apart from the rest and in an order of its
-own; "minka cards move --on-hold" puts it there. Switching the area off hands
+own; "minka cards move --on-hold" puts it there. Switching the shelf off hands
 its cards back to the end of the column, in the order they stood on hold.
 Switching it on or off a second time changes nothing.
 
@@ -568,7 +569,7 @@ Switching it on or off a second time changes nothing.
 			if off {
 				state = "off"
 			}
-			summary := fmt.Sprintf("Switched the area on hold of %s %s", result.Value.Title, state)
+			summary := fmt.Sprintf("Switched the shelf for cards on hold of %s %s", result.Value.Title, state)
 			var breadcrumbs []Breadcrumb
 			if !off {
 				breadcrumbs = append(breadcrumbs, Breadcrumb{Action: "hold", Cmd: "minka cards move <cardId> --column " + result.Value.ID + " --on-hold", Description: "Put a card on hold in this column"})
@@ -589,7 +590,7 @@ Switching it on or off a second time changes nothing.
 	}
 
 	cmd.Flags().StringVar(&boardID, "board", "", "ID of the board, to give the column by its type or title")
-	cmd.Flags().BoolVar(&off, "off", false, "Switch the area off and hand its cards back to the column")
+	cmd.Flags().BoolVar(&off, "off", false, "Switch the shelf off and hand its cards back to the column")
 
 	return cmd
 }
