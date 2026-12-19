@@ -152,7 +152,7 @@ func (a *app) addCardStep(cardID, child string) error {
 		case apiCodeStepCardUnknown:
 			e.Hint = stepCardUnknownHint
 		case apiCodeStepCardIsThisCard:
-			e.Hint = "A card cannot be a step of itself. Name another card with --card."
+			e.Hint = "A card can't be a step of itself. Name another card with --card."
 		case apiCodeStepTitleAndCard:
 			e.Hint = "minka sends either a text or a card, never both, so this answer points at a fault in minka."
 		case apiCodeCardArchived:

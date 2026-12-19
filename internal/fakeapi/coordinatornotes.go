@@ -1,6 +1,7 @@
 package fakeapi
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -129,7 +130,7 @@ func readNotesWrite(w http.ResponseWriter, r *http.Request, person *Person) (not
 		unprocessable(w, "coordinatorNotesHasInvisibleCharacters", "The coordination notes must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
 		return notesWrite{}, false
 	case utf8.RuneCountInString(text) > maxNotesLength:
-		unprocessable(w, "coordinatorNotesTooLong", "The coordination notes must not be longer than 100000 characters.")
+		unprocessable(w, "coordinatorNotesTooLong", fmt.Sprintf("The coordination notes are too long. Use at most %d characters.", maxNotesLength))
 		return notesWrite{}, false
 	}
 

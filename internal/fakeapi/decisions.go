@@ -1096,7 +1096,7 @@ func (s *Server) announced(w http.ResponseWriter, tool *DecisionsTool, shownToCl
 			return nil, false
 		}
 		if s.isAClient(personID) && !(tool.ShownToClients && shownToClients) {
-			unprocessable(w, "personCannotSeeIt", "Somebody chosen is a client of the area, and this decision is not shown to clients.")
+			unprocessable(w, "personCannotSeeIt", "Someone chosen is a client of the area, and this decision isn’t shown to clients.")
 			return nil, false
 		}
 	}

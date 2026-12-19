@@ -135,7 +135,7 @@ when the card is in Done. Name the card by its ID, its short identifier
 (MNK-1A, also #MNK-1A) or its address on this host. A card can be a step of
 any card you can see, on any board, and of several cards; it is a step of the
 same card at most once, and naming it again succeeds without a second step.
-A card cannot be a step of itself: exit 9 (validation) with
+A card can't be a step of itself: exit 9 (validation) with
 stepCardIsThisCard. A card you cannot see is exit 9 with stepCardUnknown. A
 Minka that knows no card steps yet is exit 2 (not_found).
 

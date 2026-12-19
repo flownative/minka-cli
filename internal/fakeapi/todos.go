@@ -1,6 +1,7 @@
 package fakeapi
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -558,11 +559,17 @@ func cardTitle(w http.ResponseWriter, title string) (string, bool) {
 // validTitle holds a title against what the server keeps, and names the
 // case after what carries it and the message after the same with its article.
 func validTitle(w http.ResponseWriter, thing, aThing, title string) bool {
+	tooLong, controlCharacters := " is too long.", " must not contain control characters."
+	switch thing {
+	case "event", "post", "question": // Minka words these three like its web pages
+		tooLong = fmt.Sprintf(" is too long. Use at most %d characters.", maxTitleLength)
+		controlCharacters = " can’t contain control characters."
+	}
 	switch titleRefusal(title) {
 	case "TooLong":
-		unprocessable(w, thing+"TitleTooLong", "The title of "+aThing+" is too long.")
+		unprocessable(w, thing+"TitleTooLong", "The title of "+aThing+tooLong)
 	case "HasControlCharacters":
-		unprocessable(w, thing+"TitleHasControlCharacters", "The title of "+aThing+" must not contain control characters.")
+		unprocessable(w, thing+"TitleHasControlCharacters", "The title of "+aThing+controlCharacters)
 	case "Missing":
 		unprocessable(w, thing+"TitleMissing", strings.ToUpper(aThing[:1])+aThing[1:]+" needs a title.")
 	default:

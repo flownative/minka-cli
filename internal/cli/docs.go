@@ -39,7 +39,7 @@ const decisionBlockInvalidHint = "Nothing was written. " + decisionsMarkerHint
 // documentLockedHint says what a locked document takes, and how it takes a
 // write again.
 func documentLockedHint(documentID string) string {
-	return "Nothing was written: a locked document takes no new title, no new body and no earlier version restored, and its decisions blocks keep the rows of the lock. Somebody of the team unlocks it with minka docs unlock " + documentID + "; then its blocks are live again and it can be written."
+	return "Nothing was written: a locked document takes no new title, no new body and no earlier version restored, and its decisions blocks keep the rows of the lock. Someone on the team unlocks it with minka docs unlock " + documentID + "; then its blocks are live again and it can be written."
 }
 
 // theGuardIsKeptToTheSecond is what a guard on an entry cannot do. Minka keeps

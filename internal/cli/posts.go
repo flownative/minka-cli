@@ -95,7 +95,7 @@ and is still read and written at its own ID. Its posts are read with
 				summary: plural(len(tools.Value), "Posts tool", "Posts tools"),
 				breadcrumbs: []Breadcrumb{
 					{Action: "list", Cmd: "minka posts list <toolId>", Description: "List the posts of a tool"},
-					{Action: "categories", Cmd: "minka posts categories " + args[0], Description: "List the kinds a post can be filed under"},
+					{Action: "categories", Cmd: "minka posts categories " + args[0], Description: "List the categories a post can be filed under"},
 				},
 				text: func(w io.Writer) { renderPostsTools(w, tools.Value) },
 			})
@@ -106,11 +106,11 @@ and is still read and written at its own ID. Its posts are read with
 func (a *app) newPostsCategoriesCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "categories <areaId>",
-		Short: "List the kinds a post of an area can be filed under",
-		Long: `Lists the kinds of post an area offers, in the order its members put them.
-Every Posts tool of the area shares the list. posts create --category and
-posts edit --category take the ID of one. The list itself is written on the
-web.`,
+		Short: "List the categories a post of an area can be filed under",
+		Long: `Lists the categories an area offers for posts, in the order its members put
+them. Every Posts tool of the area shares the list. posts create --category
+and posts edit --category take the ID of one. The list itself is written on
+the web.`,
 		Args: requireArgs("areaId"),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.session()
@@ -124,10 +124,10 @@ web.`,
 
 			return a.ok(success{
 				data:    categories.Raw,
-				summary: plural(len(categories.Value), "kind of post", "kinds of post"),
+				summary: plural(len(categories.Value), "category", "categories"),
 				text: func(w io.Writer) {
 					if len(categories.Value) == 0 {
-						fmt.Fprintln(w, "No kinds of post.")
+						fmt.Fprintln(w, "No categories.")
 						return
 					}
 					table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -640,7 +640,7 @@ func postRefusal(s *session, err error) *Error {
 	case e.APICode == apiCodePostInTrash:
 		e.Hint = "The post is in the trash, which is not the archive. It comes back in Minka on the web, and can be archived once it is back among the posts."
 	case e.APICode == apiCodePostCategoryUnknown:
-		e.Hint = "The area offers no such kind of post. The kinds: minka posts categories <areaId>."
+		e.Hint = "The area doesn't have this category for posts. Its categories: minka posts categories <areaId>."
 	case e.APICode == apiCodePostBodyMissing:
 		e.Hint = "A post that goes out says something: give --body with words, a picture or a file. A decisions block alone says nothing."
 	case e.APICode == apiCodeDecisionBlockInvalid:

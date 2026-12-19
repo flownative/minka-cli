@@ -2729,7 +2729,7 @@ func (s *Server) writeCardNotes(w http.ResponseWriter, r *http.Request, person *
 		unprocessable(w, "cardNotesHasInvisibleCharacters", "The notes of a card must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
 		return
 	case utf8.RuneCountInString(text) > maxNotesLength:
-		unprocessable(w, "cardNotesTooLong", "The notes of a card must not be longer than 100000 characters.")
+		unprocessable(w, "cardNotesTooLong", fmt.Sprintf("The notes of a card are too long. Use at most %d characters.", maxNotesLength))
 		return
 	}
 

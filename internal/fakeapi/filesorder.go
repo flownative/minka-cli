@@ -408,7 +408,7 @@ func (s *Server) restoreDocumentVersion(w http.ResponseWriter, r *http.Request, 
 	}
 	// Restoring writes the title and the text, which a lock keeps.
 	if document.Lock != nil {
-		unprocessable(w, "documentLocked", "This document is locked. Its title and text stay as they are until somebody of the team unlocks it.")
+		unprocessable(w, "documentLocked", "This document is locked. Its title and text stay as they are until someone on the team unlocks it.")
 		return
 	}
 

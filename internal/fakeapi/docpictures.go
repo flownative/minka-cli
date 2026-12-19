@@ -121,7 +121,7 @@ func (s *Server) replaceDocumentPicture(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if document.Lock != nil {
-		unprocessable(w, "documentLocked", "This document is locked. Its title and text stay as they are until somebody of the team unlocks it.")
+		unprocessable(w, "documentLocked", "This document is locked. Its title and text stay as they are until someone on the team unlocks it.")
 		return
 	}
 	var carrying []documentPicture
@@ -135,7 +135,7 @@ func (s *Server) replaceDocumentPicture(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if document.CoEditing != nil && document.CoEditing.Unsaved {
-		writeJSON(w, http.StatusConflict, errorBody("beingEdited", "Somebody is writing in this document and has not saved yet. Nothing was written; try again once it is saved."))
+		writeJSON(w, http.StatusConflict, errorBody("beingEdited", "Someone is writing in this document and hasn’t saved yet. Nothing was written; try again once it is saved."))
 		return
 	}
 

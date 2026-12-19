@@ -83,7 +83,7 @@ func (s *Server) createArea(w http.ResponseWriter, r *http.Request, person *Pers
 		filedUnder = s.AreaCategories[index]
 	}
 	if s.isAClient(person.ID) {
-		writeJSON(w, http.StatusForbidden, errorBody("organizationTeamOnly", "Only somebody on the team of the organization starts an area, and an agent only together with the person it acts for."))
+		writeJSON(w, http.StatusForbidden, errorBody("organizationTeamOnly", "Only someone on the team of the organization starts an area, and an agent only together with the person it acts for."))
 		return
 	}
 
@@ -124,7 +124,7 @@ func (s *Server) addAreaMember(w http.ResponseWriter, r *http.Request, person *P
 		return
 	}
 	if personID == nil {
-		unprocessable(w, "personIdMissing", "Adding somebody needs the person to add.")
+		unprocessable(w, "personIdMissing", "Adding someone needs the person to add.")
 		return
 	}
 	added := s.People[*personID]
@@ -134,7 +134,7 @@ func (s *Server) addAreaMember(w http.ResponseWriter, r *http.Request, person *P
 	}
 	switch {
 	case !uuidPattern.MatchString(*personID) || added == nil:
-		unprocessable(w, "personNotAnOrganizationMember", "Only somebody who belongs to the organization joins one of its areas.")
+		unprocessable(w, "personNotAnOrganizationMember", "Only someone who belongs to the organization joins one of its areas.")
 	case s.refusedAsArchived(w, area):
 	case added.Retired:
 		unprocessable(w, "agentRetired", "An agent that has left service joins no area.")

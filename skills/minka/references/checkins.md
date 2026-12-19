@@ -88,7 +88,7 @@ minka checkins answers edit <answerId> - [--format html] --json < answer.md
   token; the text is Markdown with every line break kept, as for a comment.
   Anybody in the area may answer, as often as they like, the same day too.
 - `--asked-for <day>` ties the answer to a reminder: give `askedFor` of
-  `checkins reminders`. A day the question was not put to you for is exit 9
+  `checkins reminders`. A day you were not asked the question for is exit 9
   `answerDayNotAsked`. Without it the answer belongs to the day of the latest
   asking by the question's schedule, in your time zone, whether the question
   was paused then or asks you at all (or today, before the first asking);
