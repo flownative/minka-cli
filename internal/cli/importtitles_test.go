@@ -90,7 +90,7 @@ func TestImportBasecampNamesTheEventsWhoseTimesMinkaRefuses(t *testing.T) {
 }
 
 // What the run took out of a text or cut off a description is named in data,
-// in a notice and in the text; a kind of post without an icon is no change
+// in a notice and in the text; a post category without an icon is no change
 // the run made and is named nowhere.
 func TestImportBasecampNamesTheTextsItCleaned(t *testing.T) {
 	e := newImportEnv(t)

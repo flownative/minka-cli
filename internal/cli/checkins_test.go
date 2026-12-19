@@ -171,8 +171,8 @@ func TestAWeekdayGoesOutAsANumberAndAWordThatIsNoneIsRefused(t *testing.T) {
 	}
 }
 
-// A client or an agent of one is refused like a stranger where the question is
-// not shown to clients, and nothing is written.
+// A client or an agent of one is refused with a hint of its own where the
+// question is not shown to clients, and nothing is written.
 func TestAClientTheQuestionIsNotShownToIsRefusedWhenNamed(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
@@ -185,7 +185,7 @@ func TestAClientTheQuestionIsNotShownToIsRefusedWhenNamed(t *testing.T) {
 		env, r := e.runJSON("", "checkins", "create", "--tool", f.CheckinsTool.ID, "--title", "Q", "--rhythm", "weekly", "--weekday", "mon",
 			"--time", "09:00", "--ask", person, "--ask", "me")
 		expectCode(t, r, ExitValidation)
-		if env.Meta["apiCode"] != apiCodePersonNotAnAreaMember || !strings.Contains(env.Hint, "agent") {
+		if env.Meta["apiCode"] != apiCodePersonCannotSeeIt || env.Hint != askedClientHint {
 			t.Fatalf("apiCode %v, hint %q", env.Meta["apiCode"], env.Hint)
 		}
 	}
@@ -196,7 +196,7 @@ func TestAClientTheQuestionIsNotShownToIsRefusedWhenNamed(t *testing.T) {
 	before := slices.Clone(f.DailyQuestion.AskedIDs)
 	env, r := e.runJSON("", "checkins", "edit", f.DailyQuestion.ID, "--ask", "Nele", "--ask", "anke@example.com")
 	expectCode(t, r, ExitValidation)
-	if env.Meta["apiCode"] != apiCodePersonNotAnAreaMember || !slices.Equal(f.DailyQuestion.AskedIDs, before) {
+	if env.Meta["apiCode"] != apiCodePersonCannotSeeIt || !slices.Equal(f.DailyQuestion.AskedIDs, before) {
 		t.Fatalf("apiCode %v, asked %v", env.Meta["apiCode"], f.DailyQuestion.AskedIDs)
 	}
 

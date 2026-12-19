@@ -276,7 +276,7 @@ minka import basecamp [--project <basecampProjectId>... | --active-only] (--out 
   without its start, named in `data.todosStartingAfterTheyAreDue`. A comment or
   a chat line loses the control characters Minka refuses
   (`data.textsCleaned`), a project description over 2000 characters is cut at
-  a word with an ellipsis (`data.descriptionsCut`). A kind of post without an
+  a word with an ellipsis (`data.descriptionsCut`). A post category without an
   icon comes without an `emoji`, by its name alone.
 - A question of a check-in carries the rhythm, the weekdays counted from Monday,
   the time of day, the day the rhythm is counted from and whom it is asked of,

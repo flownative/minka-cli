@@ -29,7 +29,7 @@ func stranger() *fakebasecamp.Person {
 	return &fakebasecamp.Person{ID: 555, Name: "A Stranger", Email: "stranger@example.test", CreatedAt: "2021-01-01T08:00:00.000Z", UpdatedAt: "2021-01-01T08:00:00.000Z"}
 }
 
-func TestTheKindsOfPostOfAProjectComeOnceInTheOrderOfTheirNames(t *testing.T) {
+func TestThePostCategoriesOfAProjectComeOnceInTheOrderOfTheirNames(t *testing.T) {
 	account := fakebasecamp.New()
 	dir, _ := extract(t, account, talkProject)
 
@@ -50,7 +50,7 @@ func TestTheKindsOfPostOfAProjectComeOnceInTheOrderOfTheirNames(t *testing.T) {
 	}
 }
 
-func TestKindsOfPostThatAreCalledTheSameComeInTheOrderOfTheirNumbers(t *testing.T) {
+func TestPostCategoriesThatAreCalledTheSameComeInTheOrderOfTheirNumbers(t *testing.T) {
 	account := fakebasecamp.New()
 	categories := account.Projects[3].Categories
 	categories[0].Name, categories[1].Name, categories[1].ID = "FAQ", "faq", 10000
@@ -61,11 +61,11 @@ func TestKindsOfPostThatAreCalledTheSameComeInTheOrderOfTheirNumbers(t *testing.
 	}
 }
 
-func TestAKindOfPostOnlyAPostThatIsWrittenShowsComesOnceAndNoOther(t *testing.T) {
+func TestAPostCategoryOnlyAPostThatIsWrittenShowsComesOnceAndNoOther(t *testing.T) {
 	account := fakebasecamp.New()
 	// Of a board that is not extracted, and so of no post that is written.
 	account.Projects[3].Dock[1].Posts[0].Category = &fakebasecamp.Category{ID: 9660, Name: "Attic finds", Icon: "🕸"}
-	// A post may show a kind the list holds as well: the list says more of it.
+	// A post may show a category the list holds as well: the list says more of it.
 	busyPost(account).Category = &fakebasecamp.Category{ID: 9603, Name: "Heartbeat as a post shows it", Icon: "💓"}
 	dir, _ := extract(t, account, talkProject)
 
@@ -74,18 +74,18 @@ func TestAKindOfPostOnlyAPostThatIsWrittenShowsComesOnceAndNoOther(t *testing.T)
 		t.Errorf("categories %v, want %v", got, want)
 	}
 	if name := recordWithID(t, categories, "9603")["name"]; name != "Heartbeat" {
-		t.Errorf("the kind a list holds is called %q, want what the list says", name)
+		t.Errorf("the category a list holds is called %q, want what the list says", name)
 	}
 	for _, post := range records(t, dir, bundle.Posts) {
 		if id, named := post["categorySourceId"].(string); named && !slices.Contains(sourceIDs(categories), id) {
-			t.Errorf("post %v names the kind %s, which is not in the bundle", post["sourceId"], id)
+			t.Errorf("post %v names the category %s, which is not in the bundle", post["sourceId"], id)
 		}
 	}
 }
 
 // The list of categories has no pages and answers every page with all of it,
 // which a walk through pages takes for a list that never ends.
-func TestTheKindsOfPostAreReadOnceAndOnlyWhereAMessageBoardIsExtracted(t *testing.T) {
+func TestThePostCategoriesAreReadOnceAndOnlyWhereAMessageBoardIsExtracted(t *testing.T) {
 	account := fakebasecamp.New()
 	extract(t, account, talkProject)
 	if got, want := asked(account, "categories.json"), []string{"buckets/7004/categories.json"}; !slices.Equal(got, want) {
@@ -98,10 +98,10 @@ func TestTheKindsOfPostAreReadOnceAndOnlyWhereAMessageBoardIsExtracted(t *testin
 		t.Errorf("a project without a message board was asked for %v", got)
 	}
 	if got := recordsOrNone(t, dir, bundle.Categories); got != nil {
-		t.Errorf("a project without a message board has the kinds %v", got)
+		t.Errorf("a project without a message board has the categories %v", got)
 	}
 
-	// A board without a message still offers the kinds of its project.
+	// A board without a message still offers the categories of its project.
 	account = fakebasecamp.New()
 	for i := range account.Projects[3].Dock {
 		account.Projects[3].Dock[i].Posts = nil
@@ -112,7 +112,7 @@ func TestTheKindsOfPostAreReadOnceAndOnlyWhereAMessageBoardIsExtracted(t *testin
 	}
 }
 
-func TestAPostComesWithItsBoardItsKindItsSubjectAndItsText(t *testing.T) {
+func TestAPostComesWithItsBoardItsCategoryItsSubjectAndItsText(t *testing.T) {
 	dir, _ := extract(t, fakebasecamp.New(), talkProject)
 	posts := records(t, dir, bundle.Posts)
 
@@ -198,9 +198,9 @@ func TestThePostsOfABoardAreWrittenOldestFirstAndBoardsInTheOrderOfTheTools(t *t
 	if got, want := sourceIDs(records(t, dir, bundle.Posts))[4:], []string{"9711", "9712", "10000"}; !slices.Equal(got, want) {
 		t.Errorf("posts %v, want %v", got, want)
 	}
-	// The kind only these posts show is as old as the oldest of them.
+	// The category only these posts show is as old as the oldest of them.
 	if at := recordWithID(t, records(t, dir, bundle.Categories), "9650")["createdAt"]; at != "2023-04-11T10:30:00.000+02:00" {
-		t.Errorf("the kind was created at %v, want the time of the oldest post that carries it", at)
+		t.Errorf("the category was created at %v, want the time of the oldest post that carries it", at)
 	}
 }
 
@@ -374,17 +374,17 @@ func TestAPostAndALineCostNoRequestOfTheirOwn(t *testing.T) {
 }
 
 // The boards are walked one after the other, so the first post that shows a
-// kind is not the oldest one where two boards share it.
-func TestAKindOnlyPostsShowIsAsOldAsTheOldestOfThemOnAnyBoard(t *testing.T) {
+// category is not the oldest one where two boards share it.
+func TestACategoryOnlyPostsShowIsAsOldAsTheOldestOfThemOnAnyBoard(t *testing.T) {
 	account := fakebasecamp.New()
 	shared := pitches(account).Posts[0].Category
 	news(account).Posts = append(news(account).Posts, fakebasecamp.Post{ID: 9705, Subject: "A pitch on the wrong board", Category: shared,
 		Creator: busyPost(account).Creator, CreatedAt: "2023-04-14T08:00:00.000Z", UpdatedAt: "2023-04-14T08:00:00.000Z", Content: "<div>Sorry</div>"})
 	dir, _ := extract(t, account, talkProject)
 
-	kind := recordWithID(t, records(t, dir, bundle.Categories), "9650")
-	if kind["createdAt"] != "2023-04-11T09:00:00.000Z" || kind["updatedAt"] != kind["createdAt"] {
-		t.Errorf("the kind is of %v and %v, want the time the oldest post that carries it was created", kind["createdAt"], kind["updatedAt"])
+	category := recordWithID(t, records(t, dir, bundle.Categories), "9650")
+	if category["createdAt"] != "2023-04-11T09:00:00.000Z" || category["updatedAt"] != category["createdAt"] {
+		t.Errorf("the category is of %v and %v, want the time the oldest post that carries it was created", category["createdAt"], category["updatedAt"])
 	}
 }
 
@@ -401,10 +401,10 @@ func TestAMessageMetTwiceIsWrittenOnce(t *testing.T) {
 	}
 }
 
-// A kind of post without a name comes as "(no name)", named in the report, and
+// A post category without a name comes as "(no name)", named in the report, and
 // the run goes on, whether the list names it or only a post shows it; one
 // without an icon comes without an emoji.
-func TestAKindOfPostWithoutANameOrAnIconComesAsTheSourceGivesIt(t *testing.T) {
+func TestAPostCategoryWithoutANameOrAnIconComesAsTheSourceGivesIt(t *testing.T) {
 	for what, c := range map[string]struct {
 		change func(*fakebasecamp.Account)
 		id     string
@@ -416,7 +416,7 @@ func TestAKindOfPostWithoutANameOrAnIconComesAsTheSourceGivesIt(t *testing.T) {
 		c.change(account)
 		dir, result := extract(t, account, talkProject)
 		if got := recordWithID(t, records(t, dir, bundle.Categories), c.id)["name"]; got != "(no name)" {
-			t.Errorf("%s: the kind of post comes as %q", what, got)
+			t.Errorf("%s: the post category comes as %q", what, got)
 		}
 		want := []basecamp.TitleMadeToFit{{Record: "category", SourceID: c.id, Why: []string{"none"}}}
 		if !reflect.DeepEqual(result.TitlesMadeToFit, want) {
@@ -424,14 +424,14 @@ func TestAKindOfPostWithoutANameOrAnIconComesAsTheSourceGivesIt(t *testing.T) {
 		}
 	}
 
-	// A kind of post of no post we see is no kind the run has to name.
+	// A category of no post we see is none the run has to name.
 	{
 		account := fakebasecamp.New()
 		account.Projects[3].Dock[1].Posts[0].Category = &fakebasecamp.Category{ID: 9660}
 		extract(t, account, talkProject)
 	}
 
-	// Minka puts an emoji in front of the name and takes a kind without one,
+	// Minka puts an emoji in front of the name and takes a category without one,
 	// so one the source gives no icon, or nothing but whitespace, carries no
 	// emoji at all: neither an empty one nor one the run made up.
 	for _, icon := range []string{"", " \t"} {

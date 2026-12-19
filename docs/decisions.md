@@ -1363,7 +1363,7 @@ asked, and a notice about mere form would teach whoever reads them to stop.
 
 *Applies to: every command on a Posts tool*
 
-The tools, the kinds and the posts are `posts …` (`posts tools <areaId>`
+The tools, the categories and the posts are `posts …` (`posts tools <areaId>`
 and `posts categories <areaId>` beside `posts list <toolId>`), the comments
 `posts comments …` with the post as the first argument, and the archive of a
 tool `posts list <toolId> --archived`, as for a to-do list. Moving a post in and
@@ -1830,7 +1830,7 @@ an account across, and the value made to fit is the one Minka would take.
 <a id="c-112"></a>
 ## C-112 — A text, a description and an icon Minka refuses are made to fit too
 
-**Superseded in one point by [C-114](#c-114)**: a kind of post without an icon
+**Superseded in one point by [C-114](#c-114)**: a post category without an icon
 comes without an `emoji`, not with 📝, and `categoriesGivenAnEmoji` stays in
 the report, always empty. Everything else below holds.
 
@@ -1840,7 +1840,7 @@ the report, always empty. Everything else below holds.
 A comment and a line of a chat lose every control character but a tab and a
 line break (`textsCleaned`). A description of a project longer than Minka's
 2000 characters of plain text is cut after the last word that fits, ending in
-an ellipsis within them (`descriptionsCut`). A kind of post without an icon
+an ellipsis within them (`descriptionsCut`). A post category without an icon
 gets 📝 (`categoriesGivenAnEmoji`). Each is named by its ID.
 **Why:** The applier stops at each of them, as it does at a title (C-111), and
 each is what somebody typed or left empty, not what the source broke.
@@ -1870,12 +1870,12 @@ hold without refusing anything Minka takes.
 *Applies to: `posts categories`, the `category` of a post, `import basecamp`,
 the `emoji` of a category in a bundle*
 
-The CLI shows a kind of post by its name and reads no `emoji` beside it, which
-Minka keeps empty for one release and then drops. A kind is still chosen by
+The CLI shows a post category by its name and reads no `emoji` beside it, which
+Minka keeps empty for one release and then drops. A category is still chosen by
 its ID alone. A category the source gives no icon goes into a bundle without
 `emoji`, neither empty nor 📝. The report keeps `categoriesGivenAnEmoji`,
 deprecated and always empty, with neither a notice nor a line of text.
-**Why:** Minka made the emoji part of the name (E-144) and takes a kind
+**Why:** Minka made the emoji part of the name (E-144) and takes a category
 without one, putting a given emoji in front of the name; a placeholder would
 now be an icon nobody chose. A field of the output never disappears, as Minka
 keeps its `emoji` empty rather than dropping it at once.

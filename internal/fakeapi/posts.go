@@ -51,7 +51,7 @@ type PostsTool struct {
 	Posts []*Post
 }
 
-// PostCategory is a kind of post an area offers; every Posts tool of the
+// PostCategory is a category an area offers for posts; every Posts tool of the
 // area shares the list. An emoji is part of the name.
 type PostCategory struct {
 	ID     string
@@ -139,7 +139,7 @@ func (s *Server) postsTool(w http.ResponseWriter, r *http.Request, person *Perso
 	writeJSON(w, http.StatusOK, s.toolResource(tool.ID, tool.AreaID, tool.Title, s.postsToolURL(tool)))
 }
 
-// postCategories lists the kinds of post of an area in the order the
+// postCategories lists the post categories of an area in the order the
 // members put them, with the deprecated `emoji` beside each, always empty.
 func (s *Server) postCategories(w http.ResponseWriter, r *http.Request, person *Person) {
 	area := s.visibleArea(r.PathValue("areaId"), person)
@@ -401,12 +401,12 @@ func (s *Server) addPost(w http.ResponseWriter, r *http.Request, person *Person)
 		unprocessable(w, "notifyIdsWithoutChosenAudience", `Only an audience of "chosen" takes "notifyIds".`)
 		return
 	}
-	// The write meets the area before the kind: an archived area is the
-	// answer whatever kind was named.
+	// The write meets the area before the category: an archived area is the
+	// answer whatever category was named.
 	if s.refusedAsArchived(w, s.areaWithID(tool.AreaID)) {
 		return
 	}
-	if categoryID != "" && !s.offersTheKind(tool.AreaID, categoryID) {
+	if categoryID != "" && !s.offersTheCategory(tool.AreaID, categoryID) {
 		postCategoryUnknown(w)
 		return
 	}
@@ -457,8 +457,8 @@ func (s *Server) peopleAPostTells(w http.ResponseWriter, writer *Person, tool *P
 	return told, true
 }
 
-// updatePost writes over the title, the body and the kind of a post. What the
-// request leaves out stays, a kind named as null or empty is taken off, and
+// updatePost writes over the title, the body and the category of a post. What
+// the request leaves out stays, a category named as null or empty is taken off, and
 // the same text again is answered like a write.
 func (s *Server) updatePost(w http.ResponseWriter, r *http.Request, person *Person) {
 	fields, ok := readBody(w, r)
@@ -501,7 +501,7 @@ func (s *Server) updatePost(w http.ResponseWriter, r *http.Request, person *Pers
 	if s.refusedAsAClosedPost(w, tool, post) {
 		return
 	}
-	if newCategoryID != "" && !s.offersTheKind(tool.AreaID, newCategoryID) {
+	if newCategoryID != "" && !s.offersTheCategory(tool.AreaID, newCategoryID) {
 		postCategoryUnknown(w)
 		return
 	}
@@ -635,7 +635,7 @@ func plainTextOf(body string) string {
 	return html.UnescapeString(tagForm.ReplaceAllString(body, ""))
 }
 
-// postCategoryField reads the kind a post is filed under: empty for none,
+// postCategoryField reads the category a post is filed under: empty for none,
 // whether the field is left out, null or empty, and refused as unknown where
 // it is no identifier at all.
 func postCategoryField(w http.ResponseWriter, fields map[string]any) (string, bool) {
@@ -657,13 +657,13 @@ func postCategoryUnknown(w http.ResponseWriter) {
 	unprocessable(w, "postCategoryUnknown", "This area doesn’t have this category for posts.")
 }
 
-func (s *Server) offersTheKind(areaID, categoryID string) bool {
+func (s *Server) offersTheCategory(areaID, categoryID string) bool {
 	return slices.ContainsFunc(s.PostCategories, func(category *PostCategory) bool {
 		return category.ID == categoryID && category.AreaID == areaID
 	})
 }
 
-// categoryName is a kind as a post names it: its name, or null.
+// categoryName is a category as a post names it: its name, or null.
 func (s *Server) categoryName(categoryID string) any {
 	for _, category := range s.PostCategories {
 		if category.ID == categoryID {

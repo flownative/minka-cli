@@ -1337,7 +1337,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `ProjectJoining`, `RemoveProjectMemberHandler` and `ApiProjectSetupTest` at
   Minka 6c762fc79, and mirrored by the fake in the order of
   [Areas](../stable/areas.md#members). What the fake does not mirror:
-  the organization, whose member everybody of the fake is; the posts kinds a
+  the organization, whose member everybody of the fake is; the post categories a
   new Posts tool gets, which the fake keeps per area; the template library,
   whose team cannot leave it; a category removed between the check and the
   start. A trashed board, To-dos tool and Check-ins tool are marked as in the
@@ -1567,8 +1567,8 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   `PostQueryService`, `PostsCursor`, the post handlers, `PeopleAPostTells`,
   `DbalPostRepository`, `DbalItemSubscriptionRepository` and `ApiPostsTest`:
   the order the controller refuses in — the tool before the title of a new
-  post, the request before the area, the area before the kind and the
-  kind before the people, the trash before the area when a post is
+  post, the request before the area, the area before the category and the
+  category before the people, the trash before the area when a post is
   archived — the page with the pinned first and `next` null on the last page,
   behind the values of a post and not the post, the silent cut above 100, the
   archive ordered by its moment, a pin that keeps its place and survives the
@@ -2404,7 +2404,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
   (E-144), which no release carries yet. The CLI follows it (C-114): it shows
   the name alone and reads no `emoji`, which Minka keeps on the categories,
   always empty, for one release. Against a Minka without it, `posts
-  categories` shows a kind without its emoji. **A bundle made by this CLI is
+  categories` shows a category without its emoji. **A bundle made by this CLI is
   refused by a Minka without #365**, which demanded a non-blank `emoji`
   on every category; so the release of the CLI carrying C-114 must not go out
   before a Minka release carrying #365.
@@ -2458,7 +2458,7 @@ Dogfooding waits for the internal alpha. The smoke token `minka-cli-smoke`
 - Check the posts live, as the [live check](../guides/live-check.md) says: a
   post sent out to `chosen` with `--notify me` and the same person twice, a
   client named and refused, a page of two with `next` and the page behind it,
-  a pin twice and an unpin twice, an edit taking the kind off, a post archived,
+  a pin twice and an unpin twice, an edit taking the category off, a post archived,
   written to in the archive, brought back pinned, trashed from the archive and
   archived from the trash, and a comment under it written, reacted to and
   refused in the archive.

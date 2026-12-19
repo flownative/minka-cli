@@ -212,7 +212,7 @@ type Tool struct {
 	IncludeDueDates  *bool `json:"includeDueDates,omitempty"`
 }
 
-// Category is a kind of post a project offers. It belongs to the project, not
+// Category is a post category of a project. It belongs to the project, not
 // to one of its tools. Emoji is left out where the source gives none; Minka
 // puts a given one in front of the name.
 type Category struct {

@@ -1,7 +1,7 @@
 # Posts
 
 A Posts tool — the message board of an area — holds **posts**: a title, a
-body, a kind it may be filed under, and comments. `posts tools`, `posts
+body, a category it may be filed under, and comments. `posts tools`, `posts
 categories`, `posts list` and `posts show` read; `posts create`, `edit`, `pin`,
 `unpin`, `archive`, `unarchive` and `delete` write; `posts comments …` reads
 and writes the comments under a post ([C-081](../decisions.md#c-081)). `posts
@@ -20,21 +20,21 @@ A **draft** is at no address, its author included: it is written, read and
 sent out on the web. Taking a post **out of the trash**, reacting to a **post
 itself** (the web offers it; the API only reacts to comments), the list of
 **whom a post tells** and changing it, **showing a post to clients**, and
-writing the **list of kinds** are web only as well. The trash of an area is
+writing the **list of categories** are web only as well. The trash of an area is
 listed with `trash list`, and a post there says so.
 
 ## What a read hands over
 
 `GET areas/{areaId}/posts` lists the tools in use as `id`, `title` and
 `appUrl`; one no longer in use is not listed and is still read and written at
-its own address. `GET areas/{areaId}/post-categories` lists the kinds of
+its own address. `GET areas/{areaId}/post-categories` lists the categories of
 the area as `id` and `name`, in the order the members put them. An emoji is
 part of the name ("📢 Announcement"); the `emoji` Minka still sends beside it is
 always empty, goes away in a later release and is not read (C-114).
 
 `GET posts-tools/{toolId}/posts` is a page `{posts, next}`. A line carries
 `id`, `title`, `lead` (the first 400 characters of the body as plain text,
-trimmed), `category` (the name of the kind, or null), `categoryId`, `pinned`,
+trimmed), `category` (its name, or null), `categoryId`, `pinned`,
 `commentCount`, `createdAt`, `creator` and `appUrl`. The order is **pinned
 first, the one pinned last on top**, then the newest, the identifier breaking a
 tie. No draft stands in it, and nothing of the archive or the trash.
@@ -90,7 +90,7 @@ write the marker. A post is never locked, so its rows are always live. How, and
 what Minka refuses with `decisionBlockInvalid`, is in
 [Decisions blocks](rich-text.md#decisions-blocks).
 
-`categoryId` null or empty files it under no kind. One that is no identifier
+`categoryId` null or empty files it under no category. One that is no identifier
 is `postCategoryUnknown`, which the CLI never sends ([C-013](../decisions.md#c-013)).
 
 **Whom it reaches** works as for a document, and the CLI keeps no rule of it
@@ -130,7 +130,7 @@ and `editedAt` stays.
 
 `"title": ""` is `postTitleMissing` and `"body": ""` — and `"body": null` —
 `postBodyMissing`: neither can be emptied, so `--title ""` and `--body ""` go
-out and come back as exit 9. `"categoryId": null` or `""` takes the kind off;
+out and come back as exit 9. `"categoryId": null` or `""` takes the category off;
 `posts edit --no-category` sends `""`, and `--category` and `--no-category`
 exclude each other. An edit without a flag is a usage error.
 
@@ -220,7 +220,7 @@ and is unreachable from here.
   identifier, the audience (`postAudienceMissing`, unreachable), a `notifyIds`
   entry that is no identifier (`personNotAnAreaMember`, unreachable), then
   `notifyIdsMissing` / `notifyIdsWithoutChosenAudience`, then
-  `areaArchived`, then `postCategoryUnknown` for a kind the area does not
+  `areaArchived`, then `postCategoryUnknown` for a category the area does not
   offer, then the people one at a time.
 - **An edit:** the post (404), the title, the body, a `categoryId` that is no
   identifier, then `areaArchived`, `postArchived`, `postCategoryUnknown`.
@@ -237,7 +237,7 @@ and is unreachable from here.
   the comment (404), then `areaArchived` and `postArchived`.
 
 The CLI changes this order where it reads or refuses before it writes. An ID
-that is no UUID — of a post, a tool, a kind, a comment, a person — is exit 1
+that is no UUID — of a post, a tool, a category, a comment, a person — is exit 1
 without a request ([C-013](../decisions.md#c-013)). `--notify me` reads the
 person of the token; a `--notify` by name or address reads the tool and the
 members of its area, so an unknown tool is then exit 2 before anything
@@ -255,7 +255,7 @@ edit, and before the text of a comment; it never comes before
 | 422 `postTitleMissing`, `postTitleTooLong`, `postTitleHasControlCharacters` | `posts create`, `posts edit` | 9 |
 | 422 `postBodyMissing`, `postBodyTooLong`, `postBodyNotReadable` | `posts create`, `posts edit` | 9 |
 | 422 `decisionBlockInvalid` | `posts create`, `posts edit` with a block naming what the area has not got, or more than 20 blocks; the hint says where the IDs come from | 9 |
-| 422 `postCategoryUnknown` | `--category` naming a kind the area does not offer | 9 |
+| 422 `postCategoryUnknown` | `--category` naming a category the area does not offer | 9 |
 | 422 `notifyIdsMissing`, `notifyIdsWithoutChosenAudience` | `posts create --audience` and `--notify` that do not go together | 9 |
 | 422 `personNotAnAreaMember` | `posts create --notify` naming somebody outside the area | 9 |
 | 422 `personCannotSeeIt` | `posts create --notify` naming a client or an agent of one | 9 |

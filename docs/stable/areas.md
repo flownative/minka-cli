@@ -149,7 +149,7 @@ area lists, so one out of use is 404.
   position, the type, the ID and the title.
 - `tools add <areaId> --type <type> --title <title>` puts a new tool at the
   end, filled as the web fills it: a board with its system columns, Posts
-  with the default kinds. Both flags are required, or exit 1. The type goes
+  with the default categories. Both flags are required, or exit 1. The type goes
   as typed ([C-187](../decisions.md#c-187)): Minka refuses another, one in
   capitals and `forwards`, which only an import brings, with
   `toolTypeUnknown`, and its message names the types it takes; the CLI keeps

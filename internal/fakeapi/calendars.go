@@ -658,7 +658,7 @@ func readJoinURL(w http.ResponseWriter, value string) (string, bool) {
 func validParticipantIDs(w http.ResponseWriter, ids []string) bool {
 	for _, id := range ids {
 		if !uuidPattern.MatchString(id) {
-			participantNotAMember(w)
+			personNotAnAreaMember(w)
 			return false
 		}
 	}
@@ -769,7 +769,7 @@ func (s *Server) participantsAfter(w http.ResponseWriter, tool *CalendarTool, ev
 			continue
 		}
 		if !slices.Contains(area.MemberIDs, id) {
-			participantNotAMember(w)
+			personNotAnAreaMember(w)
 			return nil, false
 		}
 		if s.isAClient(id) && !(tool.ShownToClients && event.ShownToClients) {
@@ -1024,8 +1024,4 @@ func eventTimeNotReadable(w http.ResponseWriter) {
 
 func eventEndsBeforeItStarts(w http.ResponseWriter) {
 	unprocessable(w, "eventEndsBeforeItStarts", "An event ends at or after the moment it starts, and on or after its first day.")
-}
-
-func participantNotAMember(w http.ResponseWriter) {
-	unprocessable(w, "personNotAnAreaMember", "Only a member of the area can take part in an event of it.")
 }

@@ -92,8 +92,9 @@ twice.
 
 Only a member who may see the question can be asked. A question set up through
 the API is shown to no client, so a client of the area, or an agent working
-for one, named with `--ask` is refused with `personNotAnAreaMember`, on a new
-question and on an edit alike, and nothing is written. Should somebody named
+for one, named with `--ask` is refused with `personCannotSeeIt`, on a new
+question and on an edit alike, and nothing is written. A bot or feed of the
+area is refused with `personNotAnAreaMember`. Should somebody named
 still be missing from `asked` in the answer, a `notice` names them as named but
 not asked. Where an
 edit gives the rhythm or the weekdays and the question is asked every other
@@ -185,10 +186,14 @@ passed:
   (`personNotAnAreaMember`), the wording, then the schedule — no weekday
   (`questionWeekdaysMissing`), the time (`questionTimeInvalid`), the rhythm
   and the weekdays (`questionScheduleInvalid`) — then nobody asked, then
-  `areaArchived`, then a person who is no member.
+  `areaArchived`, then the people one at a time: no member, or
+  a bot or feed (`personNotAnAreaMember`), or a client the question is not
+  shown to (`personCannotSeeIt`).
 - **An edit:** the question (404), then the fields, `nothingToChange`, the
   wording, the schedule held against the question's own, then nobody asked,
-  `areaArchived` and a person who is no member.
+  `areaArchived`, then the people one at a time: no member, or a bot or feed
+  (`personNotAnAreaMember`), or a client the question is not shown to
+  (`personCannotSeeIt`).
 - **Pause and resume:** the question (404), then `areaArchived`.
 - **A page of answers:** the question (404), then `on`
   (`answerDayNotADate`), `limit` (`answersLimitNotANumber`, unreachable from
@@ -214,7 +219,8 @@ both before `questionTitleMissing`.
 | 422 `questionTitleMissing`, `questionTitleTooLong`, `questionTitleHasControlCharacters` | `checkins create`, `checkins edit` | 9 |
 | 422 `questionWeekdaysMissing`, `questionTimeInvalid`, `questionScheduleInvalid` | `checkins create`, `checkins edit` | 9 |
 | 422 `questionNobodyAsked` | `checkins create` without `--ask`; unreachable on `checkins edit`, which sends no empty set | 9 |
-| 422 `personNotAnAreaMember` | `checkins create`, `checkins edit` naming somebody outside the area, or a client of it or an agent of one where the question is not shown to clients | 9 |
+| 422 `personNotAnAreaMember` | `checkins create`, `checkins edit` naming somebody outside the area, or a bot or feed | 9 |
+| 422 `personCannotSeeIt` | `checkins create`, `checkins edit` naming a client of the area or an agent of one where the question is not shown to clients | 9 |
 | 422 `answerDayNotADate` | `checkins answers create --asked-for`, `checkins answers list --on` | 9 |
 | 422 `answerDayNotAsked` | `checkins answers create --asked-for`, before `areaArchived` | 9 |
 | 422 `answerMissing`, `answerTooLong`, `answerNotReadable` | `checkins answers create`, `checkins answers edit` | 9 |

@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-// The Posts tool of an area: posts that went out, the kinds they are filed
+// The Posts tool of an area: posts that went out, the categories they are filed
 // under, their archive and the comments under them. A draft is at no address,
 // its author included.
 
@@ -24,7 +24,7 @@ type PostsToolReference struct {
 	Title string `json:"title"`
 }
 
-// PostCategory is one kind of post an area offers. Every Posts tool of the
+// PostCategory is one category an area offers for posts. Every Posts tool of the
 // area shares the list. An emoji is part of the name; the `emoji` Minka
 // still sends beside it is always empty and is not read.
 type PostCategory struct {
@@ -37,7 +37,7 @@ type PostLine struct {
 	ID           string          `json:"id"`
 	Title        string          `json:"title"`
 	Lead         string          `json:"lead"`       // the first words of the body without markup
-	Category     *string         `json:"category"`   // the name of the kind, nil for none
+	Category     *string         `json:"category"`   // the name, nil for none
 	CategoryID   *string         `json:"categoryId"` // nil for none
 	Pinned       bool            `json:"pinned"`
 	CommentCount int             `json:"commentCount"`
@@ -106,7 +106,7 @@ type CreatePostInput struct {
 }
 
 // UpdatePostInput changes a post. What it leaves out stays as it is. The
-// kind is sent only where it changes, and an empty CategoryID takes the kind
+// category is sent only where it changes, and an empty CategoryID takes it
 // off; Minka reads an empty one and null alike.
 type UpdatePostInput struct {
 	Title      *string `json:"title,omitempty"`
@@ -133,7 +133,7 @@ func (c *Client) PostsTool(ctx context.Context, toolID string) (Result[Tool], er
 	return request[Tool](ctx, c, http.MethodGet, postsToolPath(toolID), nil)
 }
 
-// PostCategories lists the kinds of post of an area, in the order its
+// PostCategories lists the post categories of an area, in the order its
 // members put them.
 func (c *Client) PostCategories(ctx context.Context, areaID string) (Result[[]PostCategory], error) {
 	return request[[]PostCategory](ctx, c, http.MethodGet, "/areas/"+url.PathEscape(areaID)+"/post-categories", nil)

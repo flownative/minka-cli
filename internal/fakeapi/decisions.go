@@ -996,12 +996,13 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 			return read, false
 		}
 		value := phpTrim(deref(votes))
+		message := fmt.Sprintf("The note on the votes of a decision is one line of at most %d characters.", maxDecisionVotes)
 		switch {
 		case utf8.RuneCountInString(value) > maxDecisionVotes:
-			unprocessable(w, "decisionVotesTooLong", "The votes of a decision are one line of at most 100 characters.")
+			unprocessable(w, "decisionVotesTooLong", message)
 			return read, false
 		case strings.IndexFunc(value, unicode.IsControl) >= 0:
-			unprocessable(w, "decisionVotesHasControlCharacters", "The votes of a decision are one line of at most 100 characters.")
+			unprocessable(w, "decisionVotesHasControlCharacters", message)
 			return read, false
 		}
 		read.votes = &value

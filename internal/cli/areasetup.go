@@ -310,7 +310,7 @@ func (a *app) newToolsAddCmd() *cobra.Command {
 		Use:   "add <areaId>",
 		Short: "Add a tool to an area",
 		Long: `Adds a tool at the end of the area page, filled as on the web: a board with
-its system columns, Posts with the default kinds. --type and --title are
+its system columns, Posts with the default categories. --type and --title are
 required.
 
 The type is sent as given, and Minka decides which types it takes: today

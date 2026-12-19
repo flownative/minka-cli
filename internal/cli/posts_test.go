@@ -13,7 +13,7 @@ import (
 
 const aMention = `<action-text-attachment sgid="x" content-type="application/vnd.minka.person" content="@Anke"></action-text-attachment>`
 
-func TestThePostsToolsInUseAndTheKindsOfAnAreaAreListed(t *testing.T) {
+func TestThePostsToolsInUseAndTheCategoriesOfAnAreaAreListed(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
@@ -24,14 +24,14 @@ func TestThePostsToolsInUseAndTheKindsOfAnAreaAreListed(t *testing.T) {
 	}
 
 	env = runOK(t, e, "posts", "categories", f.Area.ID)
-	kinds := listOfObjects(t, env.Data)
-	if len(kinds) != 2 || kinds[0]["id"] != f.Announcement.ID || kinds[1]["id"] != f.Heartbeat.ID {
-		t.Fatalf("kinds %v, want the two of the area in their order", kinds)
+	categories := listOfObjects(t, env.Data)
+	if len(categories) != 2 || categories[0]["id"] != f.Announcement.ID || categories[1]["id"] != f.Heartbeat.ID {
+		t.Fatalf("categories %v, want the two of the area in their order", categories)
 	}
 	// Minka keeps the deprecated `emoji` beside the name, always empty, and the
 	// data hands it on as it came.
-	if emoji, given := kinds[0]["emoji"]; !given || emoji != "" || kinds[0]["name"] != "📢 Announcement" {
-		t.Fatalf("a kind %v: want the emoji in the name and an empty `emoji` beside it", kinds[0])
+	if emoji, given := categories[0]["emoji"]; !given || emoji != "" || categories[0]["name"] != "📢 Announcement" {
+		t.Fatalf("a category %v: want the emoji in the name and an empty `emoji` beside it", categories[0])
 	}
 
 	for _, args := range [][]string{
@@ -44,9 +44,9 @@ func TestThePostsToolsInUseAndTheKindsOfAnAreaAreListed(t *testing.T) {
 	}
 }
 
-// An emoji is part of a kind's name, and the `emoji` Minka still sends beside
-// it is empty: a kind is shown by its name alone, with nothing put in front.
-func TestAKindOfPostIsShownByItsNameAlone(t *testing.T) {
+// An emoji is part of a category's name, and the `emoji` Minka still sends beside
+// it is empty: a category is shown by its name alone, with nothing put in front.
+func TestACategoryIsShownByItsNameAlone(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
@@ -165,7 +165,7 @@ func TestTheArchiveOfAToolIsListedTheOneArchivedLastFirst(t *testing.T) {
 	}
 }
 
-func TestAPostIsReadWithItsBodyItsKindAndItsComments(t *testing.T) {
+func TestAPostIsReadWithItsBodyItsCategoryAndItsComments(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
@@ -183,7 +183,7 @@ func TestAPostIsReadWithItsBodyItsKindAndItsComments(t *testing.T) {
 
 	text := e.run("", "posts", "show", f.Post.ID, "--styled")
 	expectCode(t, text, ExitOK)
-	for _, want := range []string{"It comes on **Friday**.", "Kind: 📢 Announcement", "Great"} {
+	for _, want := range []string{"It comes on **Friday**.", "Category: 📢 Announcement", "Great"} {
 		if !strings.Contains(text.stdout, want) {
 			t.Fatalf("the text lacks %q:\n%s", want, text.stdout)
 		}
@@ -247,15 +247,15 @@ func TestAPostIsSentOutWithMarkdownAsMarkupAndTellsWhomItsAudienceNames(t *testi
 	}
 }
 
-func TestWhatIsNoAudienceNoIDAndNoKindStopsBeforeARequest(t *testing.T) {
+func TestWhatIsNoAudienceNoIDAndNoCategoryStopsBeforeARequest(t *testing.T) {
 	f := newTestEnv(t).fixture
 	for name, args := range map[string][]string{
-		"no audience":              {"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words"},
-		"an audience that is none": {"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "some"},
-		"a kind that is no ID":     {"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "nobody", "--category", "Announcement"},
-		"two kinds on an edit":     {"posts", "edit", f.Post.ID, "--category", f.Heartbeat.ID, "--no-category"},
-		"nothing to change":        {"posts", "edit", f.Post.ID},
-		"a kind that is no ID too": {"posts", "edit", f.Post.ID, "--category", "Heartbeat"},
+		"no audience":                  {"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words"},
+		"an audience that is none":     {"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "some"},
+		"a category that is no ID":     {"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "nobody", "--category", "Announcement"},
+		"two categories on an edit":    {"posts", "edit", f.Post.ID, "--category", f.Heartbeat.ID, "--no-category"},
+		"nothing to change":            {"posts", "edit", f.Post.ID},
+		"a category that is no ID too": {"posts", "edit", f.Post.ID, "--category", "Heartbeat"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newTestEnv(t)
@@ -293,10 +293,10 @@ func TestTheRefusalsOfANewPostComeInMinkasOrder(t *testing.T) {
 		"everybody naming somebody": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "everybody", "--notify", "me"}
 		}, true, apiCodeNotifyIDsWithoutChosenAudience, ExitValidation},
-		"the area before the kind": {func(f *fakeapi.Fixture) []string {
+		"the area before the category": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "nobody", "--category", unknown}
 		}, true, apiCodeAreaArchived, ExitValidation},
-		"a kind of another area": {func(f *fakeapi.Fixture) []string {
+		"a category of another area": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "create", "--tool", f.Posts.ID, "--title", "A post", "--body", "Words", "--audience", "nobody", "--category", f.OtherCategory.ID}
 		}, false, apiCodePostCategoryUnknown, ExitValidation},
 		"the area before the people": {func(f *fakeapi.Fixture) []string {
@@ -400,7 +400,7 @@ func TestSomebodyNamedTwiceOnAPostIsToldOnce(t *testing.T) {
 	}
 }
 
-func TestAnEditSendsOnlyWhatIsGivenAndTakesAKindOff(t *testing.T) {
+func TestAnEditSendsOnlyWhatIsGivenAndTakesACategoryOff(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 
@@ -417,17 +417,17 @@ func TestAnEditSendsOnlyWhatIsGivenAndTakesAKindOff(t *testing.T) {
 		t.Fatalf("sent %v", body)
 	}
 	if decode(t, env.Data)["categoryId"] != nil {
-		t.Fatal("the kind was not taken off")
+		t.Fatal("the category was not taken off")
 	}
 
 	runOK(t, e, "posts", "edit", f.Post.ID, "--category", f.Heartbeat.ID)
 	if f.Post.CategoryID != f.Heartbeat.ID {
-		t.Fatalf("kind %q", f.Post.CategoryID)
+		t.Fatalf("category %q", f.Post.CategoryID)
 	}
 }
 
 // Of an edit Minka reads the post first, then the request, and then asks why
-// the write found nothing: the area, the post, the kind.
+// the write found nothing: the area, the post, the category.
 func TestTheRefusalsOfAnEditComeInMinkasOrder(t *testing.T) {
 	unknown := "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f6"
 	for name, one := range map[string]struct {
@@ -448,13 +448,13 @@ func TestTheRefusalsOfAnEditComeInMinkasOrder(t *testing.T) {
 		"a body emptied": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "edit", f.Post.ID, "--body", ""}
 		}, true, apiCodePostBodyMissing, ExitValidation},
-		"the area before the kind": {func(f *fakeapi.Fixture) []string {
+		"the area before the category": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "edit", f.Post.ID, "--category", unknown}
 		}, true, apiCodeAreaArchived, ExitValidation},
-		"the post before the kind": {func(f *fakeapi.Fixture) []string {
+		"the post before the category": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "edit", f.ArchivedPost.ID, "--category", unknown}
 		}, false, apiCodePostArchived, ExitValidation},
-		"the kind": {func(f *fakeapi.Fixture) []string {
+		"the category": {func(f *fakeapi.Fixture) []string {
 			return []string{"posts", "edit", f.Post.ID, "--category", f.OtherCategory.ID}
 		}, false, apiCodePostCategoryUnknown, ExitValidation},
 	} {
@@ -856,15 +856,15 @@ func TestTheAreaComesBeforeThePostOfTheArchive(t *testing.T) {
 	}
 }
 
-// Of a new post, a kind the area does not offer is answered before any
+// Of a new post, a category the area does not offer is answered before any
 // person named is looked at.
-func TestTheKindOfANewPostComesBeforeThePeople(t *testing.T) {
+func TestTheCategoryOfANewPostComesBeforeThePeople(t *testing.T) {
 	e := newTestEnv(t)
 	f := e.fixture
 	env, r := e.runJSON("", newPost(e, "--audience", "chosen", "--notify", f.Stranger.ID, "--category", f.OtherCategory.ID)...)
 	expectCode(t, r, ExitValidation)
 	if env.Meta["apiCode"] != apiCodePostCategoryUnknown {
-		t.Fatalf("apiCode %v, want the kind before the stranger", env.Meta["apiCode"])
+		t.Fatalf("apiCode %v, want the category before the stranger", env.Meta["apiCode"])
 	}
 }
 
