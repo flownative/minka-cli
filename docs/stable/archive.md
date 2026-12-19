@@ -105,7 +105,7 @@ borrow the post's wording.
 ## What the answer does not say
 
 Bringing a card back puts it at the top of the column it was taken from, or in
-the first working column where that column is gone from the board, or in Triage
+the first working column where that column is gone from the board, or in Inbox
 on a board that has none. The answer names the column. It does **not** say that
 the card came back **off hold**, which it always does, so `cards unarchive` says
 it in a `notice`.

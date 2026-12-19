@@ -167,7 +167,7 @@ breadcrumb shows the child.
 
 `cards steps make-card <card> <step>` ([C-154](../decisions.md#c-154)) posts
 to `cards/{cardId}/steps/{stepId}/card` without a body. Minka adds a card in
-Triage of the same board with the words of the step as its title and the
+Inbox of the same board with the words of the step as its title and the
 step's people and day, and answers 201 with the new card, whose `stepOf` names
 the card the step is on, and its address in `Location`. The step keeps its ID
 and place and becomes a card step; its tick and people are gone with it.

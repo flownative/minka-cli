@@ -498,7 +498,7 @@ func stepOfTheAnswer(answer Result[json.RawMessage], pick func([]Step) int) (Res
 	return result, nil
 }
 
-// MakeStepIntoCard adds a card in Triage from a step in words and makes the
+// MakeStepIntoCard adds a card in Inbox from a step in words and makes the
 // step point at it; the answer is the new card.
 func (c *Client) MakeStepIntoCard(ctx context.Context, cardID, stepID string) (Result[Card], error) {
 	return request[Card](ctx, c, http.MethodPost, "/cards/"+url.PathEscape(cardID)+"/steps/"+url.PathEscape(stepID)+"/card", nil)

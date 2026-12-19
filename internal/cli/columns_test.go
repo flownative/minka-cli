@@ -147,24 +147,24 @@ func TestColumnsEditRenamesAndRecoloursWhatIsGiven(t *testing.T) {
 	}
 }
 
-// An empty title is sent as it is: Triage takes it as the name of its type
+// An empty title is sent as it is: Inbox takes it as the name of its type
 // again, a working column refuses it.
 func TestColumnsEditGivesTriageItsNameBackAndAWorkingColumnNone(t *testing.T) {
 	e := newTestEnv(t)
 
-	_, r := e.runJSON("", "columns", "edit", "triage", "--board", e.fixture.Board.ID, "--title", "Inbox")
+	_, r := e.runJSON("", "columns", "edit", "triage", "--board", e.fixture.Board.ID, "--title", "New ideas")
 	expectCode(t, r, ExitOK)
-	env, r := e.runJSON("", "columns", "edit", "Inbox", "--board", e.fixture.Board.ID, "--title", "")
+	env, r := e.runJSON("", "columns", "edit", "New ideas", "--board", e.fixture.Board.ID, "--title", "")
 	expectCode(t, r, ExitOK)
 	if body := e.lastWriteBody(); body["title"] != "" {
 		t.Errorf("body sent %v", body)
 	}
-	if column := decode(t, env.Data); column["title"] != "Triage" || column["customTitle"] != nil {
+	if column := decode(t, env.Data); column["title"] != "Inbox" || column["customTitle"] != nil {
 		t.Errorf("column %s", env.Data)
 	}
 
 	env, r = e.runJSON("", "columns", "edit", e.fixture.Doing.ID, "--title", "")
-	expectRefusal(t, env, r, "columnTitleMissing", "Only Triage, Not now and Done take an empty one")
+	expectRefusal(t, env, r, "columnTitleMissing", "Only Inbox, Not now and Done take an empty one")
 }
 
 func TestColumnsEditNamesTheColoursMinkaTakes(t *testing.T) {
@@ -336,7 +336,7 @@ func TestColumnsMovePutsAColumnBetweenItsNeighbours(t *testing.T) {
 	}
 }
 
-// Minka places a column next to Triage, Not now, Done or itself as though it
+// Minka places a column next to Inbox, Not now, Done or itself as though it
 // had been put first, so such a neighbour is refused before anything moves,
 // and so is one that is not on the board.
 func TestColumnsMoveRefusesANeighbourMinkaWouldPassOver(t *testing.T) {
@@ -504,7 +504,7 @@ func TestColumnsDeleteFindsTheColumnOnlyOnTheBoardNamed(t *testing.T) {
 }
 
 // The colour of a column reaches the board as Minka draws it: Done green,
-// Triage and Not now without one.
+// Inbox and Not now without one.
 func TestTheBoardCarriesTheColourOfEveryColumn(t *testing.T) {
 	e := newTestEnv(t)
 	expectCode(t, e.run("", "columns", "edit", e.fixture.Doing.ID, "--color", "aqua", "--json"), ExitOK)

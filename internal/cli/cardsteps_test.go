@@ -297,7 +297,7 @@ func TestAStepIsMadeIntoACard(t *testing.T) {
 	env, r := e.runJSON("", "cards", "steps", "make-card", parent.ID, "Measure the place")
 	expectCode(t, r, ExitOK)
 	made := decode(t, env.Data)
-	if made["title"] != "Measure the place" || made["id"] != parent.Steps[1].CardID || env.Summary != `Made step "Measure the place" into card Measure the place in Triage` {
+	if made["title"] != "Measure the place" || made["id"] != parent.Steps[1].CardID || env.Summary != `Made step "Measure the place" into card Measure the place in Inbox` {
 		t.Fatalf("summary %q, data %v", env.Summary, made)
 	}
 

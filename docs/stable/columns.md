@@ -1,7 +1,7 @@
 # Columns
 
-A board has three **system columns** — Triage, Not now and Done — and any
-number of **working columns** between Triage and Not now, in an order of
+A board has three **system columns** — Inbox, Not now and Done — and any
+number of **working columns** between Inbox and Not now, in an order of
 their own. `columns create`, `edit`, `move` and `delete` write them; `columns
 on-hold` switches the shelf for cards on hold, which [the skill](../../skills/minka/references/cards.md)
 describes with the cards. A column is read with its board: the API has no
@@ -26,13 +26,13 @@ a system column goes by the English name of its type.
 
 `color` is one of `white`, `red`, `orange`, `yellow`, `green`, `blue`, `aqua`,
 `purple`, `gray`, `pink` and `brown` for a working column, always `green` for
-Done and `null` for Triage and Not now. White is how a column without a colour
+Done and `null` for Inbox and Not now. White is how a column without a colour
 looks: `"color": null` takes a working column's colour away, and Minka answers
 `white` for it, the same as for `"color": "white"`. A missing `color` is no
 change.
 
 `role` says what a column is for in the way the team works: `inbox` for
-Triage and `done` for Done by type, `null` for Not now, and for a working
+Inbox and `done` for Done by type, `null` for Not now, and for a working
 column `ready`, `in_progress`, `waiting_for_decision` or `null`. `boards show`
 names it behind the title, as `## Doing [role: ready]`; a column without one
 shows none.
@@ -48,17 +48,17 @@ shows none.
 - **`edit`** sends `--title` and `--color` as given, and `--no-color` as
   `"color": null`; at least one of them, and `--color` and `--no-color` exclude
   each other, or it exits 1 before any request. The summary calls white "white,
-  which is no colour". Triage, Not now and Done take a title of their own; a
+  which is no colour". Inbox, Not now and Done take a title of their own; a
   title that is empty after trimming, `""` or `null`, gives them back the name
   of their type. A working column refuses it. The colour is written first, so
   a system column refusing a colour leaves the title as it was. The colour goes
   to Minka as typed and is refused there (C-086); the hint names the eleven.
-  Triage, Not now and Done refuse `--no-color` like any colour.
+  Inbox, Not now and Done refuse `--no-color` like any colour.
 - **`--role`** goes to Minka as typed and `--no-role` as `"role": null`; the
   two exclude each other (exit 1 before any request). Minka judges the role
   before title and colour and writes nothing on a refusal: `columnRoleUnknown`
   for any value but the three, `inbox` and `done` included, and
-  `systemColumnHasNoRole` for Triage, Not now and Done; each has a hint. A
+  `systemColumnHasNoRole` for Inbox, Not now and Done; each has a hint. A
   Minka without roles reads `role` as nothing: `--role` alone is
   `nothingToChange`, whose hint then names that cause, and beside `--title`
   the answer comes without the role; the CLI holds the answer's role against
@@ -75,7 +75,7 @@ shows none.
   or with `--first` at the front of the working columns; exactly one of the
   three. Minka refuses a neighbour on another board with
   `neighborColumnOnAnotherBoard` (before E-606 `neighbourColumnOnAnotherBoard`,
-  which the CLI reads the same), but passes over Triage, Not now, Done, the
+  which the CLI reads the same), but passes over Inbox, Not now, Done, the
   column itself and a column out of sight, and places the column as though
   `--first` had been given, with the same 200. The CLI therefore reads the
   board and refuses any neighbour that is no other working column of it as a
@@ -121,7 +121,7 @@ Per route, in order:
 
 A write that fails answers in the order of the paragraph above, so a
 neighbour on another board is told before the archive and before
-`systemColumnCannotMove`, and a null colour on Triage, Not now or Done in an
+`systemColumnCannotMove`, and a null colour on Inbox, Not now or Done in an
 archived area is `areaArchived`. The CLI keys on the codes, not on their
 order, and checks every ID as a UUID before a request, so the 404 of a
 neighbour that is no identifier is unreachable from it.

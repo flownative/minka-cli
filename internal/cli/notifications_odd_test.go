@@ -446,7 +446,7 @@ func TestARunThatLostTheMarkMovesItNoFurther(t *testing.T) {
 			e.server.Notify(e.aMove(e.fixture.CardInTriage))
 		}
 	}
-	_, r := e.runWaitJSON(nil, "--column", "Triage")
+	_, r := e.runWaitJSON(nil, "--column", "Inbox")
 	expectCode(t, r, ExitOK)
 	if mark, _ := e.markOf(""); mark != other {
 		t.Fatalf("mark %q, want the other wait's %q", mark, other)

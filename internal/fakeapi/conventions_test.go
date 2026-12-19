@@ -13,7 +13,7 @@ func conventionsPath(f *Fixture) string {
 }
 
 // A working column takes one of three roles by hand and gives it up with null;
-// Triage reads as the inbox, Done as done and Not now as none, and none of the
+// Inbox reads as the inbox, Done as done and Not now as none, and none of the
 // three takes or gives up a role. The role is judged before the title and the
 // colour, and a refusal writes nothing.
 func TestTheFakeGivesAWorkingColumnARoleAndSystemColumnsCarryTheirsByType(t *testing.T) {
@@ -29,7 +29,7 @@ func TestTheFakeGivesAWorkingColumnARoleAndSystemColumnsCarryTheirsByType(t *tes
 		{"the inbox by hand", doing, `{"role":"inbox"}`, "422 columnRoleUnknown"},
 		{"an unknown role before a bad title", doing, `{"role":"later","title":""}`, "422 columnRoleUnknown"},
 		{"a role that is no text", doing, `{"role":3}`, "400 malformedBody"},
-		{"a role for Triage", "/api/v1/columns/" + f.Triage.ID, `{"role":"ready"}`, "422 systemColumnHasNoRole"},
+		{"a role for Inbox", "/api/v1/columns/" + f.Triage.ID, `{"role":"ready"}`, "422 systemColumnHasNoRole"},
 		{"no role for Done", "/api/v1/columns/" + f.Done.ID, `{"role":null}`, "422 systemColumnHasNoRole"},
 		{"an unknown role for Not now", "/api/v1/columns/" + f.NotNow.ID, `{"role":"inbox"}`, "422 columnRoleUnknown"},
 	} {

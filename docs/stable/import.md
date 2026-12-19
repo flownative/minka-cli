@@ -253,7 +253,7 @@ ends, so a no-break space stays; what is longer is cut before the last character
 and ends in an ellipsis; and what is left of nothing is called `(no title)` — a card, a step,
 a column, a tool, a post, a to-do list, a group, a to-do, a question, a folder,
 a document, an event — or `(no name)` — a project, a person, a company, a
-category of posts. A column of a role Minka keeps itself (Triage, Not now,
+category of posts. A column of a role Minka keeps itself (Inbox, Not now,
 Done) that has no name comes without one and keeps the name Minka gives it; only
 a working column is called `(no title)`. `titlesMadeToFit` names each record by
 its kind and `sourceId`, with what was done (`none`, `folded`, `cut`), and never

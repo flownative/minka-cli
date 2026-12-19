@@ -335,7 +335,7 @@ minka comments edit <cardId> <commentId> - [--format html] --json < comment.txt
 minka comments delete <cardId> <commentId> --json
 minka comments react <cardId> <commentId> 👍 --json
 minka comments unreact <cardId> <commentId> 👍 --json
-minka notifications wait [--board <boardId>]... [--column <column>]... [--timeout 30m] --json
+minka notifications wait [--board <boardId>]... [--column <id|title>]... [--timeout 30m] --json
 minka notifications count --json
 minka notifications show <notificationId> --json
 minka notifications mark-read <notificationId> --json

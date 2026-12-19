@@ -171,10 +171,10 @@ minka cards unsubscribe <cardId> <person> --json
   does not exist, its board shows no short identifiers, the card is in the
   trash or in an area you are not in, or two of your organizations use the
   prefix. `cards restore` therefore needs the `id`, which `trash list` gives.
-- Column types: `triage` (landing zone for new cards), `column` (working
+- Column types: `triage` (Inbox, where new cards land), `column` (working
   columns), `not_now`, `done`.
-- A new card lands in Triage unless `--column` names Triage or a working
-  column. Not now and Done take no new cards; create, then move.
+- A new card lands in Inbox unless `--column` names Inbox (`triage`) or a
+  working column. Not now and Done take no new cards; create, then move.
 - Moving into Done completes a card (`completedAt`, `completedBy`); moving out
   reopens it. Without placement a moved card goes to the top. Done is ordered
   by completion and refuses `--bottom`, `--after` and `--before`.
@@ -187,26 +187,26 @@ minka cards unsubscribe <cardId> <person> --json
 
 - A column carries `color`: one of `white`, `red`, `orange`, `yellow`,
   `green`, `blue`, `aqua`, `purple`, `gray`, `pink` and `brown` for a working
-  column, always `green` for Done, null for Triage and Not now.
+  column, always `green` for Done, null for Inbox and Not now.
 - `columns create --board <boardId> --title <title>` adds a working column
   behind the others, in the colour the board holds least of. It takes neither
   a place nor a colour: move and colour it afterwards.
 - `columns edit <column> [--title] [--color | --no-color]` changes what is
-  given, at least one of them. Triage, Not now and Done take a title of their
+  given, at least one of them. Inbox, Not now and Done take a title of their
   own too, and `--title ""` gives them back the name of their type; a working
   column exits 9 with `columnTitleMissing` on it. `--no-color` takes the colour
   away: the column reads `white` then, which is how a column without a colour
   looks. Any other word for `--color` exits 9 with `columnColorUnknown`, and a
-  colour or `--no-color` for Triage, Not now or Done exits 9 with
+  colour or `--no-color` for Inbox, Not now or Done exits 9 with
   `systemColumnHasNoColor` and leaves the title as it was too.
   `columnTitleTooLong` (200 characters) and `columnTitleHasControlCharacters`
   are the other refusals.
-- A column carries `role`: `inbox` for Triage and `done` for Done by type,
+- A column carries `role`: `inbox` for Inbox and `done` for Done by type,
   null for Not now, and for a working column `ready`, `in_progress`,
   `waiting_for_decision` or null, as the team chose. `columns edit --role
   <role>` gives a working column one, `--no-role` takes it away; anybody on
   the team may. Any other word, `inbox` and `done` included, exits 9 with
-  `columnRoleUnknown`, and `--role` or `--no-role` for Triage, Not now or Done
+  `columnRoleUnknown`, and `--role` or `--no-role` for Inbox, Not now or Done
   with `systemColumnHasNoRole`; both refusals write nothing, the title sent
   along included. A Minka without roles answers `--role` alone with exit 9
   and `nothingToChange`, and `--role` with `--title` with exit 7.
@@ -218,13 +218,13 @@ minka cards unsubscribe <cardId> <person> --json
   `--after <column>` and `--before <column>` places a working column among the
   working columns. The neighbour has to be another working column of the same
   board, or the command exits 1 before anything moves: Minka would put the
-  column first without a word next to a system column or itself. Triage, Not
+  column first without a word next to a system column or itself. Inbox, Not
   now and Done exit 9 with `systemColumnCannotMove`.
 - `columns delete <column>` puts a working column into the trash of its
   area, and its cards go with it: the cards standing in it cannot be read,
   moved or restored until the column is back, and only the web brings it back.
   A card of the column in the archive of the board stays readable. `trash list`
-  names it with `kind` `column`. Triage, Not now and Done exit 9 with
+  names it with `kind` `column`. Inbox, Not now and Done exit 9 with
   `systemColumnCannotBeRemoved`; deleting again exits 2.
 - Without `--board`, `<column>` has to be its ID; with it, a type or a title
   works as well. Only the team changes columns: a client of the area gets
@@ -233,7 +233,7 @@ minka cards unsubscribe <cardId> <person> --json
 
 ## Cards on hold
 
-- A working column can have a shelf for the cards that are waiting. Triage,
+- A working column can have a shelf for the cards that are waiting. Inbox,
   Not now and Done cannot. A card on hold stays in its column, apart from the
   rest and in an order of its own.
 - A column carries `onHoldEnabled`, `onHoldCardCount` and `onHoldCards`, in
@@ -246,7 +246,7 @@ minka cards unsubscribe <cardId> <person> --json
 - `cards move <cardId> --column <column> --on-hold` puts a card on hold; the
   placement flags then place it among the cards on hold. A column of the board
   that has no such shelf exits 9 with `meta.apiCode` `columnHasNoOnHoldArea`,
-  Triage, Not now and Done among them: on a move that code is the answer, not
+  Inbox, Not now and Done among them: on a move that code is the answer, not
   `systemColumnHasNoOnHoldArea`. A move without `--on-hold` takes a card off
   hold, also within its own column.
 - A card cannot be created on hold, by design: it comes into being in a
@@ -274,7 +274,7 @@ minka cards unsubscribe <cardId> <person> --json
   comes back with `cards restore` instead — the trash is not the archive.
 - A card brought back lands at the top of the column it was taken from, or in
   the first working column where that column is gone from the board, or in
-  Triage on a board that has none; the answer names the column. It comes back
+  Inbox on a board that has none; the answer names the column. It comes back
   **off hold**, whatever it was when it was put away, which nothing in the
   answer says: the command says it in a `notice`.
 - The board leaves a card of an archive out of the set an agent says it is
@@ -422,7 +422,7 @@ minka cards unsubscribe <cardId> <person> --json
 - `cards steps delete` on a card step removes only the link; the child card
   stays.
 - `cards steps make-card <cardId> <step>` makes a step in words into a new
-  card in Triage of the same board, with the words as its title and the
+  card in Inbox of the same board, with the words as its title and the
   step's people and due day; `data` is the new card. The step keeps its place
   and becomes a card step. Words over 200 characters are cut with `…` and kept
   whole in the description. A card step is `stepIsACard`; words or people

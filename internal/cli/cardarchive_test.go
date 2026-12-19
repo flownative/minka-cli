@@ -42,7 +42,7 @@ func TestACardInTheArchiveClaimsNoColumnItStandsIn(t *testing.T) {
 	// A card on its board says nothing of an archive and names its column.
 	r = e.run("", "cards", "show", e.fixture.CardInTriage.ID, "--styled")
 	expectCode(t, r, ExitOK)
-	if strings.Contains(r.stdout, "Archived") || !strings.Contains(r.stdout, "Column: Triage (triage, ") {
+	if strings.Contains(r.stdout, "Archived") || !strings.Contains(r.stdout, "Column: Inbox (triage, ") {
 		t.Errorf("a card on its board:\n%s", r.stdout)
 	}
 }

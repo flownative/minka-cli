@@ -207,7 +207,7 @@ type Column struct {
 	Cards         []*Card
 	OnHoldEnabled bool    // only a working column can have a shelf for cards on hold
 	Color         *string // only a working column keeps one; nil for none
-	Role          *string // only a working column keeps one; Triage and Done carry theirs by type
+	Role          *string // only a working column keeps one; Inbox and Done carry theirs by type
 }
 
 type Card struct {
@@ -589,7 +589,7 @@ type Server struct {
 
 	// IgnoresColumnRoles makes the server answer like a Minka from before
 	// column roles: a role in a body names nothing, and no column carries the
-	// field, Triage and Done included.
+	// field, Inbox and Done included.
 	IgnoresColumnRoles bool
 
 	// KnowsNoNextCard makes the server answer like a Minka from before it
@@ -1395,7 +1395,7 @@ func (s *Server) TakeOutOfTheArchive(card *Card) {
 
 // columnToUnarchiveInto is the column a card comes back to out of the archive:
 // the one it was taken from while that stands on the board, else the first
-// working column, else Triage.
+// working column, else Inbox.
 func (s *Server) columnToUnarchiveInto(archived *ArchivedCard) *Column {
 	board := s.boardOfColumn(archived.Column)
 	if board == nil || slices.Contains(board.Columns, archived.Column) {
@@ -2444,7 +2444,7 @@ func placeOnShelf(cards []*Card, onHold bool, position, previousID, nextID *stri
 
 // setColumnOnHold switches the shelf for cards on hold of a working column.
 // Switching it off hands its cards back to the end of the column, in the
-// order they stood on hold. Triage, Not now and Done name their refusal,
+// order they stood on hold. Inbox, Not now and Done name their refusal,
 // on and off alike.
 func (s *Server) setColumnOnHold(w http.ResponseWriter, r *http.Request, person *Person) {
 	board, column := s.visibleColumnOfTheTeam(r.PathValue("columnId"), person)
@@ -4439,7 +4439,7 @@ func columnTitle(c *Column) string {
 	if c.CustomTitle != nil {
 		return *c.CustomTitle
 	}
-	return map[string]string{"triage": "Triage", "not_now": "Not now", "done": "Done", "column": "Column"}[c.Type]
+	return map[string]string{"triage": "Inbox", "not_now": "Not now", "done": "Done", "column": "Column"}[c.Type]
 }
 
 func readBody(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {

@@ -179,7 +179,7 @@ func TestMoveOnHoldIntoAColumnWithoutTheShelfIsRefused(t *testing.T) {
 				t.Errorf("the card went on hold: %s", card.Data)
 			}
 			if cardIDs(columnOf(e, e.fixture.Triage.ID).Cards) != e.fixture.CardInTriage.ID {
-				t.Error("the card left Triage")
+				t.Error("the card left Inbox")
 			}
 		})
 	}
@@ -218,7 +218,7 @@ func TestMoveNextToACardOnTheOtherShelfIsRefused(t *testing.T) {
 	}
 }
 
-// Triage, Not now and Done carry no shelf for the cards on hold and say so,
+// Inbox, Not now and Done carry no shelf for the cards on hold and say so,
 // whether it is to be switched on or off, by their title and by their ID.
 func TestColumnsOnHoldRefusesASystemColumn(t *testing.T) {
 	e := newTestEnv(t)
@@ -240,7 +240,7 @@ func TestColumnsOnHoldRefusesASystemColumn(t *testing.T) {
 		}
 	}
 	if columnOf(e, e.fixture.Triage.ID).OnHoldEnabled {
-		t.Error("Triage got a shelf for cards on hold")
+		t.Error("Inbox got a shelf for cards on hold")
 	}
 }
 
@@ -386,7 +386,7 @@ func TestTheFakeSendsAColumnBeyondTheBoardNowhere(t *testing.T) {
 		}
 	}
 	if columnOf(e, f.Triage.ID).Cards[0].ID != f.CardInTriage.ID {
-		t.Error("the card left Triage")
+		t.Error("the card left Inbox")
 	}
 }
 

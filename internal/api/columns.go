@@ -8,7 +8,7 @@ import (
 )
 
 // UpdateColumnInput changes the title of a column, its colour, its role or
-// any of them. An empty Title gives Triage, Not now and Done back the name of
+// any of them. An empty Title gives Inbox, Not now and Done back the name of
 // their type. NoColor takes the colour away and is sent as null, which Minka
 // shows as white; an empty Color is sent as it is, and Minka refuses it. Role
 // is sent as it is too, and NoRole takes the role away as null.

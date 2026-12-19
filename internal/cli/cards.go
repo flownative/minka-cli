@@ -112,7 +112,7 @@ func (a *app) newCardsUnarchiveCmd() *cobra.Command {
 with the card, which says where it landed.
 
 It goes to the top of the column it was taken from. Where that column is gone
-from the board, it lands in the first working column, and in Triage on a board
+from the board, it lands in the first working column, and in Inbox on a board
 that has none. The answer names the column either way.
 
 A card comes back off hold, whatever it was when it was put away. Nobody asks
@@ -468,7 +468,7 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create",
 		Short: "Create a card on a board",
-		Long: "Creates a card in Triage, or in the column given with --column.\n" +
+		Long: "Creates a card in Inbox, or in the column given with --column.\n" +
 			"Not now and Done take no new cards. A new card goes to the top of its column.\n\n" +
 			columnHelp + "\n\n" + descriptionHelp + "\n\n" +
 			"--assignee assigns a member of the area and can be given more than once.\n" +
@@ -543,7 +543,7 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 					return &Error{
 						Code:    CodeUsage,
 						Message: fmt.Sprintf("cards cannot be created in %s", target.Title),
-						Hint:    "Create the card in Triage or a working column, then move it with: minka cards move <cardId> --column " + target.ID,
+						Hint:    "Create the card in Inbox (type triage) or a working column, then move it with: minka cards move <cardId> --column " + target.ID,
 					}
 				}
 				input.ColumnID = &target.ID
@@ -580,7 +580,7 @@ func (a *app) newCardsCreateCmd() *cobra.Command {
 	flags := cmd.Flags()
 	flags.StringVar(&boardID, "board", "", "ID of the board")
 	flags.StringVar(&title, "title", "", "Title of the card")
-	flags.StringVar(&column, "column", "", "Column for the card (default: Triage)")
+	flags.StringVar(&column, "column", "", "Column for the card (default: Inbox, type triage)")
 	flags.StringArrayVar(&assignees, "assignee", nil, "Person to assign: ID, me, e-mail address or name (repeatable)")
 	flags.StringArrayVar(&labels, "label", nil, "Label to put on: ID or name of a label of the board or its area (repeatable)")
 	flags.StringVar(&due, "due", "", "Day the card is due, as YYYY-MM-DD")

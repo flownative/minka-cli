@@ -34,7 +34,7 @@ func TestBoardsShowNamesTheRolesAndTheConventions(t *testing.T) {
 
 	r := e.run("", "boards", "show", e.fixture.Board.ID, "--styled")
 	expectCode(t, r, ExitOK)
-	for _, want := range []string{"## Triage [role: inbox]", "## Doing [role: ready]", "## Not now\n", "## Done [role: done]", "## How we work here\nNone written yet."} {
+	for _, want := range []string{"## Inbox [role: inbox]", "## Doing [role: ready]", "## Not now\n", "## Done [role: done]", "## How we work here\nNone written yet."} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("boards show does not say %q:\n%s", want, r.stdout)
 		}
@@ -237,7 +237,7 @@ func TestColumnsEditNamesTheRefusalsOfARole(t *testing.T) {
 	env, r := e.runJSON("", "columns", "edit", "Doing", "--board", e.fixture.Board.ID, "--role", "inbox", "--title", "Elsewhere")
 	expectRefusal(t, env, r, "columnRoleUnknown", "ready, in_progress or waiting_for_decision")
 	env, r = e.runJSON("", "columns", "edit", "done", "--board", e.fixture.Board.ID, "--no-role")
-	expectRefusal(t, env, r, "systemColumnHasNoRole", "Triage carries inbox and Done done by type")
+	expectRefusal(t, env, r, "systemColumnHasNoRole", "Inbox carries the role inbox and Done the role done by type")
 	if *e.fixture.Doing.CustomTitle != "Doing" {
 		t.Errorf("the title was written: %s", *e.fixture.Doing.CustomTitle)
 	}

@@ -64,7 +64,7 @@ type Board struct {
 	Conventions *Conventions `json:"conventions"`
 }
 
-// Column roles say what a column is for in the way a team works. Triage
+// Column roles say what a column is for in the way a team works. Inbox
 // carries the inbox and Done done by type; Not now carries none.
 const (
 	RoleInbox              = "inbox"
@@ -95,7 +95,7 @@ type Column struct {
 	Type            string      `json:"type"`
 	Title           string      `json:"title"`
 	CustomTitle     *string     `json:"customTitle"`
-	Color           *string     `json:"color"`     // nil for Triage and Not now; Done is always green
+	Color           *string     `json:"color"`     // nil for Inbox and Not now; Done is always green
 	CardCount       int         `json:"cardCount"` // the cards of the column without the ones on hold; Done lists only the ones completed last
 	Cards           []BoardCard `json:"cards"`     // without the cards on hold
 	OnHoldEnabled   bool        `json:"onHoldEnabled"`
@@ -411,7 +411,7 @@ type MessagesQuery struct {
 // labels in one transaction.
 type CreateCardInput struct {
 	Title       string   `json:"title"`
-	ColumnID    *string  `json:"columnId,omitempty"`    // nil lands the card in Triage
+	ColumnID    *string  `json:"columnId,omitempty"`    // nil lands the card in Inbox
 	Description *string  `json:"description,omitempty"` // HTML
 	DueOn       *string  `json:"dueOn,omitempty"`       // YYYY-MM-DD
 	AssigneeIDs []string `json:"assigneeIds,omitempty"` // members of the area

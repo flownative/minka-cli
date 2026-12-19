@@ -349,7 +349,7 @@ func TestBoardsShowAsText(t *testing.T) {
 	expectCode(t, r, ExitOK)
 	for _, want := range []string{
 		"# API-3 Abnahme",
-		"## Triage",
+		"## Inbox",
 		"- " + e.fixture.CardInTriage.ID + "  Write the CLI (description, 1 comment)",
 		"## Doing",
 		"## Done",
@@ -365,7 +365,7 @@ func TestCardsShowAsText(t *testing.T) {
 	e := newTestEnv(t)
 	r := e.run("", "cards", "show", e.fixture.CardInTriage.ID, "--styled")
 	expectCode(t, r, ExitOK)
-	for _, want := range []string{"# Write the CLI", "Column: Triage (triage,", "## Description\n\nWith **Go**", "## Comments (1)", "### Bruno", "First comment"} {
+	for _, want := range []string{"# Write the CLI", "Column: Inbox (triage,", "## Description\n\nWith **Go**", "## Comments (1)", "### Bruno", "First comment"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("missing %q in:\n%s", want, r.stdout)
 		}
@@ -404,7 +404,7 @@ func TestCreateSendsMarkdownAsHTMLAndLandsInTriage(t *testing.T) {
 	}
 	card := decode(t, env.Data)
 	if card["column"].(map[string]any)["type"] != "triage" {
-		t.Errorf("card not in Triage: %v", card["column"])
+		t.Errorf("card not in Inbox: %v", card["column"])
 	}
 }
 
@@ -1349,7 +1349,7 @@ func TestMyCardsComeFromEveryAreaInTheOrderOfThePage(t *testing.T) {
 
 	r = e.run("", "cards", "mine", "--styled")
 	expectCode(t, r, ExitOK)
-	for _, want := range []string{"## Test-Projekt / API-3 Abnahme", "Review the API (Doing, due " + yesterday + ", overdue)", "Write the CLI (Triage, due " + tomorrow + ", 1 comment)"} {
+	for _, want := range []string{"## Test-Projekt / API-3 Abnahme", "Review the API (Doing, due " + yesterday + ", overdue)", "Write the CLI (Inbox, due " + tomorrow + ", 1 comment)"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("missing %q in:\n%s", want, r.stdout)
 		}
@@ -2335,7 +2335,7 @@ func TestCreateWithSomebodyOutsideTheAreaLeavesNoCard(t *testing.T) {
 		t.Errorf("meta %v", env.Meta)
 	}
 	if n := len(e.fixture.Triage.Cards); n != before {
-		t.Errorf("%d cards in Triage, want %d", n, before)
+		t.Errorf("%d cards in Inbox, want %d", n, before)
 	}
 }
 
@@ -2393,7 +2393,7 @@ func TestTheDueDateAppearsInTheTextOutput(t *testing.T) {
 	}
 }
 
-// withSteps gives the card in Triage three steps, two of them with the same
+// withSteps gives the card in Inbox three steps, two of them with the same
 // text.
 func withSteps(e *testEnv) []*fakeapi.Step {
 	steps := []*fakeapi.Step{

@@ -269,7 +269,7 @@ func (s *Server) visibleColumnOfTheTeam(id string, person *Person) (*Board, *Col
 
 // columnWriteRefused answers a write Minka's statement does not let through,
 // in the order Minka asks why once it failed: an archived area, then
-// Triage, Not now or Done where systemCode names what they refuse.
+// Inbox, Not now or Done where systemCode names what they refuse.
 func (s *Server) columnWriteRefused(w http.ResponseWriter, board *Board, column *Column, systemCode string) bool {
 	if s.refusedAsArchived(w, s.areaOf(board)) {
 		return true
@@ -281,7 +281,7 @@ func (s *Server) columnWriteRefused(w http.ResponseWriter, board *Board, column 
 	return false
 }
 
-// systemColumnRefusals are the messages of what Triage, Not now and Done
+// systemColumnRefusals are the messages of what Inbox, Not now and Done
 // refuse.
 var systemColumnRefusals = map[string]string{
 	"systemColumnHasNoColor":      "Inbox, Not now and Done carry no color of their own.",
@@ -326,12 +326,12 @@ func colorForANewColumn(board *Board) string {
 	return chosen
 }
 
-// workingColumnRoles are the roles a working column takes by hand. Triage is
-// the board's inbox and Done is done, by type alone.
+// workingColumnRoles are the roles a working column takes by hand. Inbox
+// and Done carry theirs by type alone.
 var workingColumnRoles = []string{"ready", "in_progress", "waiting_for_decision"}
 
-// roleOf is the role a column reads with: Triage inbox, Done done, Not now
-// none, and a working column the one it was given.
+// roleOf is the role a column reads with: inbox for Inbox, done for Done,
+// none for Not now, and a working column the one it was given.
 func roleOf(column *Column) *string {
 	var role string
 	switch column.Type {
@@ -347,7 +347,7 @@ func roleOf(column *Column) *string {
 	return &role
 }
 
-// shownColor is the colour a column is drawn in: Done is always green, Triage
+// shownColor is the colour a column is drawn in: Done is always green, Inbox
 // and Not now carry none.
 func shownColor(column *Column) *string {
 	switch column.Type {
