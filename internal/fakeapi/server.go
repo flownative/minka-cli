@@ -34,6 +34,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -3519,19 +3521,27 @@ func reactionContent(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 // validReaction is a reaction as the server keeps it, or the refusal it draws.
+// Control characters are looked for before trimming, which would drop some.
 func validReaction(w http.ResponseWriter, value string) (string, bool) {
-	content := phpTrim(value)
+	content := norm.NFC.String(phpTrim(value))
 	switch {
+	case !utf8.ValidString(value) || strings.ContainsFunc(value, isReactionControl):
+		unprocessable(w, "reactionHasControlCharacters", "A reaction can’t contain control or direction characters.")
 	case content == "":
 		unprocessable(w, "reactionMissing", "A reaction needs a character or a word.")
 	case utf8.RuneCountInString(content) > maxReactionLength:
 		unprocessable(w, "reactionTooLong", tooLongMessage("The reaction is", maxReactionLength))
-	case strings.IndexFunc(content, unicode.IsControl) >= 0:
-		unprocessable(w, "reactionHasControlCharacters", "A reaction can’t contain control or direction characters.")
 	default:
 		return content, true
 	}
 	return "", false
+}
+
+// isReactionControl finds control and format characters, but for the joiner and
+// the tag characters that hold an emoji such as the flag of England together.
+func isReactionControl(r rune) bool {
+	holdsAnEmoji := r == '\u200d' || r >= 0xe0020 && r <= 0xe007f
+	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) && !holdsAnEmoji
 }
 
 // reactTo adds a reaction, and answers 200 where the same one of this person

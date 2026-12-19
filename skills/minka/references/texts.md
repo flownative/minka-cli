@@ -62,7 +62,7 @@
   <messageId> <content>` leave a reaction, `comments unreact` and `messages
   unreact` take one away. A reaction is an emoji or at most 20 characters;
   longer exits 9 with `reactionTooLong`, empty with `reactionMissing`, one with a
-  control character in it with `reactionHasControlCharacters`.
+  control or direction character in it with `reactionHasControlCharacters`.
 - Reacting the same way twice changes nothing and succeeds. Taking one away is
   not bound to whoever left it: it takes your own reaction of that text, and
   where you left none, the one somebody else left last. Taking away what is

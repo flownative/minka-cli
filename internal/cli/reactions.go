@@ -23,7 +23,7 @@ func reactionError(e *Error) *Error {
 	case "reactionTooLong":
 		e.Hint = "A reaction is at most 20 characters."
 	case "reactionHasControlCharacters":
-		e.Hint = "A reaction is one line of text without control characters."
+		e.Hint = "A reaction is one line of text without control or direction characters."
 	}
 	return e
 }
