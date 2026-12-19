@@ -4018,6 +4018,11 @@ func (s *Server) removeComment(w http.ResponseWriter, r *http.Request, person *P
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// personNotAnAreaMember refuses somebody named who does not belong to the area.
+func personNotAnAreaMember(w http.ResponseWriter) {
+	unprocessable(w, "personNotAnAreaMember", "Only a member of the area who may see it can be named on it.")
+}
+
 func notAnAreaMember(w http.ResponseWriter) {
 	unprocessable(w, "personNotAnAreaMember", "Only a member of the area of the card can be named on it.")
 }
