@@ -818,7 +818,7 @@ func todoPeopleField(w http.ResponseWriter, fields map[string]any, name string) 
 	}
 	for _, id := range ids {
 		if !uuidPattern.MatchString(id) {
-			todoPersonNotAMember(w)
+			personNotAnAreaMember(w)
 			return nil, false
 		}
 	}
@@ -833,7 +833,7 @@ func subtaskPersonField(w http.ResponseWriter, fields map[string]any) (string, b
 		return "", false
 	}
 	if deref(id) != "" && !uuidPattern.MatchString(*id) {
-		todoPersonNotAMember(w)
+		personNotAnAreaMember(w)
 		return "", false
 	}
 	return deref(id), true
@@ -865,15 +865,11 @@ func (s *Server) allMembersBut(w http.ResponseWriter, tool *TodosTool, ids, carr
 	area := s.areaWithID(tool.AreaID)
 	for _, id := range ids {
 		if !slices.Contains(carried, id) && !slices.Contains(area.MemberIDs, id) {
-			todoPersonNotAMember(w)
+			personNotAnAreaMember(w)
 			return false
 		}
 	}
 	return true
-}
-
-func todoPersonNotAMember(w http.ResponseWriter) {
-	unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be named on a to-do or a subtask.")
 }
 
 // changedPeople is the set of people a to-do carries after a change to the
@@ -903,7 +899,7 @@ func todoDates(w http.ResponseWriter, startsOn, dueOn string) (*string, *string,
 		return nil, nil, false
 	}
 	if start != "" && due != "" && start > due {
-		unprocessable(w, "todoDatesOutOfOrder", "A to-do cannot start after it is due.")
+		unprocessable(w, "todoDatesOutOfOrder", "A to-do can’t start after it is due.")
 		return nil, nil, false
 	}
 	if due == "" || start == due {
@@ -938,9 +934,9 @@ func subtaskLine(w http.ResponseWriter, title string) (string, bool) {
 	line := phpTrim(title)
 	switch {
 	case utf8.RuneCountInString(line) > maxSubtaskLength:
-		unprocessable(w, "subtaskTooLong", "The line of a subtask is too long.")
+		unprocessable(w, "subtaskTooLong", tooLongMessage("The line of a subtask is", maxSubtaskLength))
 	case strings.IndexFunc(line, unicode.IsControl) >= 0:
-		unprocessable(w, "subtaskHasControlCharacters", "The line of a subtask must not contain control characters.")
+		unprocessable(w, "subtaskHasControlCharacters", "The line of a subtask can’t contain control characters.")
 	case line == "":
 		unprocessable(w, "subtaskMissing", "A subtask needs a line of text.")
 	default:
@@ -952,7 +948,7 @@ func subtaskLine(w http.ResponseWriter, title string) (string, bool) {
 // storedTodoNotes are notes as the server keeps them, held against their
 // length as sent and again as they would be stored.
 func storedTodoNotes(w http.ResponseWriter, value string) (string, bool) {
-	const tooLong, message = "todoNotesTooLong", "The notes of a to-do are too long."
+	tooLong, message := "todoNotesTooLong", tooLongMessage("The notes of a to-do are", maxTodoNotesLength)
 	stored, ok := storedRichText(w, tooLong, message, maxTodoNotesLength, value)
 	if !ok {
 		return "", false

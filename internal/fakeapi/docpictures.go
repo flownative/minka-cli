@@ -166,7 +166,7 @@ func (s *Server) replaceDocumentPicture(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if len(content) > MaxUploadBytes {
-		tooLarge(w)
+		tooLarge(w, MaxUploadBytes)
 		return
 	}
 	checksum := PictureChecksum(content)

@@ -272,11 +272,11 @@ func (s *Server) makeStepIntoCard(w http.ResponseWriter, r *http.Request, person
 		return
 	}
 	if step.TodoID != "" {
-		unprocessable(w, "stepIsATodo", "This step is a to-do, which does not become a card.")
+		unprocessable(w, "stepIsATodo", "This step is a to-do; it doesn’t become a card.")
 		return
 	}
 	if hasInvisibleCharacters(phpTrim(harmlessStripped(step.Title))) {
-		unprocessable(w, "cardTitleHasInvisibleCharacters", "The title of a card must not contain invisible format characters such as direction overrides, isolates or tag characters; the zero-width joiner and non-joiner are fine.")
+		unprocessable(w, "cardTitleHasInvisibleCharacters", "The title of a card can’t contain invisible format characters such as direction overrides, isolates or tag characters; the zero-width joiner and non-joiner are fine.")
 		return
 	}
 	words := phpTrim(step.Title)
@@ -293,7 +293,7 @@ func (s *Server) makeStepIntoCard(w http.ResponseWriter, r *http.Request, person
 	area := s.areaOf(board)
 	for _, id := range step.AssigneeIDs {
 		if !slices.Contains(area.MemberIDs, id) {
-			notAnAreaMember(w)
+			personNotAnAreaMember(w)
 			return
 		}
 	}

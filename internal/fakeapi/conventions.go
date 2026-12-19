@@ -77,16 +77,15 @@ func (s *Server) writeConventions(w http.ResponseWriter, r *http.Request, person
 		return
 	}
 	normalized := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(*text)
-	invalid := "The conventions are too long or hold control characters other than line breaks and tabs."
 	switch {
 	case !utf8.ValidString(*text) || strings.ContainsFunc(*text, func(r rune) bool { return unicode.Is(unicode.Cc, r) && r != '\t' && r != '\n' && r != '\r' }):
-		unprocessable(w, "conventionsInvalid", invalid)
+		unprocessable(w, "conventionsInvalid", "The conventions can’t contain control characters other than line breaks and tabs.")
 		return
 	case hasInvisibleCharacters(*text):
-		unprocessable(w, "conventionsHaveInvisibleCharacters", "The conventions must not hold invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
+		unprocessable(w, "conventionsHaveInvisibleCharacters", "The conventions can’t contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
 		return
 	case utf8.RuneCountInString(normalized) > maxConventionsLength:
-		unprocessable(w, "conventionsInvalid", invalid)
+		unprocessable(w, "conventionsInvalid", tooLongMessage("The conventions are", maxConventionsLength))
 		return
 	}
 

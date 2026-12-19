@@ -3,7 +3,6 @@ package fakeapi
 import (
 	"cmp"
 	"encoding/base64"
-	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -389,7 +388,7 @@ func (s *Server) addPost(w http.ResponseWriter, r *http.Request, person *Person)
 	// and one that is none is answered like somebody outside the area.
 	for _, personID := range notifyIDs {
 		if !uuidPattern.MatchString(personID) {
-			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a post.")
+			personNotAnAreaMember(w)
 			return
 		}
 	}
@@ -444,12 +443,12 @@ func (s *Server) peopleAPostTells(w http.ResponseWriter, writer *Person, tool *P
 				continue
 			}
 			if !slices.Contains(area.MemberIDs, personID) {
-				unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a post.")
+				personNotAnAreaMember(w)
 				return nil, false
 			}
 			told = append(told, personID)
 			if s.isAClient(personID) && !(tool.ShownToClients && post.ShownToClients) {
-				unprocessable(w, "personCannotSeeIt", "Someone chosen is a client of the area, and this post isn’t shown to clients.")
+				personCannotSeeIt(w, "this post")
 				return nil, false
 			}
 		}
@@ -591,7 +590,7 @@ func (s *Server) unarchivePost(w http.ResponseWriter, r *http.Request, person *P
 		return
 	}
 	if !post.Archived {
-		unprocessable(w, "postNotArchived", "This post is not archived.")
+		unprocessable(w, "postNotArchived", "This post isn’t archived.")
 		return
 	}
 	post.Archived, post.ArchivedAt, post.ArchivedByID = false, time.Time{}, ""
@@ -615,7 +614,7 @@ func (s *Server) refusedAsAClosedPost(w http.ResponseWriter, tool *PostsTool, po
 // post that goes out says something, in words or in a file; its decisions
 // blocks are checked in between, against the body stored before.
 func (s *Server) storedPostBody(w http.ResponseWriter, areaID, value, before string, person *Person) (string, bool) {
-	stored, ok := storedRichText(w, "postBodyTooLong", fmt.Sprintf("The body of a post is too long. Use at most %d characters.", maxPostBodyLength), maxPostBodyLength, value)
+	stored, ok := storedRichText(w, "postBodyTooLong", tooLongMessage("The body of a post is", maxPostBodyLength), maxPostBodyLength, value)
 	if !ok || s.refusedDecisionBlocks(w, areaID, value, before, person) {
 		return "", false
 	}

@@ -212,7 +212,7 @@ func (s *Server) namedNeighbours(w http.ResponseWriter, fields map[string]any, t
 			return nil, false
 		}
 		if deref(value) != "" && !uuidPattern.MatchString(*value) {
-			unprocessable(w, "entryPlaceUnknown", "A neighbour of the move is no identifier of an entry.")
+			unprocessable(w, "entryPlaceUnknown", "A neighbor of the move is no identifier of an entry.")
 			return nil, false
 		}
 		neighbours[i] = deref(value)
@@ -264,7 +264,7 @@ func strictBooleanField(w http.ResponseWriter, fields map[string]any, name strin
 }
 
 func refuseABookWithinABook(w http.ResponseWriter) {
-	unprocessable(w, "bookWithinABook", "A book never stands inside another book: a folder inside a book, or one holding a book, cannot become one, and a book cannot move into a book.")
+	unprocessable(w, "bookWithinABook", "A book never stands inside another book: a folder inside a book, or one holding a book, can’t become one, and a book can’t move into a book.")
 }
 
 // wouldNestABook says whether marking the folder would put a book inside

@@ -34,6 +34,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -41,11 +43,11 @@ const (
 	NotFoundBody        = `{"error":{"code":"notFound","message":"There is nothing at this address."}}`
 
 	maxTitleLength       = 200
-	maxDescriptionLength = 10000
-	maxCommentLength     = 10000
+	maxDescriptionLength = 100000
+	maxCommentLength     = 100000
 	maxStepLength        = 500
 	maxNotesLength       = 100000
-	maxChatMessageLength = 10000
+	maxChatMessageLength = 100000
 )
 
 // uuidPattern is the shape of an identifier as Minka keeps one: lowercase.
@@ -1759,7 +1761,7 @@ func (s *Server) editArea(w http.ResponseWriter, r *http.Request, person *Person
 		return
 	}
 	if description != nil && utf8.RuneCountInString(phpTrim(*description)) > maxAreaDescriptionLength {
-		unprocessable(w, "areaDescriptionTooLong", "The description of an area is too long.")
+		unprocessable(w, "areaDescriptionTooLong", tooLongMessage("The description of an area is", maxAreaDescriptionLength))
 		return
 	}
 	if s.refusedAsArchived(w, area) {
@@ -1785,9 +1787,9 @@ func validAreaName(w http.ResponseWriter, name string) bool {
 	name = phpTrim(name)
 	switch {
 	case utf8.RuneCountInString(name) > maxAreaNameLength:
-		unprocessable(w, "areaNameTooLong", "The name of an area is too long.")
+		unprocessable(w, "areaNameTooLong", tooLongMessage("The name of an area is", maxAreaNameLength))
 	case strings.IndexFunc(name, unicode.IsControl) >= 0:
-		unprocessable(w, "areaNameHasControlCharacters", "The name of an area must not contain control characters.")
+		unprocessable(w, "areaNameHasControlCharacters", "The name of an area can’t contain control characters.")
 	case name == "":
 		unprocessable(w, "areaNameMissing", "An area needs a name.")
 	default:
@@ -2022,7 +2024,7 @@ func (s *Server) unarchiveCard(w http.ResponseWriter, r *http.Request, person *P
 		return
 	}
 	if onItsBoard {
-		unprocessable(w, "cardNotArchived", "This card is not archived.")
+		unprocessable(w, "cardNotArchived", "This card isn’t archived.")
 		return
 	}
 
@@ -2215,7 +2217,7 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 	}
 	for _, id := range assigneeIDs {
 		if !uuidPattern.MatchString(id) {
-			notAnAreaMember(w)
+			personNotAnAreaMember(w)
 			return
 		}
 	}
@@ -2252,7 +2254,7 @@ func (s *Server) addCard(w http.ResponseWriter, r *http.Request, person *Person)
 	// area or two labels of one scope leave no card behind.
 	for _, id := range assigneeIDs {
 		if !slices.Contains(s.visibleArea(board.AreaID, person).MemberIDs, id) {
-			notAnAreaMember(w)
+			personNotAnAreaMember(w)
 			return
 		}
 	}
@@ -2364,7 +2366,7 @@ func (s *Server) moveCard(w http.ResponseWriter, r *http.Request, person *Person
 		return
 	}
 	if position != nil && (previousID != nil || nextID != nil) {
-		malformed(w, "A move names either a position or neighbours, not both.")
+		malformed(w, "A move names either a position or neighbors, not both.")
 		return
 	}
 
@@ -2466,7 +2468,7 @@ func (s *Server) setColumnOnHold(w http.ResponseWriter, r *http.Request, person 
 		return
 	}
 	if column.Type != "column" {
-		unprocessable(w, "systemColumnHasNoOnHoldArea", "Triage, Not now and Done carry no area for the cards on hold.")
+		unprocessable(w, "systemColumnHasNoOnHoldArea", "Inbox, Not now and Done carry no shelf for the cards on hold.")
 		return
 	}
 
@@ -2561,14 +2563,14 @@ func (s *Server) assignCard(w http.ResponseWriter, r *http.Request, person *Pers
 		return
 	}
 	if !uuidPattern.MatchString(*personID) {
-		notAnAreaMember(w)
+		personNotAnAreaMember(w)
 		return
 	}
 	if s.refusedAsAClosedCard(w, board, archived) {
 		return
 	}
 	if area := s.visibleArea(board.AreaID, person); !slices.Contains(area.MemberIDs, *personID) {
-		notAnAreaMember(w)
+		personNotAnAreaMember(w)
 		return
 	}
 
@@ -2657,10 +2659,10 @@ func stepText(w http.ResponseWriter, title *string) (string, bool) {
 	text := phpTrim(deref(title))
 	switch {
 	case utf8.RuneCountInString(text) > maxStepLength:
-		unprocessable(w, "stepTooLong", "The line of a step is too long.")
+		unprocessable(w, "stepTooLong", tooLongMessage("The line of a step is", maxStepLength))
 		return "", false
 	case strings.IndexFunc(text, unicode.IsControl) >= 0:
-		unprocessable(w, "stepHasControlCharacters", "The line of a step must not contain control characters.")
+		unprocessable(w, "stepHasControlCharacters", "The line of a step can’t contain control characters.")
 		return "", false
 	case text == "":
 		unprocessable(w, "stepMissing", "A step needs a line of text.")
@@ -2723,13 +2725,13 @@ func (s *Server) writeCardNotes(w http.ResponseWriter, r *http.Request, person *
 	text := strings.ReplaceAll(strings.ReplaceAll(*body, "\r\n", "\n"), "\r", "\n")
 	switch {
 	case !utf8.ValidString(text) || strings.IndexFunc(text, func(c rune) bool { return unicode.IsControl(c) && c != '\n' && c != '\t' }) >= 0:
-		unprocessable(w, "cardNotesHasControlCharacters", "The notes of a card must not contain control characters other than line breaks and tabs.")
+		unprocessable(w, "cardNotesHasControlCharacters", "The notes of a card can’t contain control characters other than line breaks and tabs.")
 		return
 	case hasInvisibleCharacters(text):
-		unprocessable(w, "cardNotesHasInvisibleCharacters", "The notes of a card must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
+		unprocessable(w, "cardNotesHasInvisibleCharacters", "The notes of a card can’t contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
 		return
 	case utf8.RuneCountInString(text) > maxNotesLength:
-		unprocessable(w, "cardNotesTooLong", fmt.Sprintf("The notes of a card are too long. Use at most %d characters.", maxNotesLength))
+		unprocessable(w, "cardNotesTooLong", tooLongMessage("The notes of a card are", maxNotesLength))
 		return
 	}
 
@@ -2860,7 +2862,7 @@ func (s *Server) updateStep(w http.ResponseWriter, r *http.Request, person *Pers
 	}
 	for _, id := range assigneeIDs {
 		if !uuidPattern.MatchString(id) {
-			notAnAreaMember(w)
+			personNotAnAreaMember(w)
 			return
 		}
 	}
@@ -2874,7 +2876,7 @@ func (s *Server) updateStep(w http.ResponseWriter, r *http.Request, person *Pers
 		area := s.areaOf(board)
 		for _, id := range assigneeIDs {
 			if !slices.Contains(step.AssigneeIDs, id) && !slices.Contains(area.MemberIDs, id) {
-				notAnAreaMember(w)
+				personNotAnAreaMember(w)
 				return
 			}
 		}
@@ -2937,7 +2939,7 @@ func (s *Server) moveStep(w http.ResponseWriter, r *http.Request, person *Person
 		}
 		if id == stepID || !slices.ContainsFunc(card.Steps, func(step *Step) bool { return step.ID == id }) {
 			if !s.refusedAsAClosedCard(w, board, archived) {
-				unprocessable(w, "stepPlaceUnknown", "The neighbours named are no other steps of this card.")
+				unprocessable(w, "stepPlaceUnknown", "The neighbors named are no other steps of this card.")
 			}
 			return
 		}
@@ -3205,9 +3207,9 @@ func (s *Server) messages(w http.ResponseWriter, r *http.Request, person *Person
 func validChatText(w http.ResponseWriter, text string) bool {
 	switch {
 	case utf8.RuneCountInString(text) > maxChatMessageLength:
-		unprocessable(w, "chatMessageTooLong", "The message is too long.")
+		unprocessable(w, "chatMessageTooLong", tooLongMessage("The message is", maxChatMessageLength))
 	case strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) && r != '\t' && r != '\n' && r != '\r' }) >= 0:
-		unprocessable(w, "chatMessageHasControlCharacters", "A chat message must not contain control characters other than line breaks and tabs.")
+		unprocessable(w, "chatMessageHasControlCharacters", "A chat message can’t contain control characters other than line breaks and tabs.")
 	case text == "":
 		unprocessable(w, "chatMessageMissing", "A chat message needs a body.")
 	default:
@@ -3519,19 +3521,27 @@ func reactionContent(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 // validReaction is a reaction as the server keeps it, or the refusal it draws.
+// Control characters are looked for before trimming, which would drop some.
 func validReaction(w http.ResponseWriter, value string) (string, bool) {
-	content := phpTrim(value)
+	content := norm.NFC.String(phpTrim(value))
 	switch {
+	case !utf8.ValidString(value) || strings.ContainsFunc(value, isReactionControl):
+		unprocessable(w, "reactionHasControlCharacters", "A reaction can’t contain control or direction characters.")
 	case content == "":
-		unprocessable(w, "reactionMissing", "A reaction needs a content.")
+		unprocessable(w, "reactionMissing", "A reaction needs a character or a word.")
 	case utf8.RuneCountInString(content) > maxReactionLength:
-		unprocessable(w, "reactionTooLong", "A reaction must not be longer than 20 characters.")
-	case strings.IndexFunc(content, unicode.IsControl) >= 0:
-		unprocessable(w, "reactionHasControlCharacters", "A reaction must not contain control characters.")
+		unprocessable(w, "reactionTooLong", tooLongMessage("The reaction is", maxReactionLength))
 	default:
 		return content, true
 	}
 	return "", false
+}
+
+// isReactionControl finds control and format characters, but for the joiner and
+// the tag characters that hold an emoji such as the flag of England together.
+func isReactionControl(r rune) bool {
+	holdsAnEmoji := r == '\u200d' || r >= 0xe0020 && r <= 0xe007f
+	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) && !holdsAnEmoji
 }
 
 // reactTo adds a reaction, and answers 200 where the same one of this person
@@ -3601,7 +3611,7 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, person *Person) 
 		return
 	}
 	if r.ContentLength > MaxUploadBytes {
-		tooLarge(w)
+		tooLarge(w, MaxUploadBytes)
 		return
 	}
 
@@ -3611,7 +3621,7 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, person *Person) 
 		return
 	}
 	if len(content) > MaxUploadBytes {
-		tooLarge(w)
+		tooLarge(w, MaxUploadBytes)
 		return
 	}
 	// What the bytes are is read out of them, and the header decides nothing.
@@ -3862,8 +3872,11 @@ func circleOf(chat *Chat) string {
 	return chat.AreaID
 }
 
-func tooLarge(w http.ResponseWriter) {
-	writeJSON(w, http.StatusRequestEntityTooLarge, errorBody("tooLarge", fmt.Sprintf("A file must not be larger than %d bytes.", MaxUploadBytes)))
+// tooLarge names the limit in binary megabytes with at most one decimal, as
+// Minka does.
+func tooLarge(w http.ResponseWriter, maxBytes int) {
+	megabytes := math.Round(float64(maxBytes)/(1<<20)*10) / 10
+	writeJSON(w, http.StatusRequestEntityTooLarge, errorBody("tooLarge", fmt.Sprintf("A file can’t be larger than %v MB.", megabytes)))
 }
 
 // mediaType is the type itself, without what a header says about its encoding.
@@ -3916,7 +3929,7 @@ func (s *Server) subscribeToCard(w http.ResponseWriter, r *http.Request, person 
 		return
 	}
 	if !s.namedMember(board, personID, person) {
-		notAnAreaMember(w)
+		personNotAnAreaMember(w)
 		return
 	}
 	card.OffIDs = slices.DeleteFunc(card.OffIDs, func(id string) bool { return id == personID })
@@ -3935,7 +3948,7 @@ func (s *Server) unsubscribeFromCard(w http.ResponseWriter, r *http.Request, per
 		return
 	}
 	if !s.namedMember(board, personID, person) {
-		notAnAreaMember(w)
+		personNotAnAreaMember(w)
 		return
 	}
 	card.SubscriberIDs = slices.DeleteFunc(card.SubscriberIDs, func(id string) bool { return id == personID })
@@ -4018,13 +4031,20 @@ func (s *Server) removeComment(w http.ResponseWriter, r *http.Request, person *P
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// tooLongMessage words the refusal of a text past its limit. The subject
+// brings its verb, such as "The notes of a card are".
+func tooLongMessage(subject string, maxCharacters int) string {
+	return fmt.Sprintf("%s too long. Use at most %d characters.", subject, maxCharacters)
+}
+
 // personNotAnAreaMember refuses somebody named who does not belong to the area.
 func personNotAnAreaMember(w http.ResponseWriter) {
 	unprocessable(w, "personNotAnAreaMember", "Only a member of the area who may see it can be named on it.")
 }
 
-func notAnAreaMember(w http.ResponseWriter) {
-	unprocessable(w, "personNotAnAreaMember", "Only a member of the area of the card can be named on it.")
+// personCannotSeeIt refuses a client named on what clients are not shown.
+func personCannotSeeIt(w http.ResponseWriter, thing string) {
+	unprocessable(w, "personCannotSeeIt", "Someone chosen is a client of the area, and "+thing+" isn’t shown to clients.")
 }
 
 func (s *Server) assigneeReferences(card *Card) []any {
@@ -4448,12 +4468,12 @@ func readBodyWith(w http.ResponseWriter, r *http.Request, keepNumbers bool) (map
 		decoder.UseNumber()
 	}
 	if err != nil || decoder.Decode(&value) != nil || !endsAfterOneValue(decoder) {
-		malformed(w, "The body is not valid JSON.")
+		malformed(w, "The body isn’t valid JSON.")
 		return nil, false
 	}
 	fields, ok := value.(map[string]any)
 	if !ok {
-		malformed(w, "The body is not a JSON object.")
+		malformed(w, "The body isn’t a JSON object.")
 		return nil, false
 	}
 	identifiersOfTheBodyInAnyCase(fields)
@@ -4547,11 +4567,11 @@ func booleanField(w http.ResponseWriter, fields map[string]any, name string) (*b
 // sanitized HTML instead, which only differs for markup it removes.
 func validDescription(w http.ResponseWriter, description string) bool {
 	if utf8.RuneCountInString(phpTrim(description)) > maxDescriptionLength {
-		unprocessable(w, "cardDescriptionTooLong", "The description of a card is too long.")
+		unprocessable(w, "cardDescriptionTooLong", tooLongMessage("The description of a card is", maxDescriptionLength))
 		return false
 	}
 	if hasInvisibleCharactersInMarkup(description) {
-		unprocessable(w, "cardDescriptionHasInvisibleCharacters", "The description of a card must not contain invisible format characters such as direction overrides, isolates or tag characters; the zero-width joiner and non-joiner are fine.")
+		unprocessable(w, "cardDescriptionHasInvisibleCharacters", "The description of a card can’t contain invisible format characters such as direction overrides, isolates or tag characters; the zero-width joiner and non-joiner are fine.")
 		return false
 	}
 	return true

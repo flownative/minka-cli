@@ -255,12 +255,12 @@ func TestATitleRefusalNamesTheEntryWithItsArticle(t *testing.T) {
 	long := strings.Repeat("a", maxTitleLength+1)
 	for _, c := range []struct{ path, body, want string }{
 		{upload, `{"title":""}`, "An upload needs a title."},
-		{upload, `{"title":"` + long + `"}`, "The title of an upload is too long."},
-		{upload, `{"title":"a\u0007b"}`, "The title of an upload must not contain control characters."},
+		{upload, `{"title":"` + long + `"}`, "The title of an upload is too long. Use at most 200 characters."},
+		{upload, `{"title":"a\u0007b"}`, "The title of an upload can’t contain control characters."},
 		{document, `{"title":""}`, "A document needs a title."},
-		{document, `{"title":"` + long + `"}`, "The title of a document is too long."},
+		{document, `{"title":"` + long + `"}`, "The title of a document is too long. Use at most 200 characters."},
 		// The length is asked before the control characters, as Minka does.
-		{upload, `{"title":"` + long + `\u0007"}`, "The title of an upload is too long."},
+		{upload, `{"title":"` + long + `\u0007"}`, "The title of an upload is too long. Use at most 200 characters."},
 	} {
 		_, answer := answerTo(t, s, f.Token, http.MethodPatch, c.path, c.body)
 		if message := answer["error"].(map[string]any)["message"]; message != c.want {

@@ -250,7 +250,7 @@ func (s *Server) updateTodoSeries(w http.ResponseWriter, r *http.Request, person
 	for _, ids := range [][]string{assigneeIDs, notifiedIDs} {
 		for _, id := range ids {
 			if !s.seesTheList(tool, list, id) {
-				seriesPersonNotAMember(w)
+				personNotAnAreaMember(w)
 				return
 			}
 		}
@@ -809,7 +809,7 @@ func seriesPeopleShape(w http.ResponseWriter, fields map[string]any, name string
 func seriesPeopleIdentifiers(w http.ResponseWriter, ids []string) bool {
 	for _, id := range ids {
 		if !uuidPattern.MatchString(id) {
-			seriesPersonNotAMember(w)
+			personNotAnAreaMember(w)
 			return false
 		}
 	}
@@ -817,7 +817,7 @@ func seriesPeopleIdentifiers(w http.ResponseWriter, ids []string) bool {
 }
 
 func todoToRepeatUnknown(w http.ResponseWriter) {
-	unprocessable(w, "todoToRepeatUnknown", `The to-do to repeat, named by "todoId", is not an active to-do of this list.`)
+	unprocessable(w, "todoToRepeatUnknown", `The to-do to repeat, named by "todoId", isn’t an active to-do of this list.`)
 }
 
 func todoRepeatsAlready(w http.ResponseWriter) {
@@ -826,8 +826,4 @@ func todoRepeatsAlready(w http.ResponseWriter) {
 
 func scheduleInvalid(w http.ResponseWriter, refusals scheduleRefusals) {
 	unprocessable(w, refusals.prefix+"ScheduleInvalid", "The rhythm is daily, weekly, monthlyOnDay, monthlyOnWeekday or yearly; weekdays are numbers from 1 (Monday) to 7, the day of a month 1 to 31, the instance 1 to 4 or -1 for the last, the month 1 to 12 and the interval 1 to 99.")
-}
-
-func seriesPersonNotAMember(w http.ResponseWriter) {
-	unprocessable(w, "personNotAnAreaMember", "Only a member of the area who sees the list can be named on a series.")
 }

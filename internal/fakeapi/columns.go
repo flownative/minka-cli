@@ -114,7 +114,7 @@ func (s *Server) updateColumn(w http.ResponseWriter, r *http.Request, person *Pe
 		return
 	}
 	if roleNamed && column.Type != "column" {
-		unprocessable(w, "systemColumnHasNoRole", "Triage and Done carry their role by type, Not now carries none.")
+		unprocessable(w, "systemColumnHasNoRole", "Inbox and Done carry their role by type, Not now carries none.")
 		return
 	}
 	// Only a system column may go without a title of its own: it is then
@@ -284,9 +284,9 @@ func (s *Server) columnWriteRefused(w http.ResponseWriter, board *Board, column 
 // systemColumnRefusals are the messages of what Triage, Not now and Done
 // refuse.
 var systemColumnRefusals = map[string]string{
-	"systemColumnHasNoColor":      "Triage, Not now and Done carry no color of their own.",
-	"systemColumnCannotMove":      "Triage, Not now and Done keep their places.",
-	"systemColumnCannotBeRemoved": "Triage, Not now and Done belong to every board.",
+	"systemColumnHasNoColor":      "Inbox, Not now and Done carry no color of their own.",
+	"systemColumnCannotMove":      "Inbox, Not now and Done keep their places.",
+	"systemColumnCannotBeRemoved": "Inbox, Not now and Done belong to every board.",
 }
 
 // validColumnTitle refuses a title Minka would, in its order: the length of the
@@ -295,9 +295,9 @@ func validColumnTitle(w http.ResponseWriter, title string) bool {
 	title = phpTrim(title)
 	switch {
 	case utf8.RuneCountInString(title) > maxTitleLength:
-		unprocessable(w, "columnTitleTooLong", "The title of a column is too long.")
+		unprocessable(w, "columnTitleTooLong", tooLongMessage("The title of a column is", maxTitleLength))
 	case strings.IndexFunc(title, unicode.IsControl) >= 0:
-		unprocessable(w, "columnTitleHasControlCharacters", "The title of a column must not contain control characters.")
+		unprocessable(w, "columnTitleHasControlCharacters", "The title of a column can’t contain control characters.")
 	case title == "":
 		unprocessable(w, "columnTitleMissing", "A column needs a title.")
 	default:
