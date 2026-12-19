@@ -291,7 +291,7 @@ Minka runs a no-break space and the other Unicode spaces together as well, so
 such a text counts longer here than there and never shorter. A longer one is
 cut after the last word that fits and ends in an ellipsis within the 2000, and
 what goes into the bundle is then the plain text as measured
-(`descriptionsCut`). A kind of post the source gives no icon comes without an
+(`descriptionsCut`). A post category the source gives no icon comes without an
 `emoji`, and Minka gives it its name alone (C-114).
 
 The run ends as `api_error` where going on would put something wrong into the
@@ -614,7 +614,7 @@ and Minka applies the kinds in an order of its own.
   project or is a client who does not see the board. A Minka from before the
   two fields passes them over with one warning per field and brings the
   step without them.
-- **Categories** are the kinds of post of a project, each once: those the
+- **Categories** are the post categories of a project, each once: those the
   list of the project holds, and those only a post that is written shows.
   Basecamp lists the categories of the first message board of a project
   alone; a further board has its own, which are in no list and cannot be
@@ -629,10 +629,10 @@ and Minka applies the kinds in an order of its own.
   with all of it, so it is read once and without a page, and only for a
   project with a message board that is extracted.
   Categories are never merged by name here: two boards' categories of one name
-  both come, each by its own ID. Minka makes one kind of them, and of a
-  category named as a kind the project already has, comparing the names
+  both come, each by its own ID. Minka makes one category of them, and of a
+  category named as one the project already has, comparing the names
   without blanks, case or a leading emoji. Every project with a Posts tool is
-  born in Minka with the six kinds a Basecamp message board offers, so
+  born in Minka with the six categories a Basecamp message board offers, so
   Basecamp's Announcement and Question meet theirs there and are not offered
   twice.
 - **Posts** are the messages of every message board, and the archived and
@@ -1961,8 +1961,8 @@ A name and a company are personal data.
   `recordsLeftOut` (`record`, `field`, `value`, `in`, `inSourceId`,
   `leftOut`), `titlesMadeToFit` (`record`, `sourceId`, `why`),
   `textsCleaned` (`record`, `sourceId`), `descriptionsCut`,
-  `categoriesGivenAnEmoji` (deprecated, always empty: the run gives no kind
-  of post an icon, C-114),
+  `categoriesGivenAnEmoji` (deprecated, always empty: the run gives no
+  post category an icon, C-114),
   `parts` as the manifest has them, `mentionsUnresolved`, `filesInBodies`,
   `filesDropped`, `filesExpected`, `filesBytesExpected`, `filesBytes`,
   `filesFetched`, `filesReused`, `filesGone`, `fileNamesChanged`,

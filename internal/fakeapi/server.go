@@ -555,7 +555,7 @@ type Server struct {
 	// what came last first among things taken out in the same moment.
 	trashSeq int
 
-	// PostCategories are the kinds of post of every area, each in the
+	// PostCategories are the post categories of every area, each in the
 	// order its area lists them.
 	PostCategories []*PostCategory
 
@@ -896,11 +896,11 @@ type Fixture struct {
 	OtherQuestion      *CheckinQuestion
 
 	// The Posts tool of the area, which lets its clients in: a post pinned
-	// on top although it is the oldest, the newest post filed under a kind with
+	// on top although it is the oldest, the newest post filed under a category with
 	// a comment of Anke's, an older one, Bruno's draft, one in the archive that
 	// is pinned and carries a comment, and one in the trash. The area offers
 	// two kinds; a second tool is no longer in use, and the area that belongs
-	// to somebody else has a tool with a post and a kind of its own.
+	// to somebody else has a tool with a post and a category of its own.
 	Posts         *PostsTool
 	PinnedPost    *Post
 	Post          *Post // with one comment of Anke's

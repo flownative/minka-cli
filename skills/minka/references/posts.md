@@ -1,7 +1,7 @@
 # Posts
 
-A Posts tool — the message board — holds **posts**: a title, a body, a kind
-it may be filed under, and comments. `posts …` reads and writes them;
+A Posts tool — the message board — holds **posts**: a title, a body, a
+category it may be filed under, and comments. `posts …` reads and writes them;
 `posts comments …` the comments under one.
 
 ## Commands
@@ -32,8 +32,8 @@ minka posts comments unreact <postId> <commentId> 👍 --json
 
 - `posts tools <areaId>` lists the Posts tools in use, `posts tool
   <toolId>` one tool by its ID alone; `posts categories
-  <areaId>` the kinds a post can be filed under, which every tool of the
-  area shares. An emoji is part of a kind's name ("📢 Announcement"), and a
+  <areaId>` the categories a post can be filed under, which every tool of the
+  area shares. An emoji is part of a category's name ("📢 Announcement"), and a
   post's `category` is that name; the `emoji` beside it is deprecated and
   always empty — do not read it.
 - `posts list <toolId>` lists the posts that went out: **pinned ones first**,
@@ -56,7 +56,7 @@ minka posts comments unreact <postId> <commentId> 👍 --json
 - `posts create --tool <toolId> --title "..." --body - --audience ...` sends a
   post out; there are no drafts here. The body is Markdown, converted here, and
   **a post says something**: a body without a word and without a file is exit 9
-  `postBodyMissing`. `--category <categoryId>` files it under a kind.
+  `postBodyMissing`. `--category <categoryId>` files it under a category.
 - `--audience` and `--notify` work as for a document: `everybody`, `chosen`
   with one `--notify <person>` per person, or `nobody`; the hint of
   `notifyIdsMissing` and `notifyIdsWithoutChosenAudience` says which flag to
@@ -66,11 +66,11 @@ minka posts comments unreact <postId> <commentId> 👍 --json
   was written, the same request is refused again, and the only way on is to
   name somebody else. `everybody` refuses nobody; it puts the clients on the
   post's list, but they are not notified and cannot open it.
-- `posts edit <postId>` changes the title, the body, the kind or several;
+- `posts edit <postId>` changes the title, the body, the category or several;
   what is not given stays, and the change tells nobody. Anybody in the area
   may change any post. `--title ""` is exit 9 `postTitleMissing` and `--body ""`
   exit 9 `postBodyMissing`: neither can be emptied. `--no-category` takes the
-  kind off. A post with files or mentions is not replaced by a body without
+  category off. A post with files or mentions is not replaced by a body without
   them unless `--drop-attachments` is given.
 - `posts pin` puts a post on top of its list; there is no limit, and pinning a
   pinned post (or unpinning one that is not) succeeds and moves nothing.

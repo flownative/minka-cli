@@ -198,7 +198,7 @@ type importReport struct {
 	TextsCleaned    []basecamp.TextCleaned `json:"textsCleaned"`
 	DescriptionsCut []string               `json:"descriptionsCut"`
 	// CategoriesGivenAnEmoji is deprecated and always empty: the run gives no
-	// kind of post an icon any more, and a field of the output never
+	// post category an icon any more, and a field of the output never
 	// disappears.
 	CategoriesGivenAnEmoji []string `json:"categoriesGivenAnEmoji"`
 	// LongestBody is the longest text per kind, in characters: a number and
@@ -271,7 +271,7 @@ ellipsis, and nothing becomes "(no title)" or "(no name)". titlesMadeToFit
 names each record by kind and ID. A comment or a line of a chat loses the
 control characters Minka takes in neither (textsCleaned), a description of a
 project longer than the 2000 characters Minka holds is cut (descriptionsCut),
-and a kind of post without an icon comes by its name alone. A to-do
+and a post category without an icon comes by its name alone. A to-do
 that starts after the day it is due
 comes without its start (todosStartingAfterTheyAreDue), and an event that ends
 before it starts is left out (calendars.calendars[].timesMinkaRefuses).

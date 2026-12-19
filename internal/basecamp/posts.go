@@ -39,7 +39,7 @@ type category struct {
 	UpdatedAt string `json:"updated_at"`
 }
 
-// extractPosts adds the kinds of post of one project and the posts of its
+// extractPosts adds the post categories of one project and the posts of its
 // message boards, with what hangs on a post: comments and boosts.
 //
 // Basecamp lists the messages of a board itself, and the archived and the
@@ -119,7 +119,7 @@ func (e *Extractor) extractPosts(ctx context.Context, w *bundle.Writer, bucket i
 	return nil
 }
 
-// writeCategories adds the kinds of post of a project: those its list holds,
+// writeCategories adds the post categories of a project: those its list holds,
 // and those only a post shows. Basecamp lists the categories of the first
 // message board of a project alone; a further board has its own, which are in
 // no list and cannot be asked for, so what a post shows of its category is all

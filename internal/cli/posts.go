@@ -131,7 +131,7 @@ the web.`,
 						return
 					}
 					table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-					fmt.Fprintln(table, "ID\tKIND")
+					fmt.Fprintln(table, "ID\tCATEGORY")
 					for _, category := range categories.Value {
 						fmt.Fprintf(table, "%s\t%s\n", category.ID, category.Name)
 					}
@@ -247,8 +247,8 @@ func (a *app) newPostsShowCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "show <postId>",
 		Short: "Show a post with its body and comments",
-		Long: `Shows a post with its kind, its body and its comments. In text output the body
-is converted to Markdown, which posts edit --body turns back into the same
+		Long: `Shows a post with its category, its body and its comments. In text output the
+body is converted to Markdown, which posts edit --body turns back into the same
 HTML; in JSON it is the HTML the server stores.
 
 ` + showBodyHelp + `
@@ -296,8 +296,8 @@ func (a *app) newPostsCreateCmd() *cobra.Command {
 			"has gone out, and it is shown to no client of the area.\n\n" +
 			postAudienceHelp + "\n\n" +
 			postBodyHelp + "\n\n" +
-			`--category files the post under a kind of the area, by its ID: minka
-posts categories <areaId> lists them.`,
+			`--category files the post under a category of the area, by its ID:
+minka posts categories <areaId> lists them.`,
 		Example: `  minka posts create --tool 0199... --title "The tent is ordered" --body "It comes on Friday." --audience everybody --json
   minka posts create --tool 0199... --title "Setting up" --audience chosen --notify 0199... --body - < post.md`,
 		Args: requireArgs(),
@@ -363,7 +363,7 @@ posts categories <areaId> lists them.`,
 	flags.StringVar(&title, "title", "", "Title of the post")
 	flags.StringVar(&body, "body", "", "Body of the post, - to read it from stdin")
 	flags.StringVar(&bodyFormat, "body-format", "markdown", "Format of the body: markdown or html")
-	flags.StringVar(&categoryID, "category", "", "ID of the kind the post is filed under")
+	flags.StringVar(&categoryID, "category", "", "ID of the category the post is filed under")
 	flags.StringVar(&audience, "audience", "", "Whom the post reaches: everybody, chosen or nobody")
 	flags.StringArrayVar(&notify, "notify", nil, "Person to tell about the post, with --audience chosen: ID, me, e-mail address or name (repeatable)")
 
@@ -376,17 +376,17 @@ func (a *app) newPostsEditCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "edit <postId>",
-		Short: "Change the title, the body or the kind of a post",
-		Long: "Changes the title, the body, the kind or several of them. What is not given\n" +
-			"stays as it is, and changing a post tells nobody. Anybody in the area may\n" +
+		Short: "Change the title, the body or the category of a post",
+		Long: "Changes the title, the body, the category or several of them. What is not\n" +
+			"given stays as it is, and changing a post tells nobody. Anybody in the area may\n" +
 			"change any post; the same text again succeeds and changes nothing.\n\n" +
 			`--title "" does not empty the title: a post needs one, so an empty title exits
 9 (validation) with meta.apiCode postTitleMissing. Neither does --body "": a
 post that went out says something, and an empty body exits 9 with
 postBodyMissing.
 
---category files the post under another kind, by its ID; --no-category takes
-the kind off.` + "\n\n" +
+--category files the post under another category, by its ID; --no-category
+takes the category off.` + "\n\n" +
 			postBodyHelp + `
 
 Files and mentions stand in a body as action-text-attachment elements, which
@@ -469,8 +469,8 @@ and areaArchived is the answer.`,
 	flags.StringVar(&title, "title", "", "New title; an empty one is refused, a title cannot be removed")
 	flags.StringVar(&body, "body", "", "New body, - to read it from stdin")
 	flags.StringVar(&bodyFormat, "body-format", "markdown", "Format of the body: markdown or html")
-	flags.StringVar(&categoryID, "category", "", "ID of the kind to file the post under")
-	flags.BoolVar(&noCategory, "no-category", false, "Take the kind off the post")
+	flags.StringVar(&categoryID, "category", "", "ID of the category to file the post under")
+	flags.BoolVar(&noCategory, "no-category", false, "Take the category off the post")
 	flags.BoolVar(&dropAttachments, "drop-attachments", false, "Replace a body that has attachments, mentions or references, which drops them")
 
 	return cmd
@@ -755,7 +755,7 @@ func renderPost(w io.Writer, post api.Post) {
 	fmt.Fprintf(w, "# %s\n", post.Title)
 	fmt.Fprintf(w, "Post: %s\nTool: %s (%s)\nArea: %s\n", post.ID, post.Tool.Title, post.ToolID, post.AreaID)
 	if post.Category != nil {
-		fmt.Fprintf(w, "Kind: %s\n", *post.Category)
+		fmt.Fprintf(w, "Category: %s\n", *post.Category)
 	}
 	if post.Pinned {
 		fmt.Fprintln(w, "Pinned: yes")
