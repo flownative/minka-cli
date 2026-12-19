@@ -656,15 +656,10 @@ func decisionLines(w http.ResponseWriter, value any) ([]string, bool) {
 		unprocessable(w, "decisionsTooMany", fmt.Sprintf("At most %d decisions are written down at once.", maxDecisionsAtOnce))
 		return nil, false
 	}
-	messages := map[string]string{
-		"TooLong":              "The sentence of a decision is too long.",
-		"HasControlCharacters": "The sentence of a decision must not contain control characters.",
-		"Missing":              "A decision needs the sentence that holds.",
-	}
 	refused := []any{}
 	for i, title := range titles {
 		if refusal := titleRefusal(title); refusal != "" {
-			refused = append(refused, map[string]any{"index": i, "code": "decisionTitle" + refusal, "message": messages[refusal]})
+			refused = append(refused, map[string]any{"index": i, "code": "decisionTitle" + refusal, "message": decisionTitleMessage(refusal)})
 		}
 	}
 	if len(refused) > 0 {
@@ -727,7 +722,7 @@ func (s *Server) updateDecision(w http.ResponseWriter, r *http.Request, person *
 	// The handler finds no decision to change in the archive, which the
 	// controller names once the area is known to take writes.
 	if decision.Archived {
-		unprocessable(w, "decisionArchived", "An archived decision takes no change.")
+		unprocessable(w, "decisionArchived", "This decision is archived. Nothing is written on it until it is back among the decisions.")
 		return
 	}
 	// Only a status newly set announces itself; a save that keeps it ignores
@@ -825,7 +820,7 @@ func (s *Server) archiveDecision(w http.ResponseWriter, r *http.Request, person 
 		return
 	}
 	if decision.Archived {
-		unprocessable(w, "decisionArchived", "This decision is archived. It is not changed until it is back among the decisions.")
+		unprocessable(w, "decisionArchived", "This decision is archived. Nothing is written on it until it is back among the decisions.")
 		return
 	}
 	if s.isAClient(person.ID) && decision.CreatorID != person.ID {
@@ -852,7 +847,7 @@ func (s *Server) unarchiveDecision(w http.ResponseWriter, r *http.Request, perso
 		return
 	}
 	if !decision.Archived {
-		unprocessable(w, "decisionNotArchived", "This decision is not archived.")
+		unprocessable(w, "decisionNotArchived", "This decision isn’t archived.")
 		return
 	}
 	if s.isAClient(person.ID) {
@@ -914,7 +909,8 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 		return read, false
 	}
 	if title != nil || current == nil {
-		if !validTitle(w, "decision", "a decision", deref(title)) {
+		if refusal := titleRefusal(deref(title)); refusal != "" {
+			unprocessable(w, "decisionTitle"+refusal, decisionTitleMessage(refusal))
 			return read, false
 		}
 		trimmed := phpTrim(deref(title))
@@ -928,10 +924,10 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 		value := phpTrim(deref(reason))
 		switch {
 		case utf8.RuneCountInString(value) > maxDecisionReason:
-			unprocessable(w, "decisionReasonTooLong", "The reason of a decision is one sentence; this one is too long.")
+			unprocessable(w, "decisionReasonTooLong", fmt.Sprintf("The reason of a decision is too long. Keep it to one sentence of at most %d characters.", maxDecisionReason))
 			return read, false
 		case strings.IndexFunc(value, unicode.IsControl) >= 0:
-			unprocessable(w, "decisionReasonHasControlCharacters", "The reason of a decision must not contain control characters.")
+			unprocessable(w, "decisionReasonHasControlCharacters", "The reason of a decision can’t contain control characters.")
 			return read, false
 		}
 		read.reason = &value
@@ -941,7 +937,7 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 		if !ok {
 			return read, false
 		}
-		stored, ok := storedRichText(w, "decisionBodyTooLong", "The text of a decision is too long.", maxDecisionBodyLength, deref(body))
+		stored, ok := storedRichText(w, "decisionBodyTooLong", tooLongMessage("The text of a decision is", maxDecisionBodyLength), maxDecisionBodyLength, deref(body))
 		if !ok {
 			return read, false
 		}
@@ -1059,7 +1055,7 @@ func (s *Server) readDecisionFields(w http.ResponseWriter, fields map[string]any
 	}
 	for _, personID := range notifyIDs {
 		if !uuidPattern.MatchString(personID) {
-			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a decision.")
+			personNotAnAreaMember(w)
 			return read, false
 		}
 		read.notifyIDs = append(read.notifyIDs, strings.ToLower(personID))
@@ -1093,11 +1089,11 @@ func (s *Server) announced(w http.ResponseWriter, tool *DecisionsTool, shownToCl
 		}
 		met = append(met, personID)
 		if !slices.Contains(area.MemberIDs, personID) {
-			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a decision.")
+			personNotAnAreaMember(w)
 			return nil, false
 		}
 		if s.isAClient(personID) && !(tool.ShownToClients && shownToClients) {
-			unprocessable(w, "personCannotSeeIt", "Someone chosen is a client of the area, and this decision isn’t shown to clients.")
+			personCannotSeeIt(w, "this decision")
 			return nil, false
 		}
 	}
@@ -1154,7 +1150,7 @@ func (s *Server) decidersField(w http.ResponseWriter, fields map[string]any, too
 		if hasPerson {
 			personID = strings.ToLower(personID)
 			if !uuidPattern.MatchString(personID) || !slices.Contains(known, personID) {
-				unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be named as having decided.")
+				personNotAnAreaMember(w)
 				return nil, false
 			}
 			deciders = appendDistinct(deciders, Decider{PersonID: personID})

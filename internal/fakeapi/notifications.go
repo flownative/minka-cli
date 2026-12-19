@@ -280,7 +280,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request, person *P
 	}
 	seq, known := wholeNumberIn(after, 0, position)
 	if !known || slices.Contains(s.ForgottenCursors, after) {
-		unprocessable(w, "cursorUnknown", `The cursor is not one this list handed out. Start again without "after".`)
+		unprocessable(w, "cursorUnknown", `The cursor isn’t one this list handed out. Start again without "after".`)
 		return
 	}
 

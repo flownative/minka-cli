@@ -355,7 +355,7 @@ func (s *Server) moveLabel(w http.ResponseWriter, r *http.Request, person *Perso
 		}
 		at := slices.IndexFunc(siblings, func(l *Label) bool { return l.ID == *id })
 		if at < 0 || siblings[at] == label {
-			unprocessable(w, "labelPlaceUnknown", "A neighbour of a move is another label of the same place.")
+			unprocessable(w, "labelPlaceUnknown", "A neighbor of a move is another label of the same place.")
 			return
 		}
 		neighbours[i] = siblings[at]

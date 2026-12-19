@@ -294,7 +294,7 @@ func (s *Server) unarchiveFilesEntry(kind, argument string) handler {
 			case s.isAClient(person.ID):
 				notFound(w)
 			case !isArchivedOrBelowTheArchive(entry):
-				unprocessable(w, kind+"NotArchived", "This "+kind+" is not archived.")
+				unprocessable(w, kind+"NotArchived", "This "+kind+" isn’t archived.")
 			case folderAboveOutOfUse:
 				unprocessable(w, "folderArchived", "A folder above it is archived. What stands in it comes back with that folder.")
 			default:
@@ -360,7 +360,7 @@ func (s *Server) moveFilesEntry(kind, argument string) handler {
 			return
 		}
 		if kind == "folder" && target != nil && folderChainHolds(entry.tool, target.ID, func(folder *Folder) bool { return folder.ID == entry.id }) {
-			unprocessable(w, "folderIntoItself", "A folder cannot move into itself or a folder below it.")
+			unprocessable(w, "folderIntoItself", "A folder can’t move into itself or a folder below it.")
 			return
 		}
 

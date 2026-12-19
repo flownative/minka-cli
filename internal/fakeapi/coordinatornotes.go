@@ -1,7 +1,6 @@
 package fakeapi
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -124,13 +123,13 @@ func readNotesWrite(w http.ResponseWriter, r *http.Request, person *Person) (not
 	text := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(*body)
 	switch {
 	case !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool { return unicode.Is(unicode.Cc, r) && r != '\t' && r != '\n' }):
-		unprocessable(w, "coordinatorNotesHasControlCharacters", "The coordination notes must not contain control characters other than line breaks and tabs.")
+		unprocessable(w, "coordinatorNotesHasControlCharacters", "The coordination notes can’t contain control characters other than line breaks and tabs.")
 		return notesWrite{}, false
 	case hasInvisibleCharacters(text):
-		unprocessable(w, "coordinatorNotesHasInvisibleCharacters", "The coordination notes must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
+		unprocessable(w, "coordinatorNotesHasInvisibleCharacters", "The coordination notes can’t contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
 		return notesWrite{}, false
 	case utf8.RuneCountInString(text) > maxNotesLength:
-		unprocessable(w, "coordinatorNotesTooLong", fmt.Sprintf("The coordination notes are too long. Use at most %d characters.", maxNotesLength))
+		unprocessable(w, "coordinatorNotesTooLong", tooLongMessage("The coordination notes are", maxNotesLength))
 		return notesWrite{}, false
 	}
 

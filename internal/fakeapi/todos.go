@@ -1,7 +1,6 @@
 package fakeapi
 
 import (
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -347,7 +346,7 @@ func (s *Server) unarchiveTodoList(w http.ResponseWriter, r *http.Request, perso
 		return
 	}
 	if !list.Archived {
-		unprocessable(w, "todoListNotArchived", "This list is not archived.")
+		unprocessable(w, "todoListNotArchived", "This list isn’t archived.")
 		return
 	}
 	list.Archived = false
@@ -525,7 +524,7 @@ func (s *Server) refusedAsNothingWritten(w http.ResponseWriter, tool *TodosTool,
 // length is held twice: against the text that was sent, and against the HTML
 // it becomes, which escaping makes longer than plain text was.
 func storedTodoListDescription(w http.ResponseWriter, value string) (string, bool) {
-	const tooLong, message = "todoListDescriptionTooLong", "The description of a list is too long."
+	tooLong, message := "todoListDescriptionTooLong", tooLongMessage("The description of a list is", maxTodoListDescriptionLength)
 	stored, ok := storedRichText(w, tooLong, message, maxTodoListDescriptionLength, value)
 	if !ok {
 		return "", false
@@ -538,7 +537,7 @@ func storedTodoListDescription(w http.ResponseWriter, value string) (string, boo
 }
 
 func todoPlaceUnknown(w http.ResponseWriter) {
-	unprocessable(w, "todoPlaceUnknown", "The list, group or neighbours named are not in this To-dos tool; taking something into another tool is done on the web.")
+	unprocessable(w, "todoPlaceUnknown", "The list, group or neighbors named aren’t in this To-dos tool; taking something into another tool is done on the web.")
 }
 
 // cardTitle is a card's title as Minka keeps it, the harmless characters
@@ -550,7 +549,7 @@ func cardTitle(w http.ResponseWriter, title string) (string, bool) {
 		return "", false
 	}
 	if hasInvisibleCharacters(phpTrim(stripped)) {
-		unprocessable(w, "cardTitleHasInvisibleCharacters", "The title of a card must not contain invisible format characters such as direction overrides, isolates or tag characters; the zero-width joiner and non-joiner are fine.")
+		unprocessable(w, "cardTitleHasInvisibleCharacters", "The title of a card can’t contain invisible format characters such as direction overrides, isolates or tag characters; the zero-width joiner and non-joiner are fine.")
 		return "", false
 	}
 	return phpTrim(stripped), true
@@ -559,23 +558,29 @@ func cardTitle(w http.ResponseWriter, title string) (string, bool) {
 // validTitle holds a title against what the server keeps, and names the
 // case after what carries it and the message after the same with its article.
 func validTitle(w http.ResponseWriter, thing, aThing, title string) bool {
-	tooLong, controlCharacters := " is too long.", " must not contain control characters."
-	switch thing {
-	case "event", "post", "question": // Minka words these three like its web pages
-		tooLong = fmt.Sprintf(" is too long. Use at most %d characters.", maxTitleLength)
-		controlCharacters = " can’t contain control characters."
+	refusal := titleRefusal(title)
+	if refusal != "" {
+		unprocessable(w, thing+"Title"+refusal, titleMessage("The title of "+aThing, strings.ToUpper(aThing[:1])+aThing[1:]+" needs a title.", refusal))
 	}
-	switch titleRefusal(title) {
+	return refusal == ""
+}
+
+// decisionTitleMessage words a refusal of titleRefusal for a decision, which
+// has a sentence where everything else has a title.
+func decisionTitleMessage(refusal string) string {
+	return titleMessage("The sentence of a decision", "A decision needs the sentence that holds.", refusal)
+}
+
+// titleMessage words a refusal of titleRefusal for the title the subject
+// names, with the message for one that is missing.
+func titleMessage(subject, missing, refusal string) string {
+	switch refusal {
 	case "TooLong":
-		unprocessable(w, thing+"TitleTooLong", "The title of "+aThing+tooLong)
+		return tooLongMessage(subject+" is", maxTitleLength)
 	case "HasControlCharacters":
-		unprocessable(w, thing+"TitleHasControlCharacters", "The title of "+aThing+controlCharacters)
-	case "Missing":
-		unprocessable(w, thing+"TitleMissing", strings.ToUpper(aThing[:1])+aThing[1:]+" needs a title.")
-	default:
-		return true
+		return subject + " can’t contain control characters."
 	}
-	return false
+	return missing
 }
 
 // titleRefusal is what the server refuses a title for, in the order it

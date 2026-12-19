@@ -3,7 +3,6 @@ package fakeapi
 import (
 	"cmp"
 	"encoding/json"
-	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -603,7 +602,7 @@ func checkinSchedule(w http.ResponseWriter, rhythm string, weekdays []int, timeO
 // as sent and again as it would be stored, and refused where it says nothing
 // and carries no file either.
 func storedAnswer(w http.ResponseWriter, value string) (string, bool) {
-	tooLong, message := "answerTooLong", fmt.Sprintf("The answer is too long. Use at most %d characters.", maxAnswerLength)
+	tooLong, message := "answerTooLong", tooLongMessage("The answer is", maxAnswerLength)
 	stored, ok := storedRichText(w, tooLong, message, maxAnswerLength, value)
 	if !ok {
 		return "", false
@@ -631,7 +630,7 @@ func (s *Server) allAsked(w http.ResponseWriter, tool *CheckinsTool, question *C
 			return false
 		}
 		if !s.seesQuestion(s.People[id], question) {
-			unprocessable(w, "personCannotSeeIt", "Someone asked is a client of the area, and this question isn’t shown to clients.")
+			personCannotSeeIt(w, "this question")
 			return false
 		}
 		if kind := s.People[id].Kind; kind == "bot" || kind == "feed" {

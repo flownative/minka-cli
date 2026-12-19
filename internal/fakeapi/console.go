@@ -1,7 +1,6 @@
 package fakeapi
 
 import (
-	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -315,13 +314,13 @@ func readConsoleEntry(w http.ResponseWriter, fields map[string]any) (text, kind,
 		unprocessable(w, "consoleEntryMissing", `An entry of the console needs a "text".`)
 		return "", "", "", false
 	case !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool { return unicode.Is(unicode.Cc, r) && r != '\t' && r != '\n' }):
-		unprocessable(w, "consoleEntryHasControlCharacters", "An entry of the console must not contain control characters other than line breaks and tabs.")
+		unprocessable(w, "consoleEntryHasControlCharacters", "An entry of the console can’t contain control characters other than line breaks and tabs.")
 		return "", "", "", false
 	case hasInvisibleCharacters(text):
-		unprocessable(w, "consoleEntryHasInvisibleCharacters", "An entry of the console must not contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
+		unprocessable(w, "consoleEntryHasInvisibleCharacters", "An entry of the console can’t contain invisible format characters such as direction marks, tags or zero-width spaces; the zero-width joiner and non-joiner are fine.")
 		return "", "", "", false
 	case utf8.RuneCountInString(text) > maxConsoleEntryLength:
-		unprocessable(w, "consoleEntryTooLong", fmt.Sprintf("An entry of the console is too long. Use at most %d characters.", maxConsoleEntryLength))
+		unprocessable(w, "consoleEntryTooLong", tooLongMessage("An entry of the console is", maxConsoleEntryLength))
 		return "", "", "", false
 	}
 	kindGiven, ok := stringField(w, fields, "kind")

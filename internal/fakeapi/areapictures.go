@@ -55,7 +55,7 @@ func (s *Server) putAreaPicture(w http.ResponseWriter, r *http.Request, person *
 		return
 	}
 	if r.ContentLength > AreaPictureMaxBytes {
-		writeJSON(w, http.StatusRequestEntityTooLarge, errorBody("tooLarge", "The picture is too large."))
+		tooLarge(w, AreaPictureMaxBytes)
 		return
 	}
 	content, err := io.ReadAll(io.LimitReader(r.Body, AreaPictureMaxBytes+1))
@@ -64,15 +64,15 @@ func (s *Server) putAreaPicture(w http.ResponseWriter, r *http.Request, person *
 		malformed(w, "The body could not be read.")
 		return
 	case len(content) > AreaPictureMaxBytes:
-		writeJSON(w, http.StatusRequestEntityTooLarge, errorBody("tooLarge", "The picture is too large."))
+		tooLarge(w, AreaPictureMaxBytes)
 		return
 	case len(content) == 0:
-		unprocessable(w, "pictureMissing", "The body carries no picture.")
+		unprocessable(w, "pictureMissing", "The body of the request has to be the picture.")
 		return
 	}
 	contentType := http.DetectContentType(content)
 	if !slices.Contains(pictureTypes, contentType) {
-		unprocessable(w, "notAnImage", "The body is no picture Minka reads.")
+		unprocessable(w, "notAnImage", "The body is no picture Minka reads: JPEG, PNG, GIF, WebP or HEIC.")
 		return
 	}
 

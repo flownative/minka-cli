@@ -280,7 +280,7 @@ func (s *Server) addDocument(w http.ResponseWriter, r *http.Request, person *Per
 	// somebody outside the area.
 	for _, personID := range notifyIDs {
 		if !uuidPattern.MatchString(personID) {
-			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a document.")
+			personNotAnAreaMember(w)
 			return
 		}
 	}
@@ -655,11 +655,11 @@ func fileUnknown(w http.ResponseWriter) {
 
 // storedDescription is the description of an upload as the server keeps it.
 func storedDescription(w http.ResponseWriter, value string) (string, bool) {
-	return storedRichText(w, "uploadDescriptionTooLong", "The description of an upload is too long.", maxUploadDescriptionLength, value)
+	return storedRichText(w, "uploadDescriptionTooLong", tooLongMessage("The description of an upload is", maxUploadDescriptionLength), maxUploadDescriptionLength, value)
 }
 
 // commentInvisibleMessage is what a comment with invisible characters draws.
-const commentInvisibleMessage = "A comment must not contain invisible format characters such as direction overrides, isolates or tag characters; the zero-width joiner and non-joiner are fine."
+const commentInvisibleMessage = "A comment can’t contain invisible format characters such as direction overrides, isolates or tag characters; the zero-width joiner and non-joiner are fine."
 
 // commentText is a comment as the server keeps it, the harmless characters
 // stripped, or the refusal it draws, in Minka's order: the length of what was
@@ -672,11 +672,11 @@ func commentText(w http.ResponseWriter, body string) (string, bool) {
 	kept := phpTrim(harmlessStripped(body))
 	switch {
 	case utf8.RuneCountInString(sent) > maxCommentLength:
-		unprocessable(w, "commentTooLong", "The comment is too long.")
+		unprocessable(w, "commentTooLong", tooLongMessage("The comment is", maxCommentLength))
 	case strings.IndexFunc(sent, isCommentControl) >= 0:
-		unprocessable(w, "commentHasControlCharacters", "A comment must not contain control characters other than line breaks and tabs.")
+		unprocessable(w, "commentHasControlCharacters", "A comment can’t contain control characters other than line breaks and tabs.")
 	case utf8.RuneCountInString(kept) > maxCommentLength:
-		unprocessable(w, "commentTooLong", "The comment is too long.")
+		unprocessable(w, "commentTooLong", tooLongMessage("The comment is", maxCommentLength))
 	case commentSaysNothing(kept):
 		unprocessable(w, "commentMissing", "A comment needs a body.")
 	case hasInvisibleCharactersInMarkup(kept):
@@ -692,7 +692,7 @@ func commentText(w http.ResponseWriter, body string) (string, bool) {
 // consists of, escaped into one div, so that Markdown sent as HTML stands
 // there afterwards as the characters somebody typed.
 func storedBody(w http.ResponseWriter, kind, value string) (string, bool) {
-	return storedRichText(w, kind+"BodyTooLong", "The body of a "+kind+" is too long.", maxDocumentBodyLength, value)
+	return storedRichText(w, kind+"BodyTooLong", tooLongMessage("The body of a "+kind+" is", maxDocumentBodyLength), maxDocumentBodyLength, value)
 }
 
 // storedRichText is a text written with the editor as the server keeps it:
@@ -800,12 +800,12 @@ func (s *Server) refusedAsSomebodyWhoCannotBeTold(w http.ResponseWriter, writer 
 			continue
 		}
 		if area == nil || !slices.Contains(area.MemberIDs, personID) {
-			unprocessable(w, "personNotAnAreaMember", "Only a member of the area can be told about a document.")
+			personNotAnAreaMember(w)
 			return true
 		}
 		enrolled[personID] = true
 		if s.isAClient(personID) && !shownToClients(tool, folderIDOf(folder)) {
-			unprocessable(w, "personCannotSeeIt", "Someone chosen is a client of the area, and this document isn’t shown to clients.")
+			personCannotSeeIt(w, "this document")
 			return true
 		}
 	}

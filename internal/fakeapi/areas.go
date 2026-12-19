@@ -64,7 +64,7 @@ func (s *Server) createArea(w http.ResponseWriter, r *http.Request, person *Pers
 		return
 	}
 	if utf8.RuneCountInString(phpTrim(valueOr(description, ""))) > maxAreaDescriptionLength {
-		unprocessable(w, "areaDescriptionTooLong", "The description of an area is too long.")
+		unprocessable(w, "areaDescriptionTooLong", tooLongMessage("The description of an area is", maxAreaDescriptionLength))
 		return
 	}
 	category, ok := stringField(w, fields, "category")
@@ -309,7 +309,7 @@ func (s *Server) moveAreaTool(w http.ResponseWriter, r *http.Request, person *Pe
 			continue
 		}
 		if *value == tool.id || !slices.ContainsFunc(visible, func(one *areaTool) bool { return one.id == *value }) {
-			unprocessable(w, "toolPlaceUnknown", "A neighbour of a move is another tool of the same area.")
+			unprocessable(w, "toolPlaceUnknown", "A neighbor of a move is another tool of the same area.")
 			return
 		}
 		neighbours[i] = *value
@@ -515,9 +515,9 @@ func validToolTitle(w http.ResponseWriter, title string) bool {
 	title = phpTrim(title)
 	switch {
 	case utf8.RuneCountInString(title) > maxToolTitleLength:
-		unprocessable(w, "toolTitleTooLong", "The title of a tool is too long.")
+		unprocessable(w, "toolTitleTooLong", tooLongMessage("The title of a tool is", maxToolTitleLength))
 	case strings.IndexFunc(title, unicode.IsControl) >= 0:
-		unprocessable(w, "toolTitleHasControlCharacters", "The title of a tool must not contain control characters.")
+		unprocessable(w, "toolTitleHasControlCharacters", "The title of a tool can’t contain control characters.")
 	case title == "":
 		unprocessable(w, "toolTitleMissing", "A tool needs a title.")
 	default:

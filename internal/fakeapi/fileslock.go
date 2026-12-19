@@ -30,7 +30,7 @@ func (s *Server) unlockDocument(w http.ResponseWriter, r *http.Request, person *
 		return
 	}
 	if document.Lock == nil {
-		unprocessable(w, "documentNotLocked", "This document is not locked.")
+		unprocessable(w, "documentNotLocked", "This document isn’t locked.")
 		return
 	}
 	document.Lock = nil

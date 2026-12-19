@@ -228,7 +228,7 @@ func TestColumnsOnHoldRefusesASystemColumn(t *testing.T) {
 	if env.Meta["apiCode"] != "systemColumnHasNoOnHoldArea" || env.Meta["httpStatus"] != float64(422) {
 		t.Errorf("meta %v", env.Meta)
 	}
-	if !strings.Contains(env.Error, "carry no area for the cards on hold") {
+	if !strings.Contains(env.Error, "carry no shelf for the cards on hold") {
 		t.Errorf("error %q", env.Error)
 	}
 
