@@ -291,29 +291,32 @@ func (c *Client) UpdateFilesUpload(ctx context.Context, uploadID string, input U
 
 // DocumentVersionLine is one version of a document as its history lists it,
 // without the text. Number counts from 1; Current marks the newest, which is
-// what the document says now.
+// what the document says now. Author saved it; Authors are all who typed text
+// or changed the title since the version before.
 type DocumentVersionLine struct {
-	ID         string           `json:"id"`
-	DocumentID string           `json:"documentId"`
-	Number     int              `json:"number"`
-	Current    bool             `json:"current"`
-	Author     *PersonReference `json:"author"` // nil where nothing kept who wrote it
-	WrittenAt  string           `json:"writtenAt"`
+	ID         string            `json:"id"`
+	DocumentID string            `json:"documentId"`
+	Number     int               `json:"number"`
+	Current    bool              `json:"current"`
+	Author     *PersonReference  `json:"author"` // nil where nothing kept who wrote it
+	Authors    []PersonReference `json:"authors"`
+	WrittenAt  string            `json:"writtenAt"`
 }
 
 // DocumentVersion is one version of a document as it was written, with the
 // files its body names.
 type DocumentVersion struct {
-	ID          string           `json:"id"`
-	DocumentID  string           `json:"documentId"`
-	Number      int              `json:"number"`
-	Current     bool             `json:"current"`
-	Title       string           `json:"title"`
-	Body        string           `json:"body"` // the stored HTML
-	Attachments []Attachment     `json:"attachments"`
-	Author      *PersonReference `json:"author"` // nil where nothing kept who wrote it
-	WrittenAt   string           `json:"writtenAt"`
-	AppURL      string           `json:"appUrl"`
+	ID          string            `json:"id"`
+	DocumentID  string            `json:"documentId"`
+	Number      int               `json:"number"`
+	Current     bool              `json:"current"`
+	Title       string            `json:"title"`
+	Body        string            `json:"body"` // the stored HTML
+	Attachments []Attachment      `json:"attachments"`
+	Author      *PersonReference  `json:"author"` // nil where nothing kept who wrote it
+	Authors     []PersonReference `json:"authors"`
+	WrittenAt   string            `json:"writtenAt"`
+	AppURL      string            `json:"appUrl"`
 }
 
 // UploadVersion is one file an upload showed or shows. Current marks the file

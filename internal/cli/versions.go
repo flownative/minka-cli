@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/flownative/minka-cli/internal/api"
@@ -342,9 +343,10 @@ func renderDocumentVersions(w io.Writer, versions []api.DocumentVersionLine) {
 		return
 	}
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "NUMBER\tID\tWRITTEN\tAUTHOR\t")
+	fmt.Fprintln(table, "NUMBER\tID\tWRITTEN\tAUTHOR\tWRITERS\t")
 	for _, version := range versions {
-		fmt.Fprintf(table, "%d\t%s\t%s\t%s\t%s\n", version.Number, version.ID, formatTime(version.WrittenAt), authorOf(version.Author), currentMark(version.Current))
+		fmt.Fprintf(table, "%d\t%s\t%s\t%s\t%s\t%s\n", version.Number, version.ID, formatTime(version.WrittenAt), authorOf(version.Author),
+			writersOf(version.Authors, version.Author), currentMark(version.Current))
 	}
 	_ = table.Flush()
 }
@@ -354,6 +356,7 @@ func renderDocumentVersion(w io.Writer, version api.DocumentVersion) {
 	fmt.Fprintf(w, "Version: %d%s\n", version.Number, map[bool]string{true: ", the current one", false: ""}[version.Current])
 	fmt.Fprintf(w, "Document: %s\n", version.DocumentID)
 	fmt.Fprintf(w, "Written: %s by %s\n", formatTime(version.WrittenAt), authorOf(version.Author))
+	fmt.Fprintf(w, "Writers: %s\n", writersOf(version.Authors, version.Author))
 	fmt.Fprintf(w, "URL: %s\n", version.AppURL)
 
 	if body := richtext.ToMarkdown(version.Body); body != "" {
@@ -382,6 +385,19 @@ func authorOf(author *api.PersonReference) string {
 		return "(not kept)"
 	}
 	return author.Name
+}
+
+// writersOf names everybody who wrote a version, the one who saved it where
+// Minka names nobody, as for a version written before it kept the writers.
+func writersOf(authors []api.PersonReference, author *api.PersonReference) string {
+	if len(authors) == 0 {
+		return authorOf(author)
+	}
+	names := make([]string, 0, len(authors))
+	for _, writer := range authors {
+		names = append(names, writer.Name)
+	}
+	return strings.Join(names, ", ")
 }
 
 func currentMark(current bool) string {

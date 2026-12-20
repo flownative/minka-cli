@@ -204,8 +204,11 @@ as `docs show` renders a body, and the files that body names. A version is
 reached only through its document, so the command takes both IDs. Minka
 hands out a version's body only as it stores it, where a file carries no name
 and no address, so a file in it reads as `[attachment]` and shows only in the
-list of files. `author` is
-`null` for a version written before Minka kept who wrote it.
+list of files. `author` is who saved a version, `null` for a version written
+before Minka kept who wrote it; `authors` names everybody who typed text or
+changed the title since the version before, the saver alone where nobody else
+is known. Text output shows them as the writers and falls back to the saver
+where `authors` is empty.
 
 **The versions are the team's alone.** A client of the area meets 404 at
 every one of these addresses, also where the document or upload itself is shown

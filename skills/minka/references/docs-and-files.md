@@ -216,8 +216,10 @@ in the body of `docs show`, the section is the heading named in
 
 - `docs versions list <documentId>` lists every version of a document, oldest
   first, with its `number`, its `author` and `writtenAt`; the newest is
-  `current`. `author` is `null` for a version written before Minka kept who
-  wrote it. `docs versions show <documentId> <versionId>` gives one version
+  `current`. `author` is who saved it, `null` for a version written before
+  Minka kept who wrote it; `authors` lists everybody who typed text or changed
+  the title since the version before (the saver alone where nobody else is
+  known). `docs versions show <documentId> <versionId>` gives one version
   with its `title`, its `body` (Markdown in text, the stored HTML in JSON) and
   the files the body names. **A file in a version's body shows only in that
   list**: the stored body names it by no more than a handle, so it reads as
