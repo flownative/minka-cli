@@ -134,6 +134,10 @@ func (s *Server) replaceDocumentPicture(w http.ResponseWriter, r *http.Request, 
 		writeJSON(w, http.StatusNotFound, errorBody("pictureKeyUnknown", "No picture in the text of this document carries this key."))
 		return
 	}
+	if document.SharedDraft != nil {
+		sharedDraftWaiting(w)
+		return
+	}
 	if document.CoEditing != nil && document.CoEditing.Unsaved {
 		writeJSON(w, http.StatusConflict, errorBody("beingEdited", "Someone is writing in this document and hasn’t saved yet. Nothing was written; try again once it is saved."))
 		return

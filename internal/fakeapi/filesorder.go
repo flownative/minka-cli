@@ -413,6 +413,10 @@ func (s *Server) restoreDocumentVersion(w http.ResponseWriter, r *http.Request, 
 	}
 
 	if version.Title != document.Title || version.Body != document.Body {
+		if document.SharedDraft != nil {
+			sharedDraftWaiting(w)
+			return
+		}
 		document.Title, document.Body = version.Title, version.Body
 		document.CoEditing = nil
 		document.UpdatedAt = later(s.aWholeSecond(), document.UpdatedAt.Add(time.Second))
