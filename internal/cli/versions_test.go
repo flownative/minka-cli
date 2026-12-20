@@ -56,6 +56,32 @@ func TestTheVersionsOfADocumentAreListedAndShown(t *testing.T) {
 	}
 }
 
+// A version names everybody who wrote it beside the one who saved it, and one
+// that names no writers falls back to its saver, as Minka does.
+func TestTheWritersOfAVersionAreNamedBesideItsSaver(t *testing.T) {
+	e := newTestEnv(t)
+	document := e.fixture.Document
+	anke, bruno := e.fixture.Anke, e.fixture.Bruno
+	document.Versions = []*fakeapi.DocumentVersion{
+		{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f0", Title: document.Title, AuthorID: anke.ID, WrittenAt: document.UpdatedAt},
+		{ID: "0192f3a4-5b6c-4d7e-8f90-a1b2c3d4e5f1", Title: document.Title, AuthorID: bruno.ID, AuthorIDs: []string{anke.ID, bruno.ID},
+			WrittenAt: document.UpdatedAt}}
+
+	versions := listOfObjects(t, runOK(t, e, "docs", "versions", "list", document.ID).Data)
+	if authors, _ := versions[1]["authors"].([]any); len(authors) != 2 || authors[0].(map[string]any)["name"] != "Anke" {
+		t.Fatalf("versions %v", versions)
+	}
+	listed := e.run("", "docs", "versions", "list", document.ID, "--styled").stdout
+	if !strings.Contains(listed, "WRITERS") || !strings.Contains(listed, "Bruno   Anke, Bruno") || !strings.Contains(listed, "Anke    Anke ") {
+		t.Fatalf("text output:\n%s", listed)
+	}
+
+	shown := e.run("", "docs", "versions", "show", document.ID, document.Versions[1].ID, "--styled").stdout
+	if !strings.Contains(shown, " by Bruno\nWriters: Anke, Bruno\n") {
+		t.Fatalf("text output:\n%s", shown)
+	}
+}
+
 // A version hands out its body as Minka stores it, where a file carries no
 // name, so the file shows in the list of files the body names and nowhere
 // else.

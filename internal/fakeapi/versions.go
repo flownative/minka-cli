@@ -12,8 +12,9 @@ import (
 type DocumentVersion struct {
 	ID        string
 	Title     string
-	Body      string // the HTML as stored
-	AuthorID  string // empty where nothing kept who wrote it
+	Body      string   // the HTML as stored
+	AuthorID  string   // empty where nothing kept who wrote it
+	AuthorIDs []string // who wrote since the version before; the saver alone where empty
 	WrittenAt time.Time
 }
 
@@ -46,7 +47,7 @@ func (s *Server) documentVersions(w http.ResponseWriter, r *http.Request, person
 	for number, version := range document.versions() {
 		lines = append(lines, map[string]any{
 			"id": version.ID, "documentId": document.ID, "number": number + 1, "current": number == len(document.Versions)-1,
-			"author": s.personReferenceOrNil(version.AuthorID), "writtenAt": timestamp(version.WrittenAt),
+			"author": s.personReferenceOrNil(version.AuthorID), "authors": s.versionAuthors(version), "writtenAt": timestamp(version.WrittenAt),
 		})
 	}
 	writeJSON(w, http.StatusOK, lines)
@@ -68,7 +69,7 @@ func (s *Server) documentVersion(w http.ResponseWriter, r *http.Request, person 
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id": version.ID, "documentId": document.ID, "number": number + 1, "current": number == len(document.Versions)-1,
 			"title": version.Title, "body": storedForm(version.Body), "attachments": s.attachmentsIn(tool.AreaID, version.Body),
-			"author": s.personReferenceOrNil(version.AuthorID), "writtenAt": timestamp(version.WrittenAt),
+			"author": s.personReferenceOrNil(version.AuthorID), "authors": s.versionAuthors(version), "writtenAt": timestamp(version.WrittenAt),
 			"appUrl": s.documentURL(tool, document) + "/history/" + version.ID,
 		})
 		return
@@ -257,3 +258,17 @@ var (
 	attachmentTag = regexp.MustCompile(`<action-text-attachment\b[^>]*>`)
 	tagAttribute  = regexp.MustCompile(`([a-z-]+)="([^"]*)"`)
 )
+
+// versionAuthors names who wrote a version, the saver alone where nobody else
+// is known and nobody where nothing kept who saved it, as Minka does.
+func (s *Server) versionAuthors(version *DocumentVersion) []any {
+	ids := version.AuthorIDs
+	if len(ids) == 0 && version.AuthorID != "" {
+		ids = []string{version.AuthorID}
+	}
+	authors := []any{}
+	for _, id := range ids {
+		authors = append(authors, s.personReference(id))
+	}
+	return authors
+}
