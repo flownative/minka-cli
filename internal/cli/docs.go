@@ -27,6 +27,8 @@ const (
 	apiCodeFileUnknown      = "fileUnknown"
 	apiCodeFileInUse        = "fileInUse"
 	apiCodeDocumentLocked   = "documentLocked"
+	// Changes written together on the page wait to be published there.
+	apiCodeSharedDraftWaiting = "sharedDraftWaiting"
 	// A document's or a post's decisions block names what the area has
 	// not got.
 	apiCodeDecisionBlockInvalid = "decisionBlockInvalid"
@@ -1521,6 +1523,8 @@ func documentRefusal(s *session, err error) *Error {
 		e.Hint = decisionBlockInvalidHint
 	case e.APICode == apiCodeDocumentLocked:
 		e.Hint = documentLockedHint("<documentId>")
+	case e.APICode == apiCodeSharedDraftWaiting:
+		e.Hint = "The same command is refused until somebody publishes or discards them in Minka on the web; minka docs show <documentId> says who saved them and when."
 	case e.Code == CodeNotFound:
 		e.Hint = documentNotFoundHint
 	}
@@ -1761,6 +1765,9 @@ func renderDocument(w io.Writer, document api.Document) {
 	renderEntryPlace(w, document.Folder, document.Path, document.Archived)
 	if document.Locked {
 		fmt.Fprintln(w, "Locked: yes, title and body take no write until it is unlocked")
+	}
+	if draft := document.SharedDraft; draft != nil {
+		fmt.Fprintf(w, "Unpublished changes: saved %s by %s, title and body take no write until they are published or discarded on the page\n", formatTime(draft.SavedAt), draft.SavedBy.Name)
 	}
 	if document.Book != nil {
 		fmt.Fprintf(w, "Book: %s (%s)\n", document.Book.Title, document.Book.ID)

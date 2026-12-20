@@ -132,16 +132,26 @@ type Document struct {
 	LockedAt      *string                 `json:"lockedAt"`      // nil while it is not locked
 	LockedBy      *PersonReference        `json:"lockedBy"`      // nil while it is not locked, or where that person is gone
 	LockedVersion *LockedVersionReference `json:"lockedVersion"` // nil while it is not locked
-	InNavigation  *bool                   `json:"inNavigation"`  // as on DocumentListItem
-	Book          *FolderReference        `json:"book"`          // the book it stands in at any depth, nil outside one
-	CommentCount  int                     `json:"commentCount"`
-	CreatedAt     string                  `json:"createdAt"`
-	EditedAt      *string                 `json:"editedAt"` // nil while nobody has written over it
-	UpdatedAt     string                  `json:"updatedAt"`
-	Creator       PersonReference         `json:"creator"`
-	Comments      []Comment               `json:"comments"` // oldest first
-	Labels        []Label                 `json:"labels"`   // the tool's labels first, then the area's
-	AppURL        string                  `json:"appUrl"`
+	// SharedDraft is nil also for whoever may not edit the document now, so
+	// nil never says that no changes wait.
+	SharedDraft  *SharedDraft     `json:"sharedDraft"`
+	InNavigation *bool            `json:"inNavigation"` // as on DocumentListItem
+	Book         *FolderReference `json:"book"`         // the book it stands in at any depth, nil outside one
+	CommentCount int              `json:"commentCount"`
+	CreatedAt    string           `json:"createdAt"`
+	EditedAt     *string          `json:"editedAt"` // nil while nobody has written over it
+	UpdatedAt    string           `json:"updatedAt"`
+	Creator      PersonReference  `json:"creator"`
+	Comments     []Comment        `json:"comments"` // oldest first
+	Labels       []Label          `json:"labels"`   // the tool's labels first, then the area's
+	AppURL       string           `json:"appUrl"`
+}
+
+// SharedDraft is what was saved on a document's page and not published yet.
+// It keeps every write of the title and the body out.
+type SharedDraft struct {
+	SavedAt string          `json:"savedAt"`
+	SavedBy PersonReference `json:"savedBy"`
 }
 
 // LockedVersionReference is the version of a document that stands locked.
