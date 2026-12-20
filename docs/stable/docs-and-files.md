@@ -105,6 +105,13 @@ restored version (`docs versions restore`), and its blocks show the copies of
 the lock; `docs show` says `Locked: yes`. `docs lock` and `docs unlock` set
 and take away the lock, see below.
 
+Changes written together on the document's page and not published yet
+(`sharedDraft`, E-671) refuse the same writes and a picture's
+replacement with 409 `sharedDraftWaiting`; the CLI passes Minka's message on as
+it is and retries nothing. `docs show` names them in one line, `Unpublished
+changes:` with when and by whom; Minka tells them only to whoever may edit the
+document now, so a `null` never says that none wait.
+
 ## Locking a document
 
 `docs lock <documentId>` locks a document at its newest version (`POST
@@ -478,6 +485,7 @@ often they are named.
 | 415 `unsupportedMediaType` | unreachable: every write of this CLI sends JSON | — |
 | 400 `malformedBody` | unreachable: a moment `--expect` lets through is one the server reads, and a `--blob` that is no ID exits 1 | — |
 | 409 `documentChanged` | `docs edit --expect` against a document written over since; `docs edit --title`, without `--body` or with the text that stands, while the document is written together on its page, guarded or not; a title and a text that both equal the stored ones are 200 instead; retryable with `--force` or an `--expect` the document still stands at, not with an older `--expect` | 9 |
+| 409 `sharedDraftWaiting` | `docs edit` with a title or a body, `docs versions restore` and `docs pictures replace` while changes on the document's page wait to be published; not retryable from the CLI | 9 |
 | 409 `uploadChanged` | `docs uploads edit --expect` against an upload written over since | 9 |
 | 422 `uploadTitleMissing`, `uploadTitleTooLong`, `uploadTitleHasControlCharacters` | `docs uploads edit`; of `docs uploads create`, all but an empty title, which exits 1 before anything goes out | 9 |
 | 422 `uploadDescriptionTooLong`, `uploadDescriptionNotReadable` | `docs uploads create`, `docs uploads edit` | 9 |

@@ -109,6 +109,10 @@ type Document struct {
 	// nil otherwise.
 	CoEditing *CoEditing
 
+	// SharedDraft is set while changes written together on its page wait to be
+	// published, nil otherwise. It refuses every write of the title or text.
+	SharedDraft *SharedDraft
+
 	// PictureKeys are the keys its pictures were given, by blob ID; a file
 	// keeps its key after another took its place.
 	PictureKeys map[string]string
@@ -119,6 +123,17 @@ type Document struct {
 type CoEditing struct {
 	LastStepAt time.Time
 	Unsaved    bool // the last step is not saved into the text yet
+}
+
+// SharedDraft is what was saved on a document's page and not published yet.
+type SharedDraft struct {
+	SavedAt   time.Time
+	SavedByID string
+}
+
+// sharedDraftWaiting is Minka's refusal of a write over a waiting shared draft.
+func sharedDraftWaiting(w http.ResponseWriter) {
+	writeJSON(w, http.StatusConflict, errorBody("sharedDraftWaiting", "This document has unpublished changes, so nothing was written. Publish or discard the changes on the document’s page, then try again."))
 }
 
 // coEditingKeepsOthersOut is how long a step on the page holds back a title
@@ -397,6 +412,10 @@ func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request, person *
 			document.OutOfNavigation = !*inNavigation
 		}
 		writeJSON(w, http.StatusOK, s.documentResource(tool, document, person))
+		return
+	}
+	if document.SharedDraft != nil {
+		sharedDraftWaiting(w)
 		return
 	}
 	// A title with the text that stands would leave the typing on the page to
@@ -1107,6 +1126,7 @@ func (s *Server) documentResource(tool *FilesTool, document *Document, person *P
 		"lockedAt":       lockedAt(document.Lock),
 		"lockedBy":       s.lockedBy(document.Lock),
 		"lockedVersion":  lockedVersion(document.Lock),
+		"sharedDraft":    s.sharedDraft(tool, document),
 		"archived":       document.Archived || folderIsOutOfUse(tool, document.FolderID),
 		"inNavigation":   !document.OutOfNavigation, "book": folderReference(bookOf(tool, document.FolderID)),
 		"commentCount": len(document.Comments),
@@ -1116,6 +1136,29 @@ func (s *Server) documentResource(tool *FilesTool, document *Document, person *P
 		"labels":   s.labelResources(s.LabelsOn(document.ID)),
 		"appUrl":   s.documentURL(tool, document),
 	}, "inNavigation", "book")
+}
+
+// sharedDraft is told only to whoever may edit the document now, so an
+// archived or a locked one names none.
+func (s *Server) sharedDraft(tool *FilesTool, document *Document) any {
+	draft := document.SharedDraft
+	if draft == nil || document.Lock != nil || document.Archived || folderIsOutOfUse(tool, document.FolderID) {
+		return nil
+	}
+	return map[string]any{"savedAt": timestamp(draft.SavedAt), "savedBy": s.personReference(draft.SavedByID)}
+}
+
+// DraftDocument has a person save changes to a document on its page without
+// publishing them.
+func (s *Server) DraftDocument(documentID, personID string) {
+	for _, tool := range s.FilesTools {
+		for _, document := range tool.Documents {
+			if document.ID == documentID {
+				document.SharedDraft = &SharedDraft{SavedAt: s.now, SavedByID: personID}
+				return
+			}
+		}
+	}
 }
 
 func (s *Server) filesUploadResource(tool *FilesTool, upload *FilesUpload) map[string]any {

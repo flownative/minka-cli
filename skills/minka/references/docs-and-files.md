@@ -327,6 +327,13 @@ command's `notice` is the only warning you will ever get.
   and loses the others' unsaved typing. If only the title is your change, send
   it with the text as it stands and the new `updatedAt`; refused again, it is
   the writing together.
+- **Unpublished changes on the page refuse every write of the text.** While
+  `docs show` names `Unpublished changes` (`sharedDraft` in JSON), `docs edit`
+  with a title or a body, `docs versions restore` and `docs pictures replace`
+  exit 9, `meta.apiCode` `sharedDraftWaiting`, the error in Minka's words,
+  nothing written. Not retryable: somebody publishes or discards the changes on
+  the document's page in Minka first. `sharedDraft` is also `null` for whoever
+  may not edit the document now, so `null` never proves that none wait.
 - **`--expect none` is not a value here.** It belongs to the notes of a card,
   where it means "no notes yet". On a document `expectedUpdatedAt: null` would
   mean "no expectation at all", which is the opposite, so the CLI refuses the
@@ -558,6 +565,7 @@ removing anything for good. All of it is done in Minka on the web.
 `folderIntoItself`, `toolUnknown`, `entrySharesFiles`, `folderTitleMissing`,
 `folderTitleTooLong`, `folderTitleHasControlCharacters`, `bookWithinABook`,
 `folderOrderAutomatic`, `documentChanged` (409, with the document in `data`),
+`sharedDraftWaiting` (409),
 `uploadTitleMissing`, `uploadTitleTooLong`, `uploadTitleHasControlCharacters`,
 `uploadDescriptionTooLong`, `uploadDescriptionNotReadable`, `uploadChanged`
 (409, with the upload in `data`), `fileUnknown`, `fileInUse`, the codes of
