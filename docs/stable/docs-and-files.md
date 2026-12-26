@@ -110,7 +110,10 @@ Changes written together on the document's page and not published yet
 replacement with 409 `sharedDraftWaiting`; the CLI passes Minka's message on as
 it is and retries nothing. `docs show` names them in one line, `Unpublished
 changes:` with when and by whom; Minka tells them only to whoever may edit the
-document now, so a `null` never says that none wait.
+document now, so a `null` never says that none wait. Where a guest without an
+account saved them last, `savedBy` is `null` and `savedByGuest` holds the name
+the guest chose. The line then says `by the guest <name>`, and what would make
+a terminal act or hide in the name is shown as `<U+XXXX>`.
 
 ## Locking a document
 

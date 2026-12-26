@@ -334,6 +334,9 @@ command's `notice` is the only warning you will ever get.
   nothing written. Not retryable: somebody publishes or discards the changes on
   the document's page in Minka first. `sharedDraft` is also `null` for whoever
   may not edit the document now, so `null` never proves that none wait.
+  `sharedDraft.savedBy` is who saved them last, `null` where a guest without
+  an account did: `sharedDraft.savedByGuest` is then the name the guest chose,
+  which nobody vouches for.
 - **`--expect none` is not a value here.** It belongs to the notes of a card,
   where it means "no notes yet". On a document `expectedUpdatedAt: null` would
   mean "no expectation at all", which is the opposite, so the CLI refuses the

@@ -1767,7 +1767,8 @@ func renderDocument(w io.Writer, document api.Document) {
 		fmt.Fprintln(w, "Locked: yes, title and body take no write until it is unlocked")
 	}
 	if draft := document.SharedDraft; draft != nil {
-		fmt.Fprintf(w, "Unpublished changes: saved %s by %s, title and body take no write until they are published or discarded on the page\n", formatTime(draft.SavedAt), draft.SavedBy.Name)
+		line, _ := visibleInATerminal(fmt.Sprintf("Unpublished changes: saved %s%s, title and body take no write until they are published or discarded on the page", formatTime(draft.SavedAt), bySaverOfDraft(*draft)))
+		fmt.Fprintln(w, line)
 	}
 	if document.Book != nil {
 		fmt.Fprintf(w, "Book: %s (%s)\n", document.Book.Title, document.Book.ID)
@@ -1789,6 +1790,18 @@ func renderDocument(w io.Writer, document api.Document) {
 	renderDecisionBlocks(w, document.DecisionBlocks)
 	renderEntryFiles(w, document.Attachments)
 	renderEntryComments(w, document.Comments)
+}
+
+// bySaverOfDraft says "guest" ahead of a guest's name: nobody vouches for that
+// name, so it may not read as the name of a person.
+func bySaverOfDraft(draft api.SharedDraft) string {
+	switch {
+	case draft.SavedBy != nil:
+		return " by " + oneLine(draft.SavedBy.Name)
+	case draft.SavedByGuest != nil:
+		return " by the guest " + oneLine(*draft.SavedByGuest)
+	}
+	return ""
 }
 
 func renderFilesUpload(w io.Writer, upload api.FilesUpload) {

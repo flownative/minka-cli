@@ -150,8 +150,9 @@ type Document struct {
 // SharedDraft is what was saved on a document's page and not published yet.
 // It keeps every write of the title and the body out.
 type SharedDraft struct {
-	SavedAt string          `json:"savedAt"`
-	SavedBy PersonReference `json:"savedBy"`
+	SavedAt      string           `json:"savedAt"`
+	SavedBy      *PersonReference `json:"savedBy"`      // who saved it last, nil where a guest without an account did
+	SavedByGuest *string          `json:"savedByGuest"` // the name that guest chose, nil where a person saved it
 }
 
 // LockedVersionReference is the version of a document that stands locked.
