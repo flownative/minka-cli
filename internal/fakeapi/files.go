@@ -127,8 +127,9 @@ type CoEditing struct {
 
 // SharedDraft is what was saved on a document's page and not published yet.
 type SharedDraft struct {
-	SavedAt   time.Time
-	SavedByID string
+	SavedAt      time.Time
+	SavedByID    string // empty where a guest without an account saved it last
+	SavedByGuest string // the name that guest chose
 }
 
 // sharedDraftWaiting is Minka's refusal of a write over a waiting shared draft.
@@ -1145,16 +1146,33 @@ func (s *Server) sharedDraft(tool *FilesTool, document *Document) any {
 	if draft == nil || document.Lock != nil || document.Archived || folderIsOutOfUse(tool, document.FolderID) {
 		return nil
 	}
-	return map[string]any{"savedAt": timestamp(draft.SavedAt), "savedBy": s.personReference(draft.SavedByID)}
+	resource := map[string]any{"savedAt": timestamp(draft.SavedAt), "savedBy": nil, "savedByGuest": nil}
+	if draft.SavedByID == "" {
+		resource["savedByGuest"] = draft.SavedByGuest
+	} else {
+		resource["savedBy"] = s.personReference(draft.SavedByID)
+	}
+	return resource
 }
 
 // DraftDocument has a person save changes to a document on its page without
 // publishing them.
 func (s *Server) DraftDocument(documentID, personID string) {
+	s.draftDocument(documentID, SharedDraft{SavedByID: personID})
+}
+
+// DraftDocumentAsGuest is DraftDocument by a guest without an account, under
+// the name they chose.
+func (s *Server) DraftDocumentAsGuest(documentID, guestName string) {
+	s.draftDocument(documentID, SharedDraft{SavedByGuest: guestName})
+}
+
+func (s *Server) draftDocument(documentID string, draft SharedDraft) {
+	draft.SavedAt = s.now
 	for _, tool := range s.FilesTools {
 		for _, document := range tool.Documents {
 			if document.ID == documentID {
-				document.SharedDraft = &SharedDraft{SavedAt: s.now, SavedByID: personID}
+				document.SharedDraft = &draft
 				return
 			}
 		}

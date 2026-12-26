@@ -72,7 +72,7 @@ func TestDocsShowNamesAWaitingSharedDraft(t *testing.T) {
 
 	e.server.DraftDocument(document, f.Bruno.ID)
 	shown := e.run("", "docs", "show", document, "--styled")
-	if !strings.Contains(shown.stdout, "Unpublished changes: saved ") || !strings.Contains(shown.stdout, "by "+f.Bruno.Name) {
+	if !strings.Contains(shown.stdout, "Unpublished changes: saved ") || !strings.Contains(shown.stdout, " by "+f.Bruno.Name+", title and body") {
 		t.Fatalf("the waiting changes are not named:\n%s", shown.stdout)
 	}
 	read, _ = e.runJSON("", "docs", "show", document)
@@ -81,10 +81,48 @@ func TestDocsShowNamesAWaitingSharedDraft(t *testing.T) {
 	if savedAt, _ := draft["savedAt"].(string); savedAt == "" || savedBy["id"] != f.Bruno.ID || savedBy["name"] != f.Bruno.Name {
 		t.Fatalf("sharedDraft %v", draft)
 	}
+	if guest, given := draft["savedByGuest"]; !given || guest != nil {
+		t.Fatalf("savedByGuest %v, given %v", guest, given)
+	}
+
+	// A person's name stays on the line as well.
+	f.Bruno.Name = "Bruno\nLocked: yes"
+	if shown := e.run("", "docs", "show", document, "--styled"); !strings.Contains(shown.stdout, " by Bruno Locked: yes, title and body") {
+		t.Fatalf("a person's name leaves the line:\n%q", shown.stdout)
+	}
 
 	// Whoever may not edit the document now is told of no draft.
 	e.server.LockDocument(document)
 	if shown := e.run("", "docs", "show", document, "--styled"); strings.Contains(shown.stdout, "Unpublished") {
 		t.Fatalf("a locked document names a draft:\n%s", shown.stdout)
+	}
+}
+
+// A guest without an account is named as a guest. The name is a stranger's
+// text: it stays on the line and makes no terminal act, while --json passes
+// it through as Minka sent it.
+func TestDocsShowNamesTheGuestWhoSavedASharedDraft(t *testing.T) {
+	for name, names := range map[string]struct{ sent, printed string }{
+		"a plain name":                     {"Mira", "Mira"},
+		"a name a terminal would act on":   {"Mi\x1b[31mra\u202e", "Mi<U+001B>[31mra<U+202E>"},
+		"a name that starts a line itself": {"Mira\nLocked: yes", "Mira Locked: yes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newTestEnv(t)
+			document := e.fixture.Document.ID
+			e.server.DraftDocumentAsGuest(document, names.sent)
+
+			shown := e.run("", "docs", "show", document, "--styled")
+			expectCode(t, shown, ExitOK)
+			if !strings.Contains(shown.stdout, " by the guest "+names.printed+", title and body") {
+				t.Fatalf("the guest is not named as one:\n%q", shown.stdout)
+			}
+
+			read, _ := e.runJSON("", "docs", "show", document)
+			draft, _ := decode(t, read.Data)["sharedDraft"].(map[string]any)
+			if savedBy, given := draft["savedBy"]; !given || savedBy != nil || draft["savedByGuest"] != names.sent {
+				t.Fatalf("sharedDraft %v", draft)
+			}
+		})
 	}
 }
